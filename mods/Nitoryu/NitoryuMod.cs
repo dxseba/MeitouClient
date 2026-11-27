@@ -38,7 +38,6 @@ public sealed class NitoryuMod : IMod, IModDataPhase, INitoryuApi, IModDependent
         CombatPatches.Patch(context);
         PoseLayer.Patch(context);
         Mirror.Patch(context);
-        ArmMirror.Patch(context);
         OffHandLook.Patch(context);
         StatsPane.Patch(context, skill);
         context.AddCombatMove(SheathMoves.Source);

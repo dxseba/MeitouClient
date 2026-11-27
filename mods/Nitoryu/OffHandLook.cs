@@ -24,9 +24,6 @@ static class OffHandLook
     /// <summary>The bone and offset the blade is held at (<see cref="OffHandGrip"/>); set at start from the original's ini.</summary>
     public static OffHandGrip Grip { get; set; } = OffHandGrip.Default;
 
-    /// <summary>Whether <paramref name="look"/> is one this port made, the second blade in the left hand.</summary>
-    public static bool Holds(CharacterAppearance look) => look.AttachmentPoints.ContainsKey(LeftPoint);
-
     static readonly ConditionalWeakTable<CharacterAppearance, Dictionary<(string Weapon, bool Back), CharacterAppearance>> Looks = [];
     static readonly MethodInfo? Clone = typeof(object).GetMethod("MemberwiseClone", BindingFlags.Instance | BindingFlags.NonPublic);
     static FieldInfo? s_parts, s_points, s_host;
