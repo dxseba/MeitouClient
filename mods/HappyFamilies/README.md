@@ -9,6 +9,8 @@ as data from the original, a required item.
   says so, as in the original: a double-bed mod; base beds hold one. Refused (no try) when the
   last failed try is too recent, her squad or the faction has no room, either race is not one of the five, either is still a child, or they share
   an ancestor within four generations.
+- **Log** (port's): each woman's try is logged when its outcome changes: the refusal reason, no man in her bed, a failed try with the wait,
+  or a pregnancy.
 - **Pregnancy:** half a game day; her Stomach slider grows by up to 200 and with a third left she says "I think I'm pregnant...". At the end the
   slider is put back and the child is born, unless the couple check now refuses (she says why).
 - **The child** (`PopulationSystem.SpawnIntoPlayerSquad`, past the caps, which the check above tested): the `HF_Random<race>` template of the

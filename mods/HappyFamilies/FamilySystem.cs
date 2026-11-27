@@ -21,7 +21,7 @@ sealed record PartPlan(FrozenDictionary<string, float> Adult, double ComeOfAge);
 
 /// <summary>
 /// The families: every <see cref="Cadence"/> ticks, in the serial slow step, each living human player character grows if it is a child, else a
-/// woman's pregnancy advances or, in bed, she may conceive with a man in another bed of the same bed building; a pregnancy's end spawns the child.
+/// woman's pregnancy advances or, in bed, she may conceive with a man in the same bed; a pregnancy's end spawns the child.
 /// Saved with the game (<see cref="IModSaveData"/>); growing children's body parts are scaled by <see cref="IPartMaxFilter"/>.
 /// </summary>
 sealed partial class FamilySystem(ModContext context) : IModSaveData, IWorldReady, IPartMaxFilter, IStateHashed
@@ -34,6 +34,11 @@ sealed partial class FamilySystem(ModContext context) : IModSaveData, IWorldRead
     readonly FamilyBook _book = new();
     readonly PopulationData _data = context.Population;
     ulong _rolls;
+
+    /// <summary>
+    /// The last conception line logged for each woman (lasting id; <see cref="Note"/>); not saved or hashed, it only spares the log repeats.
+    /// </summary>
+    readonly Dictionary<ulong, string> _noted = [];
 
     volatile FrozenDictionary<CharacterId, PartPlan> _parts = FrozenDictionary<CharacterId, PartPlan>.Empty;
 

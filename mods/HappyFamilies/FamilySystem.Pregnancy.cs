@@ -71,27 +71,52 @@ sealed partial class FamilySystem
         if (cold.InSomething != HeldState.Bed || cold.InWhat is not { } bedId || world.Fixtures.Find(bedId) is not { Kind: FixtureKind.Bed } bed) return;
 
         var table = world.Characters;
+        bool any = false;
         foreach (var other in bed.Occupants.ToArray())
         {
             if (!FixtureRegistry.Holds(table, bed, other) || !table.TryResolveNext(other, out int man) || man == slot) continue;
             if (Human(world, man) is not { Appearance.Female: false }) continue;
 
+            any = true;
             Try(world, slot, id, man);
         }
+
+        if (!any) Note(id, $"{cold.Name} is in bed with no man in the same bed (it holds {bed.Capacity})");
     }
 
     void Try(World world, int slot, ulong id, int man)
     {
-        if (CantHaveChild(world, slot, man) is not null) return;
+        string couple = $"{world.Characters.Cold(slot)!.Name} and {world.Characters.Cold(man)!.Name}";
+        if (CantHaveChild(world, slot, man) is { } reason)
+        {
+            // The wait after a failed try is logged when it starts.
+            if (_book.NextTry.ContainsKey(id)) return;
+
+            Note(id, $"{couple}: no child possible: {reason}");
+            return;
+        }
 
         if (Roll(world, id) <= Genetics.PregnancyChance)
         {
             Conceive(world, slot, id, man);
+            Note(id, $"{couple}: a pregnancy, the birth in {Genetics.PregnancyDays * 24:0.#} game hours");
             return;
         }
 
         double wait = Genetics.RetryMin + Roll(world, id) * (Genetics.RetryMax - Genetics.RetryMin);
         _book.NextTry[id] = Today(world) + wait;
+        Note(id, $"{couple}: tried, no pregnancy; the next try in {wait * 24:0.#} game hours");
+    }
+
+    /// <summary>
+    /// Logs why a woman's try went as it did, when it differs from the last line logged for her (not saved: a load logs again).
+    /// </summary>
+    void Note(ulong id, string line)
+    {
+        if (_noted.TryGetValue(id, out string? last) && last == line) return;
+
+        _noted[id] = line;
+        context.Log(line);
     }
 
     void Conceive(World world, int slot, ulong id, int man)
