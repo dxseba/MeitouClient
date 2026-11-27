@@ -20,5 +20,17 @@ public sealed class HappyFamiliesMod : IMod
         context.AddFrame(window.Follow);
         context.AddKeyAction("family-tree", "Family tree", key => window.Toggle(key.Selected), Binding.Of(Key.F));
         context.Log("HappyFamilies initialized");
+        WarnMissingTemplates(context);
+    }
+
+    /// <summary>Logs the original's <c>HF_Random&lt;race&gt;</c> templates not in the loaded data: without one, that race has no children.</summary>
+    static void WarnMissingTemplates(ModContext context)
+    {
+        var names = context.Data.OfType(Data.Fcs.FcsRecordType.Character).Select(r => r.Name).ToHashSet(StringComparer.Ordinal);
+        var missing = Genetics.Races.Values.Select(n => Genetics.TemplatePrefix + n).Where(n => !names.Contains(n)).ToList();
+        if (missing.Count == 0) return;
+
+        context.Log($"missing {string.Join(", ", missing)}: activate the original Happy Families mod (HappyFamilies.mod, workshop 3800064617) "
+            + "in the load order; without them no child is possible");
     }
 }

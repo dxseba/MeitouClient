@@ -141,8 +141,8 @@ sealed partial class FamilySystem
         ulong m = Lasting(world, mother), f = Lasting(world, father);
         if (_book.NextTry.TryGetValue(m, out double next) && Today(world) < next) return "Too soon since I last tried";
         if (!RoomFor(world, world.Characters.Cold(mother)!)) return "No space in squad";
-        if (!CanReproduce(world.Characters.Cold(mother)!)) return "Mother cant reproduce";
-        if (!CanReproduce(world.Characters.Cold(father)!)) return "Father cant reproduce";
+        if (CantReproduce(world.Characters.Cold(mother)!) is { } why) return $"Mother cant reproduce ({why})";
+        if (CantReproduce(world.Characters.Cold(father)!) is { } whyNot) return $"Father cant reproduce ({whyNot})";
         if (Child(m) || Child(f)) return "Not adult";
 
         return Ancestors(m, 4).Overlaps(Ancestors(f, 4)) ? "Related" : null;
@@ -168,10 +168,17 @@ sealed partial class FamilySystem
     }
 
     /// <summary>
-    /// A race of the original's table whose <c>HF_Random&lt;name&gt;</c> CHARACTER exists.
+    /// Why the character cannot be a parent (the port's words), or null: a race outside the original's table, or no <c>HF_Random&lt;name&gt;</c>
+    /// CHARACTER for it (the original's data mod not loaded).
     /// </summary>
-    bool CanReproduce(CharacterCold cold) =>
-        cold.Race is { } race && Genetics.Races.TryGetValue(race.StringId, out string? name) && Template(name) is not null;
+    string? CantReproduce(CharacterCold cold)
+    {
+        if (cold.Race is not { } race) return "no race";
+        if (!Genetics.Races.TryGetValue(race.StringId, out string? name)) return $"race {race.Name} ({race.StringId}) is not one the mod supports";
+        if (Template(name) is null) return $"no {Genetics.TemplatePrefix}{name} character: is the original HappyFamilies.mod active?";
+
+        return null;
+    }
 
     string? Template(string raceName) =>
         context.Data.OfType(Data.Fcs.FcsRecordType.Character).FirstOrDefault(r => r.Name == Genetics.TemplatePrefix + raceName)?.StringId;
