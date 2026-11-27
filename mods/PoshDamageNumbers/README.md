@@ -42,6 +42,8 @@ script (**Verified**, read), implemented anew.
   world) or `Popup` (over them). Port: the overlay root's `UiNode.Layer` (`Back` / `Popup`), applied at once (the original: new widgets).
 - Laid out once a frame (`AddFrame`, projection by `ModFrame.Project`) and drawn in the overlay (`Animated`, `Opacity` for the fade: in
   over 0.05 s, out by easeInQuad from 62% of its life). Turn the game's own damage floaters off to see one set.
+- `Animated` is set only while a number shows: any animated node makes the game remake its whole interface arrangement every frame instead
+  of reusing it (`PlayerInterface` `UiAnimating`). Always set, it cost every frame of play (player report on Meitou 0.24).
 - The script's own texts table (`dn_settings.lua` `M.texts`) is empty in every language, so there is nothing else to translate.
   **Verified** (read).
 - **Unknown**: not checked in game; without the atlas, the label font's pixel height (taken as 18 at scale 1), so text sizes are approximate.

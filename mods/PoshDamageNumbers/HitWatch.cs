@@ -203,7 +203,12 @@ sealed class HitWatch(DamageSettings settings, Action<string> log) : IHealthChan
 
         float range = settings.FightRange * UnitsPerMetre;
         var here = new Vector2(at.X, at.Z);
-        return Squad(world).Any(p => Vector2.DistanceSquared(p, here) <= range * range);
+        foreach (var p in Squad(world))
+        {
+            if (Vector2.DistanceSquared(p, here) <= range * range) return true;
+        }
+
+        return false;
     }
 
     /// <summary>The player characters' ground positions, read once per tick.</summary>

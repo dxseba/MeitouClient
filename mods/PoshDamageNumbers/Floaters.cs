@@ -157,9 +157,10 @@ static class Floaters
         Watchlist.Scan(frame, Settings);
         Take();
         EndHealing(now);
-        if (!Settings.Enabled)
+        if (!Settings.Enabled || Active.Count == 0)
         {
             Active.Clear();
+            LastOf.Clear();
             Drawn = [];
             return;
         }

@@ -4,7 +4,8 @@ using Meitou.Game.Ui;
 namespace Meitou.PoshDamageNumbers;
 
 /// <summary>
-/// Draws the laid-out floaters (<see cref="Floaters.Drawn"/>) in the overlay, laid out every frame (<see cref="UiNode.Animated"/>) on the layer
+/// Draws the laid-out floaters (<see cref="Floaters.Drawn"/>) in the overlay, laid out every frame (<see cref="UiNode.Animated"/>) only while one
+/// shows: an animated node makes the game remake its whole interface arrangement each frame instead of reusing it. On the layer
 /// the <c>Layer</c> setting names (<see cref="UiNode.Layer"/>: Back under the game's windows, Popup over them). The base height is the
 /// original's clamp(character height on screen x Number size, Smallest x res, Largest x res) x the floater's size (res = screen height /
 /// 1080), times its pop. With the original's atlas (<see cref="Atlas"/>) each glyph is an image cell of it, tinted with the floater's colour
@@ -27,7 +28,7 @@ public sealed class NumbersUi : IUiExtension
     {
         var s = PoshDamageNumbersMod.Settings;
         var layer = s.Layer == "Popup" ? UiOverlayLayer.Popup : UiOverlayLayer.Back;
-        var root = new UiNode("posh-dmg") { Placement = UiPlacement.Fill, Pickable = false, Animated = true, Layer = layer };
+        var root = new UiNode("posh-dmg") { Placement = UiPlacement.Fill, Pickable = false, Animated = Floaters.Drawn.Count > 0, Layer = layer };
         float res = frame.Viewport.Height / 1080;
         var atlas = PoshDamageNumbersMod.Atlas;
         int i = 0;
