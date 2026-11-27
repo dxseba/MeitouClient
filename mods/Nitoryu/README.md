@@ -58,7 +58,7 @@ records, about 135 `nitoryu ...` settings on GLOBAL CONSTANTS, the Pair Training
 - **NPCs**: `[NPC] dual` all / authored / off; an NPC fights dual with Dexterity 30, both weapon skills 30 and strength half the pair's weight,
   at most rank 3, or always when opted in (CHARACTER / FACTION `nitoryu dual wielder`, the opt-in squads, `[NPC] opt_in`), with the level and
   Path floor the squads, fields and ini give.
-- **Settings** (Mods page): dual wielding on/off, only my strikes, the second blade's parry, flow, the own animations, the experimental mirror, the blade in the left hand,
+- **Settings** (Mods page): dual wielding on/off, only my strikes, the second blade's parry, flow, the own animations, the experimental mirror, the left arm mirror, the blade in the left hand,
   the rank-up message. Every balance number is the data's, a `Nitoryu.ini` key uncommented wins.
 
 ## Facts (Verified: decompile of `Nitoryu.dll` and the bytes of the Workshop build, unless marked)
@@ -85,10 +85,11 @@ records, about 135 `nitoryu ...` settings on GLOBAL CONSTANTS, the Pair Training
   the right hand or swings loose (players' reports). `Bip01 Prop2`, the main weapon's, is 0.27 to 0.28 from `Bip01 R Hand`.
 - **Verified** (decompile): the original holds the second blade on `Bip01 Prop1` only while its pose engine (a hook on
   `Ogre::Skeleton::_updateTransforms`) mirrors the right arm onto it; otherwise on `[OffHand] bone` (default `Bip01 L Hand`) at
-  `[OffHand] pos` and `rot` (w x y z), logging "the second blade hangs in the left hand with a fixed grip". Meitou has no such pose engine, so
-  the port always holds it in the left hand.
-- **Observed** (the two skeletons): the hands' bind rotations differ by (x, y, z, w) to (-x, y, -z, w), so the default grip is `Bip01 Prop2`'s
-  offset reflected that way. **Unknown**: the original's built-in `pos` and `rot` defaults (set at run time; zero in the file).
+  `[OffHand] pos` and `rot` (w x y z), logging "the second blade hangs in the left hand with a fixed grip". The port always holds it in the left
+  hand and mirrors the arm itself (`ArmMirror`).
+- **Verified** (scratch check on both skeletons, see `Reflection.cs`): every L bone's local binding is its R partner's reflected through the side
+  axis (local Y from the pelvis down, Z for `Bip01`); an arm or a clip mirrored by that rule lands on the plain pose's mirror image. The
+  default grip is `Bip01 Prop2`'s offset reflected the same way. **Unknown**: the original's built-in `pos` and `rot` defaults (set at run time; zero in the file).
 - **Unknown**: the original's exact pick order and pool weights beyond what `FCS.md` and the README say; the overload factor's formula (the
   port uses the encumbrance factor); not checked in game.
 
@@ -105,6 +106,8 @@ records, about 135 `nitoryu ...` settings on GLOBAL CONSTANTS, the Pair Training
 - `Meitou.Simulation.Movement.AnimationSystem.Update` (prefix) and `Meitou.Simulation.Movement.AnimationSystem.PickGait` (postfix): the pose
   layer (moves, blocks, stances, runs); `AnimationSystem.Plays` by reflection.
 - `Meitou.Data.Characters.PoseScratch.AddLayer` (prefix): the mirrored clips; `PoseScratch.Sample` and its fields by reflection.
+- `Meitou.Game.Rendering.Characters.CharacterRenderer.Repose` (prefix, finalizer), `PoseScratch.BindLocal` and `PoseScratch.Derive` (prefixes):
+  the left arm mirrors the right one for a character holding the second blade, by what the port's own tracks leave of the pose.
 - `Meitou.Game.Host.HiddenHatLooks.WorldLook` (postfix): the second blade in the left hand; `CharacterRenderer.IsPrepared` / `Warm`,
   `CharacterRenderer._content` and `CharacterContent.Fetched` by reflection.
 - `Meitou.Game.Rendering.Characters.CharacterContent.AddSway` (prefix): the held blade stays out of the optional gear sway, which swings every
@@ -118,8 +121,9 @@ records, about 135 `nitoryu ...` settings on GLOBAL CONSTANTS, the Pair Training
 
 ## Port choices
 
-- The original mirrors the right arm onto the left frame by frame over any clip; the port mirrors only the second blade's strikes without a track,
-  when the setting is on, and plays the original's tracks as authored.
+- The original mirrors the right arm onto the left frame by frame over any clip; the port does so over the game's own clips (setting "Mirror the
+  left arm", on), not over the original's two-blade tracks, which it plays as authored. A second-blade strike without a track plays the swing
+  mirrored whole body (setting, off).
 - Cooldowns, flow, pressure and the last block are not saved (they start fresh after a load).
 - The draw, sheathe and flick play through the engine's mod moves, which only play while the game plays nothing of its own.
 
@@ -133,4 +137,4 @@ records, about 135 `nitoryu ...` settings on GLOBAL CONSTANTS, the Pair Training
 - The hit-taken and back-guard tracks (the game's own reaction and block play), the jog / run holds' exact speeds (the port starts the jog at 8
   and the run at 20 units a second), the original's `lang/*.ini` texts (English only), the parry, riposte and outnumbered experience bonuses,
   the pair weight in the speed formula, `even_picks`, `foreign_control`.
-- **Unknown**: not checked in game; the mirror's axes are a guess (off by default).
+- **Unknown**: the whole-body mirrored swings are not checked in game (off by default).
