@@ -45,6 +45,13 @@ sealed class BirthButton(IReadOnlyList<BirthKind> kinds) : IUiExtension
     const int OutsideFrames = 10;
 
     /// <summary>
+    /// The button's font (ARRANGE's template font), the room its skin's edges take from the caption, and the smallest scale the caption shrinks to.
+    /// </summary>
+    const string ButtonFont = "Kenshi_PaintedTextFont_Medium";
+
+    const float CaptionInset = 12, MinCaptionScale = 0.5f;
+
+    /// <summary>
     /// How long the popup's window may go without being arranged before the popup counts as closed with it (the game remakes an open screen's
     /// arrangement at least every 50 ms).
     /// </summary>
@@ -94,7 +101,7 @@ sealed class BirthButton(IReadOnlyList<BirthKind> kinds) : IUiExtension
         // ARRANGE's template (Kenshi_Button1, kenshi_templates.xml): this skin with the painted font; the standard font cut GIVE BIRTH short.
         _button = registration.RegisterStyle("button", new()
         {
-            Skin = "Kenshi_Button1Skin", FontName = "Kenshi_PaintedTextFont_Medium", TextAlign = "Center",
+            Skin = "Kenshi_Button1Skin", FontName = ButtonFont, TextAlign = "Center",
         });
         _row = registration.RegisterStyle("row", new() { Skin = "Kenshi_Button1Skin", TextAlign = "Center" });
         _panel = registration.RegisterStyle("panel", new() { Skin = "Kenshi_FloatingPanelSkin" });
@@ -150,14 +157,29 @@ sealed class BirthButton(IReadOnlyList<BirthKind> kinds) : IUiExtension
         _last = context;
         _hunger = hunger;
         if (_open == queen.Id) _builtAt = Clock.Elapsed.TotalSeconds;
+        string caption = hunger >= kinds[0].Cost ? "GIVE BIRTH" : "TOO HUNGRY";
         var root = new UiNode("queenbirth") { Placement = UiPlacement.Fill, Pickable = false };
         root.Children.Add(new("queenbirth-button", UiNodeKind.Button)
         {
             Placement = new(new UiLength(0, WidthShare), UiLength.Fill, Right: GapShare * context.Anchor.Width),
-            Text = hunger >= kinds[0].Cost ? "GIVE BIRTH" : "TOO HUNGRY",
+            Text = caption, TextScale = CaptionScale(context, caption),
             Style = _button, Action = _press,
         });
         return root;
+    }
+
+    /// <summary>
+    /// The text scale that fits <paramref name="caption"/> in the button at this window size (the button is a share of ARRANGE's width, so a
+    /// small screen cut it to "TOO HU..."): 1 when it fits, smaller down to <see cref="MinCaptionScale"/>; null when the host measures no text.
+    /// </summary>
+    static float? CaptionScale(UiScreenContext context, string caption)
+    {
+        var size = context.Frame.Measure(caption, ButtonFont);
+        float room = WidthShare * context.Anchor.Width - CaptionInset;
+        if (size.X <= 0 || room <= 0) return null;
+
+        float fitWidth = room / size.X, fitHeight = size.Y > 0 ? context.Anchor.Height / size.Y : 1;
+        return Math.Clamp(Math.Min(fitWidth, fitHeight), MinCaptionScale, 1);
     }
 
     /// <summary>

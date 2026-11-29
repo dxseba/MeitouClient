@@ -9,7 +9,7 @@ arrives with it as a required item.
   *WORKER DRONE (130)*, *SOLDIER DRONE (230)*, *HIVE PRINCE (230)*, each enabled while her hunger covers it; it hides once the pointer has been
   off it for more than 10 frames (`AddFrame`) or its window closes (not arranged for 0.25 s). The popup is an overlay contribution on the
   `Popup` layer: a screen control is clipped to the rectangle beside its anchor, which cut it to the strip left of ARRANGE. The button takes
-  ARRANGE's template font (`Kenshi_PaintedTextFont_Medium`, template `Kenshi_Button1`); the standard font cut GIVE BIRTH short. A birth spawns the newborn into her squad 2 units along +X
+  ARRANGE's template font (`Kenshi_PaintedTextFont_Medium`, template `Kenshi_Button1`); the standard font cut GIVE BIRTH short. The caption's scale shrinks (to 0.5 at least) when the button, a share of ARRANGE's width, is too narrow for it (`UiFrameContext.Measure`; player report: TOO HU... at a small resolution). A birth spawns the newborn into her squad 2 units along +X
   (`PopulationSystem.SpawnIntoPlayerSquad` with `SpawnOptions(IgnoreCaps: true)`, past `max squad size` / `max faction size` as the original;
   rings 12-45 round her when that point is not walkable), takes the cost from her hunger, knocks her
   out for 10 s, sets the newborn's hunger to 1.75 and knocks it out for 600 s. *Open editor on birth* (on) opens the character editor on the
