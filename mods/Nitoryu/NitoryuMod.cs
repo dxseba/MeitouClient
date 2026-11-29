@@ -23,8 +23,9 @@ public sealed class NitoryuMod : IMod, IModDataPhase, INitoryuApi, IModDependent
         var config = NitoryuConfig.Load(context.Data, ini, context.Log);
         string? english = OriginalFiles.Find(context.Folder, System.IO.Path.Combine("lang", "en.ini"), context.Log);
         var text = NitoryuText.Load(System.IO.Path.GetDirectoryName(english), config.Language, context.Language, context.Log);
-        OffHandLook.Grip = OffHandGrip.From(config, context.Log);
+        OffHandLook.Grip = OffHandGrip.From(config);
         Settings.OnlyMyStrikes = config.OnlyMyStrikes;
+        Settings.ShowBlade = config.ShowBlade;
         Settings.Guard = config.Guard;
         Settings.Flow = config.Flow;
         context.AddSettings(Settings);
@@ -38,12 +39,9 @@ public sealed class NitoryuMod : IMod, IModDataPhase, INitoryuApi, IModDependent
 
         AttackChoice.Patch(context);
         CombatPatches.Patch(context);
-        PoseLayer.Patch(context);
-        Mirror.Patch(context);
-        ArmMirror.Patch(context);
+        ArmsHook.Patch(context, config);
         OffHandLook.Patch(context);
         StatsPane.Patch(context, skill);
-        context.AddCombatMove(SheathMoves.Source);
         Addons.Enabled = config.AddonsOn;
         var marks = new Marks(config.Marks);
         context.AddUi(marks);

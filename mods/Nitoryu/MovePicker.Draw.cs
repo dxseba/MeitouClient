@@ -65,7 +65,7 @@ ref partial struct MovePicker
     /// <summary>Its clip switched on when it needs one, the pair's categories in its <c>move weapons</c>, the arm it uses.</summary>
     readonly bool Fits(Move m, ref DualFighter s, Hand hand)
     {
-        if (m.NeedsClip && (!system.Session.Settings.Animations || !Config.ClipOn(m.Clip) || !PoseLayer.HasTrack(m.Track))) return false;
+        if (m.NeedsClip && (!system.Session.Settings.Animations || !Config.ClipOn(m.Clip) || !system.HasTrack(m.Track))) return false;
         if (m.WeaponMask != 0 && !Categories(ref s, m.WeaponMask)) return false;
 
         return hand switch { Hand.Off => !m.RightArmOnly, Hand.Main => m.RightArmOnly, _ => true };
@@ -103,7 +103,7 @@ ref partial struct MovePicker
         float minSkill = m.BuiltIn == 12 && Config.SpinMinSkill >= 0 ? Config.SpinMinSkill : MathF.Max(m.Tech.MinSkill, 0);
         if (minSkill > s.Path || m.BuiltIn == 12 && s.Tier < 4) return false;
 
-        return !m.NeedsClip || system.Session.Settings.Animations && Config.ClipOn(m.Clip) && PoseLayer.HasTrack(m.Track);
+        return !m.NeedsClip || system.Session.Settings.Animations && Config.ClipOn(m.Clip) && system.HasTrack(m.Track);
     }
 
     /// <summary>A special's own cooldown (<c>[Moves] dash_cooldown_ms</c> / <c>spin_cooldown_ms</c> when set, else the record's).</summary>

@@ -85,6 +85,7 @@ sealed partial class NitoryuSystem : ICombatHitFilter, ICombatDefenceFilter, ICo
         {
             Experience(world, hit.Attacker, hit.Victim, XpDeed.Hit, hit.Sequence, hit.Tick);
             if (_state.IsActive(hit.Victim.Slot, hit.Victim)) Attacked(ref _state[hit.Victim.Slot], hit.Attacker, hit.Tick);
+            if (_state.IsDual(hit.Victim.Slot, hit.Victim)) _pose.HitTaken(world, hit.Victim);
             Experience(world, hit.Victim, hit.Attacker, XpDeed.HitTaken, hit.Sequence, hit.Tick);
         }
 
@@ -116,8 +117,10 @@ sealed partial class NitoryuSystem : ICombatHitFilter, ICombatDefenceFilter, ICo
     /// </summary>
     public int Defence(World world, in DefenceChoiceAsk ask)
     {
-        if (ask.Technique >= 0 || ask.Stumbling || !session.Settings.Guard || !session.Config.Guard || _combat is null) return ask.Technique;
         if (!_state.IsDual(ask.Defender.Slot, ask.Defender)) return ask.Technique;
+
+        _pose.Asked(world, ask);
+        if (ask.Technique >= 0 || ask.Stumbling || !session.Settings.Guard || !session.Config.Guard || _combat is null) return ask.Technique;
 
         ref var s = ref _state[ask.Defender.Slot];
         var config = session.Config;

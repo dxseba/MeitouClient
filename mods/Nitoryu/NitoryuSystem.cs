@@ -33,8 +33,8 @@ sealed partial class NitoryuSystem(NitoryuSession session) : IWorldReady
 
     static readonly ConditionalWeakTable<World, NitoryuSystem> Worlds = [];
 
-    /// <summary>What the host draws: the dual-drawn characters' second blades (record and side), written in the serial update.</summary>
-    public static readonly ConcurrentDictionary<CharacterId, (string Weapon, bool Back)> Drawn = new();
+    /// <summary>What the host draws: the dual-drawn characters' second blades, written in the serial update.</summary>
+    public static readonly ConcurrentDictionary<CharacterId, SecondBlade> Drawn = new();
 
     readonly DualState _state = new();
     readonly HashSet<CharacterId> _off = [];
@@ -47,6 +47,12 @@ sealed partial class NitoryuSystem(NitoryuSession session) : IWorldReady
     /// <summary>The save key of a character who fights with blunt weapons or hackers as a pair (the second button).</summary>
     const string AnyKey = "nitoryu any weapon";
     readonly List<ToggleDualOrder> _orders = [];
+
+    /// <summary>The pose engine's game side (its requests and clip choices).</summary>
+    readonly PoseDriver _pose = new(session);
+
+    /// <summary>Each race's <c>nitoryu rig</c> (0 auto, 1 fixed grip, 2 refused; other values 0), by race id.</summary>
+    readonly Dictionary<string, int> _raceRigs = [];
     MovePool? _moves;
     CombatSystem? _combat;
 
@@ -57,6 +63,9 @@ sealed partial class NitoryuSystem(NitoryuSession session) : IWorldReady
 
     /// <summary>The clip lengths the animation system plays by (the original's tracks among them).</summary>
     public AnimationLengths? Lengths { get; private set; }
+
+    /// <summary>Whether the original's track is loaded (true before the world's lengths are known).</summary>
+    public bool HasTrack(string? track) => track is not null && (Lengths is not { } lengths || lengths.Has(track));
 
     /// <summary>The last tick the serial update ran, and the world's tick length (for the display-side hooks).</summary>
     public long LastTick { get; private set; }
@@ -115,6 +124,7 @@ sealed partial class NitoryuSystem(NitoryuSession session) : IWorldReady
         ApplyToggles(world);
         var table = world.Characters;
         _state.Grow(table.HighWater);
+        _pose.Grow(table.HighWater);
         bool full = world.Tick % 32 == 0;
         for (int slot = 0; slot < table.HighWater; slot++)
         {
@@ -125,8 +135,35 @@ sealed partial class NitoryuSystem(NitoryuSession session) : IWorldReady
             if (s.Id != id) Meet(world, ref s, id, cold);
             if (full || cold.DrawnWeapon != WeaponKinds.None || s.Dual) Update(world, ref s, id, cold);
             if (s.Dual || s.PressureStacks > 0 || Marks.States.ContainsKey(id)) PublishMarks(world, ref s, id, cold);
+            PoseStep(world, ref s, id, cold);
         }
     }
+
+    /// <summary>The pose engine's request of a character it works on (<see cref="PoseDriver"/>); withdrawn for the others.</summary>
+    void PoseStep(World world, ref DualFighter s, CharacterId id, CharacterCold cold)
+    {
+        if (_pose.Wanted(world, id, s)) _pose.Step(world, this, id, cold, ref s, Engine(cold));
+        else _pose.Drop(id);
+    }
+
+    /// <summary>
+    /// The race's <c>nitoryu rig</c> (the original's race field): 0 the pose engine when <c>[OffHand] mirror_pose</c> is on, 1 a fixed grip and no
+    /// left-hand fighting, 2 no Nitoryu at all; any other value counts as 0.
+    /// </summary>
+    int RaceRig(CharacterCold cold)
+    {
+        if (cold.Race is not { } race) return 0;
+        if (_raceRigs.TryGetValue(race.StringId, out int rig)) return rig;
+
+        rig = session.Data.Find(race.StringId)?.GetInt("nitoryu rig") ?? 0;
+        if (rig is not (1 or 2)) rig = 0;
+
+        _raceRigs[race.StringId] = rig;
+        return rig;
+    }
+
+    /// <summary>Whether the pose engine works on the character: <c>mirror_pose</c> on and its race's rig 0.</summary>
+    bool Engine(CharacterCold cold) => session.Config.MirrorPose && RaceRig(cold) == 0;
 
     /// <summary>The marks' state of a character (display only).</summary>
     void PublishMarks(World world, ref DualFighter s, CharacterId id, CharacterCold cold)
@@ -142,6 +179,7 @@ sealed partial class NitoryuSystem(NitoryuSession session) : IWorldReady
     void Meet(World world, ref DualFighter s, CharacterId id, CharacterCold cold)
     {
         if (s.Dual) Drawn.TryRemove(s.Id, out _);
+        _pose.Drop(s.Id);
         s = default;
         s.ResetCombat();
         s.Id = id;
@@ -182,7 +220,7 @@ sealed partial class NitoryuSystem(NitoryuSession session) : IWorldReady
         Decide(ref s, id, cold);
         if (s.Dual) s.LeftHand = false;
         else LeftHand(ref s, cold);
-        Sheaths(world, ref s, cold);
+        Sheaths(world, ref s, id, cold);
         Clumsiness(world, ref s, cold);
         Pane(ref s, cold);
         if (cold.IsPlayer) Buttons(id, cold);
@@ -202,7 +240,8 @@ sealed partial class NitoryuSystem(NitoryuSession session) : IWorldReady
     {
         var fighter = cold.Fighter!;
         s.Npc = !cold.IsPlayer;
-        var pair = session.Settings.Enabled && !_off.Contains(id) && MeleeDrawn(cold) ? session.Pairs.SecondBlade(fighter, _any.Contains(id)) : null;
+        bool may = session.Settings.Enabled && !_off.Contains(id) && MeleeDrawn(cold) && RaceRig(cold) != 2;
+        var pair = may ? session.Pairs.SecondBlade(fighter, _any.Contains(id)) : null;
         bool allowed = pair is not null && cold.Medical!.ArmWorks(left: true) && cold.Medical.ArmWorks(left: false) && NpcFights(cold, pair.Value.Off);
         s.Dual = allowed;
         if (!allowed)
@@ -242,6 +281,7 @@ sealed partial class NitoryuSystem(NitoryuSession session) : IWorldReady
 
         string why = !session.Settings.Enabled ? "dual wielding is off in Mod settings"
             : _off.Contains(id) ? "its dual stance is toggled off"
+            : RaceRig(cold) == 2 ? "its race refuses Nitoryu (nitoryu rig 2)"
             : !MeleeDrawn(cold) ? "no melee weapon drawn"
             : paired ? "an arm does not work"
             : session.Pairs.WhyNot(fighter, _any.Contains(id)) ?? "unknown";
@@ -418,32 +458,36 @@ sealed partial class NitoryuSystem(NitoryuSession session) : IWorldReady
     }
 
     /// <summary>
-    /// The pair drawn or put away (the draw, sheathe and blood-flick tracks): the tick of each, which side the second blade is worn, and whether
-    /// the sheathe follows a fight that just ended (the flick first).
+    /// The pair drawn or put away: the tick of each and which side the second blade is worn, the draw's or sheathe's clip
+    /// (<see cref="PoseDriver.Drew"/>, <see cref="PoseDriver.Sheathed"/>), and when the second blade reaches the hand.
     /// </summary>
-    void Sheaths(World world, ref DualFighter s, CharacterCold cold)
+    void Sheaths(World world, ref DualFighter s, CharacterId id, CharacterCold cold)
     {
         if (cold.InCombat) s.LastFightTick = world.Tick;
         bool carries = session.Pairs.SecondBlade(cold.Fighter!) is not null || s.Dual;
         bool now = s.Dual;
+        bool engine = Engine(cold);
         if (now && !s.PairOut)
         {
             s.DrawTick = world.Tick;
             s.OffHip = !s.OffIsBack;
+            if (engine && s.SeenAway) _pose.Drew(world, id, cold, s.OffHip);
+            s.InHandAt = engine ? _pose.InHandAt(world, id, world.Tick, s.OffHip) : world.Tick;
         }
         else if (!now && s.PairOut && carries && cold.DrawnWeapon == WeaponKinds.None)
         {
             s.SheatheTick = world.Tick;
-            s.Chiburi = !cold.InCombat && Ms(world, world.Tick - s.LastFightTick) < 3000 && cold.CarriedBy.IsNone;
+            if (engine) _pose.Sheathed(world, id, cold, carries, s.OffHip);
         }
 
+        if (!now) s.SeenAway = true;
         s.PairOut = now;
     }
 
     /// <summary>The second blade the host draws in the left hand, and the original's save key.</summary>
     void Publish(ref DualFighter s, CharacterId id, CharacterCold cold, bool was)
     {
-        if (s.Dual) Drawn[id] = (s.Off!.Data.StringId, s.OffIsBack);
+        if (s.Dual) Drawn[id] = new SecondBlade(s.Off!.Data.StringId, s.OffIsBack, Engine(cold), s.InHandAt);
         else if (was) Drawn.TryRemove(id, out _);
     }
 
@@ -488,3 +532,9 @@ sealed partial class NitoryuSystem(NitoryuSession session) : IWorldReady
 
 /// <summary>The selected characters' dual stance is turned off, or on again when all of them have it off (the original's inventory button).</summary>
 public sealed record ToggleDualOrder(IReadOnlyList<CharacterId> Characters) : SimCommand;
+
+/// <summary>
+/// A dual fighter's second blade as the host draws it: the weapon record, whether it is worn on the back, whether the pose engine holds it on
+/// <c>Bip01 Prop1</c> (else the fixed grip), and the tick it reaches the hand (<c>dual_draw_hold</c>).
+/// </summary>
+readonly record struct SecondBlade(string Weapon, bool Back, bool OnProp, long InHandAt);

@@ -190,7 +190,7 @@ sealed partial class NitoryuSystem
         float level = session.Skill.Level(cold.Stats!);
         var blade = fighter.BackWeapon ?? fighter.HipWeapon;
         bool able = config.LeftHand && session.Settings.Enabled && !fighter.IsAnimal && medical.ArmWorks(left: true) && !medical.ArmWorks(left: false)
-            && level >= config.LeftHandMinAmbidexterity && blade is not null && session.Pairs.Allowed(blade.Data);
+            && level >= config.LeftHandMinAmbidexterity && blade is not null && session.Pairs.Allowed(blade.Data) && RaceRig(cold) == 0;
         CombatPatches.MarkLeftHanded(fighter, able);
         s.LeftHand = able && fighter.Weapon is not null && MeleeDrawn(cold);
         float span = 100 - config.LeftHandMinAmbidexterity;

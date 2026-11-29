@@ -20,14 +20,8 @@ public sealed class NitoryuSettings
     [Setting("Flow", Hint = "From Kenshi, three attacks in 5 s give 4 s of faster, harder cuts ([Flow] flow).")]
     public bool Flow { get; set; } = true;
 
-    [Setting("Own animations", Hint = "The pair's own strikes, specials and stances play the original's animations.")]
+    [Setting("Own animations", Hint = "The pair's own strikes, blocks, draws, specials and stances play the original's animations.")]
     public bool Animations { get; set; } = true;
-
-    [Setting("Mirror second-blade swings", Hint = "Experimental: a second-blade strike without its own animation plays the game's swing mirrored onto the left side.")]
-    public bool Mirror { get; set; }
-
-    [Setting("Mirror the left arm", Hint = "With the second blade drawn, the left arm mirrors the right one in the game's own poses and swings (display only).")]
-    public bool MirrorArm { get; set; } = true;
 
     [Setting("Second blade in the left hand", Hint = "Draw the second blade in the left hand (display only).")]
     public bool ShowBlade { get; set; } = true;

@@ -10,24 +10,31 @@ namespace Meitou.Nitoryu;
 
 /// <summary>
 /// The second blade held and drawn (display only): while a dual fighter has its pair out, the host draws it with a look in which the second
-/// weapon's bare blade (<c>bare sword</c>) sits in the left hand with a fixed grip (<see cref="OffHandGrip"/>) and its sheath stays where it is
-/// worn, empty, as the main weapon's does. Harmony: a postfix on <c>Meitou.Game.Host.HiddenHatLooks.WorldLook</c> (the look a character is drawn
-/// with in the world, on the host's thread). The look is made once per worn look and side and drawn once its meshes are prepared
-/// (<c>CharacterRenderer.IsPrepared</c>, or <c>CharacterContent.Fetched</c>); until then the plain look shows. A failure logs once and draws the
-/// plain look.
+/// weapon's bare blade (<c>bare sword</c>) sits in the left hand (<see cref="OffHandGrip"/>: on <c>Bip01 Prop1</c> under the pose engine, else
+/// the fixed grip) and its sheath stays where it is worn, empty, as the main weapon's does; with <c>dual_draw_hold</c> only once the hands
+/// reach the hilts. While the sheathe clip plays with <c>dual_sheathe_main_blade</c>, the main blade shows in the hand. <c>[OffHand]
+/// show_blade</c> 0 shows no second blade in the hand. Harmony: a postfix on <c>Meitou.Game.Host.HiddenHatLooks.WorldLook</c> (the look a
+/// character is drawn with in the world, on the host's thread). The look is made once per worn look, weapon and grip and drawn once its meshes
+/// are prepared (<c>CharacterRenderer.IsPrepared</c>, or <c>CharacterContent.Fetched</c>); until then the plain look shows. A failure logs once
+/// and draws the plain look.
 /// </summary>
 static class OffHandLook
 {
     /// <summary>The attachment point the port adds for the left hand.</summary>
     const string LeftPoint = "nitoryu left hand";
 
-    /// <summary>The bone and offset the blade is held at (<see cref="OffHandGrip"/>); set at start from the original's ini.</summary>
+    /// <summary>What a made look shows: the second blade on the fixed grip or on <c>Bip01 Prop1</c>, or the main blade in the hand.</summary>
+    enum LookKind
+    {
+        Fixed,
+        Prop,
+        MainInHand,
+    }
+
+    /// <summary>The fixed grip (<see cref="OffHandGrip"/>); set at start from the original's ini.</summary>
     public static OffHandGrip Grip { get; set; } = OffHandGrip.Default;
 
-    /// <summary>Whether <paramref name="look"/> is one this port made, the second blade in the left hand.</summary>
-    public static bool Holds(CharacterAppearance look) => look.AttachmentPoints.ContainsKey(LeftPoint);
-
-    static readonly ConditionalWeakTable<CharacterAppearance, Dictionary<(string Weapon, bool Back), CharacterAppearance>> Looks = [];
+    static readonly ConditionalWeakTable<CharacterAppearance, Dictionary<(string Weapon, bool Back, LookKind Kind), CharacterAppearance>> Looks = [];
     static readonly MethodInfo? Clone = typeof(object).GetMethod("MemberwiseClone", BindingFlags.Instance | BindingFlags.NonPublic);
     static FieldInfo? s_parts, s_points, s_host;
     static MethodInfo? s_prepared, s_warm, s_fetched;
@@ -81,22 +88,21 @@ static class OffHandLook
 
     static void Postfix(object __instance, CharacterSnapshot c, ref CharacterAppearance __result)
     {
-        if (s_failed != 0 || !NitoryuMod.Settings.ShowBlade || !c.WeaponDrawn || c.RangedDrawn) return;
-        if (!NitoryuSystem.Drawn.TryGetValue(c.Id, out var second)) return;
+        if (s_failed != 0 || c.RangedDrawn || Wanted(c) is not { } wanted) return;
 
         try
         {
-            var look = DualLook(__result, second);
+            var look = MadeLook(__result, wanted);
             if (ReferenceEquals(look, __result)) return;
 
             if (Ready(__instance, look))
             {
                 __result = look;
-                Diag.Log("blade-drawn", 3, () => $"second blade drawn in the left hand ('{second.Weapon}')");
+                Diag.Log("blade-drawn", 3, () => $"second blade look drawn ('{wanted.Weapon}', {wanted.Kind})");
             }
             else
             {
-                Diag.Log("blade-wait", 5, () => $"second blade look not prepared yet ('{second.Weapon}')");
+                Diag.Log("blade-wait", 5, () => $"second blade look not prepared yet ('{wanted.Weapon}')");
             }
         }
         catch (Exception e) when (e is not OutOfMemoryException)
@@ -105,6 +111,20 @@ static class OffHandLook
         }
     }
 #pragma warning restore IDE1006
+
+    /// <summary>
+    /// The look the character wants: drawn, its second blade in the hand once it got there (on <c>Bip01 Prop1</c> when the pose engine holds
+    /// it); sheathed, its main blade in the hand while the sheathe clip plays; else none.
+    /// </summary>
+    static (string Weapon, bool Back, LookKind Kind)? Wanted(CharacterSnapshot c)
+    {
+        if (!c.WeaponDrawn) return PoseDriver.Sheathing.TryGetValue(c.Id, out var main) ? (main.Weapon, main.Back, LookKind.MainInHand) : null;
+        if (!NitoryuMod.Settings.ShowBlade || !NitoryuSystem.Drawn.TryGetValue(c.Id, out var second)) return null;
+        if (NitoryuSystem.Latest is { } system && system.LastTick < second.InHandAt) return null;
+
+        bool prop = second.OnProp && !ArmsHook.Refused.ContainsKey(c.Id);
+        return (second.Weapon, second.Back, prop ? LookKind.Prop : LookKind.Fixed);
+    }
 
     /// <summary>
     /// Whether <paramref name="look"/> can be drawn now: uploaded already, or its meshes prepared so the renderer builds it the first frame it is
@@ -126,21 +146,21 @@ static class OffHandLook
     }
 
     /// <summary>
-    /// The look with the second weapon's blade in the left hand, made once per look and side; the look itself when it has no such parts.
+    /// The look with the weapon's blade in the hand, made once per look, weapon and kind; the look itself when it has no such parts.
     /// </summary>
-    static CharacterAppearance DualLook(CharacterAppearance look, (string Weapon, bool Back) second)
+    static CharacterAppearance MadeLook(CharacterAppearance look, (string Weapon, bool Back, LookKind Kind) wanted)
     {
         var made = Looks.GetValue(look, static _ => []);
         lock (made)
         {
-            if (made.TryGetValue(second, out var dual)) return dual;
+            if (made.TryGetValue(wanted, out var dual)) return dual;
 
-            var built = Make(look, second.Weapon, second.Back);
-            if (built is null) LogParts(look, second.Weapon);
-            else s_context?.Log($"second blade look made for '{second.Weapon}' ({(second.Back ? "back" : "hip")})");
+            var built = Make(look, wanted.Weapon, wanted.Back, wanted.Kind);
+            if (built is null) LogParts(look, wanted.Weapon);
+            else s_context?.Log($"second blade look made for '{wanted.Weapon}' ({(wanted.Back ? "back" : "hip")}, {wanted.Kind})");
 
             dual = built ?? look;
-            made[second] = dual;
+            made[wanted] = dual;
             return dual;
         }
     }
@@ -152,7 +172,11 @@ static class OffHandLook
         s_context?.Log($"no left-hand blade for '{weapon}': its parts in the look are [{string.Join(", ", mine)}]");
     }
 
-    static CharacterAppearance? Make(CharacterAppearance look, string weapon, bool back)
+    /// <summary>
+    /// The look with <paramref name="weapon"/>'s sheathed parts left out and its drawn ones always shown: the bare blade on the left-hand point
+    /// (the second blade), or on its own point (the main blade during the sheathe).
+    /// </summary>
+    static CharacterAppearance? Make(CharacterAppearance look, string weapon, bool back, LookKind kind)
     {
         var drawn = back ? WeaponShown.BackDrawn : WeaponShown.Drawn;
         var sheathed = back ? WeaponShown.BackSheathed : WeaponShown.Sheathed;
@@ -165,7 +189,8 @@ static class OffHandLook
 
             if (mine && part.Shown == drawn && part.Field == "bare sword")
             {
-                parts.Add(part with { Point = LeftPoint, Shown = WeaponShown.Always });
+                var held = part with { Shown = WeaponShown.Always };
+                parts.Add(kind == LookKind.MainInHand ? held : held with { Point = LeftPoint });
                 blade = true;
             }
             else
@@ -177,9 +202,10 @@ static class OffHandLook
         if (!blade) return null;
 
         var copy = (CharacterAppearance)Clone!.Invoke(look, null)!;
+        var grip = kind == LookKind.Prop ? OffHandGrip.Prop : Grip;
         var points = new Dictionary<string, AttachmentPoint>(look.AttachmentPoints, StringComparer.Ordinal)
         {
-            [LeftPoint] = new AttachmentPoint(LeftPoint, Grip.Bone, Grip.Position, Grip.Rotation),
+            [LeftPoint] = new AttachmentPoint(LeftPoint, grip.Bone, grip.Position, grip.Rotation),
         };
         s_parts!.SetValue(copy, parts);
         s_points!.SetValue(copy, points);

@@ -11,7 +11,8 @@ namespace Meitou.Nitoryu;
 /// <item>the original's ANIMATION_FILE <c>Nitoryu animations</c> gets the two skeletons as its <c>male animation</c> / <c>female animation</c>
 /// and is linked to every RACE (<c>animation files</c>), so the tracks join each rig's clips;</item>
 /// <item>each track gets an ANIMATION record of category 3 (played by name only: no selector of the game picks it), named as the track, whole
-/// body for strikes, blocks, draws and specials, upper body and looping for stances and runs.</item>
+/// body for strikes, blocks, draws and specials, upper body and looping for stances and runs; the records give the tracks' lengths to the
+/// game side (<see cref="PoseDriver"/>), and the pose engine (<see cref="ArmsPose"/>) samples the tracks from the rig itself.</item>
 /// </list>
 /// Nothing is changed without the original's data (its ANIMATION_FILE) and skeletons.
 /// </summary>
@@ -48,7 +49,6 @@ static class NitoryuData
         var clips = ClipNames(male, context.Log);
         LinkFile(context);
         AddClips(context, clips);
-        AddMirrors(context);
         context.Log($"{clips.Count} of the original's tracks linked to {context.Data.OfType(FcsRecordType.Race).Count()} races");
     }
 
@@ -90,25 +90,6 @@ static class NitoryuData
             record.Strings["layer"] = held || IsUpper(clip) ? "upper" : "all";
             record.Ints["category"] = ByNameOnly;
             record.Bools["loop"] = held;
-            record.Floats["play speed"] = 1;
-        }
-    }
-
-    /// <summary>
-    /// A mirrored copy (<see cref="Mirror"/>) of each vanilla clip a pool move without a track of its own plays: an ANIMATION record
-    /// <c>nitoryu mirror &lt;clip&gt;</c> of category 3 over that clip, whole body.
-    /// </summary>
-    static void AddMirrors(ModDataContext context)
-    {
-        var clips = context.Data.OfType(FcsRecordType.CombatTechnique)
-            .Where(r => r.GetInt("nitoryu move") is >= 1 and <= 4 && r.GetString("nitoryu clip").Length == 0)
-            .Select(r => r.GetString("anim name")).Where(c => c.Length > 0).Distinct().ToList();
-        for (int i = 0; i < clips.Count; i++)
-        {
-            var record = context.Add($"{i + 1}-nitoryu-port-mirror", FcsRecordType.Animation, Mirror.Prefix + clips[i]);
-            record.Strings["anim name"] = clips[i];
-            record.Strings["layer"] = "all";
-            record.Ints["category"] = ByNameOnly;
             record.Floats["play speed"] = 1;
         }
     }

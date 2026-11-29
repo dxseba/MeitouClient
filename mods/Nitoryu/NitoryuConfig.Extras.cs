@@ -168,6 +168,7 @@ sealed partial class NitoryuConfig
         AngledBlockSwap = IniBool("animations.angled_block_swap");
         DualDrawHold = IniBool("animations.dual_draw_hold");
         SheatheYieldsToJobs = IniBool("animations.sheathe_yields_to_jobs");
+        DualSheatheMainBlade = IniBool("animations.dual_sheathe_main_blade");
         BackGuardHold = IniBool("animations.back_guard_hold");
         RunHold = IniBool("animations.run_hold");
         JogHold = IniBool("animations.jog_hold");
@@ -204,6 +205,9 @@ sealed partial class NitoryuConfig
     public bool AngledBlockSwap { get; private set; }
     public bool DualDrawHold { get; private set; }
     public bool SheatheYieldsToJobs { get; private set; }
+
+    /// <summary>The main blade shows in the hand while the sheathe clip plays.</summary>
+    public bool DualSheatheMainBlade { get; private set; }
     public bool BackGuardHold { get; private set; }
     public bool RunHold { get; private set; }
     public bool JogHold { get; private set; }

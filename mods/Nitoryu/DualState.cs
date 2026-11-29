@@ -30,13 +30,15 @@ struct DualFighter
     public float LeftDamage;
     public float LeftSpeed;
     public float LeftBlock;
-    /// <summary>The pair's look: drawn now, and the ticks of the last draw and sheathe (the one-shot tracks).</summary>
+    /// <summary>The pair's look: out now, the ticks of the last draw and sheathe, the second blade's side, whether the pair has been seen away
+    /// (a draw then plays its clip) and the tick the second blade reaches the hand.</summary>
     public bool PairDrawn;
     public bool PairOut;
     public long DrawTick;
     public long SheatheTick;
-    public bool Chiburi;
     public bool OffHip;
+    public bool SeenAway;
+    public long InHandAt;
     public long LastFightTick;
 
     // Set by the combat hooks (ticks; long.MinValue: never).
