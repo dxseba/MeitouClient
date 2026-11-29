@@ -1,3 +1,4 @@
+using Meitou.Data.Ui;
 using Meitou.Game.Ui;
 using Meitou.Modding;
 using Meitou.Simulation;
@@ -11,7 +12,10 @@ namespace Meitou.Mercenarie;
 /// </summary>
 sealed class GuildWindow(ModContext context) : IUiExtension
 {
-    const float Width = 700, Line = 20, Lines = 16;
+    /// <summary>
+    /// The window's width (narrowed to the screen), a text line's height, the lines a list shows, and a contract card's height (three lines).
+    /// </summary>
+    const float Width = 940, Line = 20, Lines = 16, Card = 3 * Line + 10;
     static readonly string[] Tabs = ["Board", "Contracts", "History", "Guild"];
 
     static volatile bool s_open;
@@ -23,7 +27,7 @@ sealed class GuildWindow(ModContext context) : IUiExtension
 
     public static void Toggle() => s_open = !s_open;
 
-    readonly record struct Styles(string Panel, string Text, string Button);
+    readonly record struct Styles(string Panel, string Text, string Card, string Head, string Button);
 
     readonly record struct Actions(string Tab, string Accept, string Cancel, string Close, string Pick, string Demand, string Propose,
         string Exchange);
@@ -33,6 +37,8 @@ sealed class GuildWindow(ModContext context) : IUiExtension
         var styles = new Styles(
             registration.RegisterStyle("panel", new() { Background = new(.09f, .08f, .07f, .95f), Text = new(.92f, .87f, .75f, 1) }),
             registration.RegisterStyle("text", new() { Text = new(.92f, .87f, .75f, 1), TextPadding = new(6, 1, 6, 1) }),
+            registration.RegisterStyle("card", new() { Background = new(.15f, .12f, .09f, .95f) }),
+            registration.RegisterStyle("head", new() { Text = new(1f, .80f, .45f, 1), TextPadding = new(6, 1, 6, 1) }),
             registration.RegisterStyle("button", new()
             {
                 Background = new(.22f, .16f, .10f, .95f),
@@ -41,9 +47,10 @@ sealed class GuildWindow(ModContext context) : IUiExtension
                 TextPadding = new(6, 2, 6, 2),
             }));
         var actions = RegisterActions(registration);
-        registration.Contribute(UiSlots.Overlay, _ => Build(styles, actions), order: 61);
+        registration.Contribute(UiSlots.Overlay, frame => Build(frame, styles, actions), order: 61);
         registration.AddDialogueReplies(Replies);
         registration.AddBuildingActions(BuildingActions);
+        if (GuildNames.Load(context) is { } names) registration.AddText(names.Text);
     }
 
     Actions RegisterActions(UiRegistration r) => new(
@@ -115,28 +122,41 @@ sealed class GuildWindow(ModContext context) : IUiExtension
 
     #region The window
 
-    UiNode Build(Styles styles, Actions actions)
+    UiNode Build(UiFrameContext frame, Styles styles, Actions actions)
     {
         if (!s_open) return new UiNode("merc-hidden") { Visible = false };
 
+        var view = GuildSystem.Running?.View;
+        var content = new List<UiNode> { Label("merc-title", Title(view), styles.Head), TabRow(styles, actions) };
+        if (view is not null) AddTab(content, view, styles, actions);
+
+        content.Add(Button("merc-close", context.Tr("Close"), actions.Close, "", styles.Button, 120));
+        return Window(frame.Viewport, content, styles);
+    }
+
+    /// <summary>The panel holding <paramref name="content"/>, as tall as it, centred on the screen and kept on it.</summary>
+    static UiNode Window(UiRect screen, List<UiNode> content, Styles styles)
+    {
+        const float pad = 6, gap = 3;
+        float width = Math.Min(Width, screen.Width - 20);
+        float height = Math.Min(2 * pad + content.Sum(c => HeightOf(c) + gap), screen.Height - 20);
+        float left = screen.X + (screen.Width - width) / 2, top = screen.Y + Math.Max(10, (screen.Height - height) / 3);
         var body = new UiNode("merc-guild")
         {
-            Placement = new(Width, 16 + (Lines + 6) * (Line + 5), Left: 160, Top: 80),
+            Placement = new(width, height, Left: left, Top: top),
             Style = styles.Panel,
             Flow = UiFlow.Column,
-            Padding = 4,
-            Gap = 1,
+            Padding = pad,
+            Gap = gap,
         };
-        var view = GuildSystem.Running?.View;
-        body.Children.Add(Label("merc-title", Title(view), styles.Text));
-        body.Children.Add(TabRow(styles, actions));
-        if (view is not null) AddTab(body, view, styles, actions);
-
-        body.Children.Add(Button("merc-close", context.Tr("Close"), actions.Close, "", styles.Button, 120));
+        body.Children.AddRange(content);
         var root = new UiNode("merc-root") { Placement = UiPlacement.Fill, Pickable = false };
         root.Children.Add(body);
         return root;
     }
+
+    static float HeightOf(UiNode node) =>
+        node.Id.StartsWith("merc-card", StringComparison.Ordinal) ? Card : node.Kind == UiNodeKind.Label ? Line : Line + 4;
 
     string Title(GuildView? v)
     {
@@ -146,7 +166,7 @@ sealed class GuildWindow(ModContext context) : IUiExtension
         return $"THE MERCENARIE  |  {context.Tr("GUILD LEVEL")} {v.Level}  |  {next}  |  {context.Tr("day")} {v.Day}";
     }
 
-    void AddTab(UiNode body, GuildView v, Styles styles, Actions actions)
+    void AddTab(List<UiNode> body, GuildView v, Styles styles, Actions actions)
     {
         switch (s_tab)
         {
@@ -157,30 +177,31 @@ sealed class GuildWindow(ModContext context) : IUiExtension
         }
     }
 
-    void AddBoard(UiNode body, GuildView v, Styles styles, Actions actions)
+    void AddBoard(List<UiNode> body, GuildView v, Styles styles, Actions actions)
     {
         if (v.Board is not { Count: > 0 } board)
         {
             string none = context.Tr("No active contract. Visit a bartender or a Guild House to obtain a mission.");
-            body.Children.Add(Label("merc-noboard", none, styles.Text));
+            body.Add(Label("merc-noboard", none, styles.Text));
             return;
         }
 
-        body.Children.Add(Label("merc-boardtown", $"{context.Tr("CONTRACTS")} - {v.BoardTown}", styles.Text));
+        body.Add(Label("merc-boardtown", $"{context.Tr("CONTRACTS")} - {v.BoardTown}", styles.Head));
         for (int i = 0; i < board.Count; i++)
         {
-            string text = Describe(board[i], v.Day, v.Negotiation is { } n && n.Index == i ? n.Offered : board[i].Reward);
-            body.Children.Add(Row($"merc-offer{i}", text, context.Tr("ACCEPT THE CONTRACT"), actions.Accept, i, styles));
+            int reward = v.Negotiation is { } n && n.Index == i ? n.Offered : board[i].Reward;
+            var accept = (context.Tr("ACCEPT THE CONTRACT"), actions.Accept, i);
+            body.Add(CardOf($"merc-card-offer{i}", $"#{i + 1}  ", board[i], v.Day, reward, "", accept, styles));
         }
 
         AddNegotiation(body, v, board, styles, actions);
     }
 
-    void AddNegotiation(UiNode body, GuildView v, IReadOnlyList<Contract> board, Styles styles, Actions actions)
+    void AddNegotiation(List<UiNode> body, GuildView v, IReadOnlyList<Contract> board, Styles styles, Actions actions)
     {
         if (v.Level < 2)
         {
-            body.Children.Add(Label("merc-neg-locked", context.Tr("Negotiation locked up to level 2."), styles.Text));
+            body.Add(Label("merc-neg-locked", context.Tr("Negotiation locked up to level 2."), styles.Text));
             return;
         }
 
@@ -193,21 +214,21 @@ sealed class GuildWindow(ModContext context) : IUiExtension
         line.Children.Add(Label("merc-demand", $"{_percent:+0;-0;0}%", styles.Text, 60));
         line.Children.Add(Button("merc-plus", "+5%", actions.Demand, "5", styles.Button, 60, picked));
         line.Children.Add(Button("merc-propose", context.Tr("Propose"), actions.Propose, "", styles.Button, 120, picked));
-        body.Children.Add(line);
+        body.Add(line);
 
         if (v.Negotiation is { } n)
-            body.Children.Add(Label("merc-answer", $"{n.Answer}  ({context.Tr("Attempts used")}: {n.Attempts}/2)", styles.Text));
+            body.Add(Label("merc-answer", $"{n.Answer}  ({context.Tr("Attempts used")}: {n.Attempts}/2)", styles.Text));
     }
 
-    void AddActive(UiNode body, GuildView v, Styles styles, Actions actions)
+    void AddActive(List<UiNode> body, GuildView v, Styles styles, Actions actions)
     {
-        if (v.Active.Count == 0) body.Children.Add(Label("merc-noactive", context.Tr("No active contract."), styles.Text));
+        if (v.Active.Count == 0) body.Add(Label("merc-noactive", context.Tr("No active contract."), styles.Text));
 
         for (int i = 0; i < v.Active.Count; i++)
         {
             var c = v.Active[i];
-            string text = $"{Describe(c, v.Day, c.Reward)} - {Stage(c)}";
-            body.Children.Add(Row($"merc-active{i}", text, context.Tr("CANCEL CONTRACT"), actions.Cancel, i, styles));
+            string stage = $"{context.Tr("Stage")}: {Stage(c)}";
+            body.Add(CardOf($"merc-card-active{i}", "", c, v.Day, c.Reward, stage, (context.Tr("CANCEL CONTRACT"), actions.Cancel, i), styles));
         }
     }
 
@@ -222,10 +243,10 @@ sealed class GuildWindow(ModContext context) : IUiExtension
         _ => "outbound",
     });
 
-    void AddGuild(UiNode body, GuildView v, Styles styles, Actions actions)
+    void AddGuild(List<UiNode> body, GuildView v, Styles styles, Actions actions)
     {
         AddLines(body, Guild(v), styles);
-        body.Children.Add(Button("merc-exchange", context.Tr("CATS > XP EXCHANGE (10,000 Cats: 120 XP)"), actions.Exchange, "", styles.Button, 360));
+        body.Add(Button("merc-exchange", context.Tr("CATS > XP EXCHANGE (10,000 Cats: 120 XP)"), actions.Exchange, "", styles.Button, 360));
     }
 
     IEnumerable<string> Guild(GuildView v)
@@ -244,15 +265,50 @@ sealed class GuildWindow(ModContext context) : IUiExtension
         foreach (var (town, rep) in v.Reputation.OrderByDescending(r => r.Rep).Take(8)) yield return $"  {town}: {rep:+0;-0;0}";
     }
 
-    void AddLines(UiNode body, IEnumerable<string> lines, Styles styles)
+    void AddLines(List<UiNode> body, IEnumerable<string> lines, Styles styles)
     {
         int i = 0;
-        foreach (string line in lines.Take((int)Lines)) body.Children.Add(Label($"merc-line{i++}", line, styles.Text));
+        foreach (string line in lines.Take((int)Lines)) body.Add(Label($"merc-line{i++}", line, styles.Text));
     }
 
-    string Describe(Contract c, int day, int reward) =>
-        $"{Kind(c.Kind)}: {c.FromName} > {c.ToName}, {c.Km:0.0} km, {context.Tr("danger")} {c.Danger}/5, {reward} Cats, "
-        + $"{Math.Max(0, c.Deadline - day)} {context.Tr("day(s)")}";
+    /// <summary>
+    /// A contract as a card: its kind and route; distance, danger, group and time left; the reward, the XP it brings without losses and
+    /// <paramref name="extra"/>; and its button on the right.
+    /// </summary>
+    UiNode CardOf(string id, string prefix, Contract c, int day, int reward, string extra, (string Caption, string Action, int Index) button,
+        Styles styles)
+    {
+        var card = new UiNode(id) { Placement = new(UiLength.Fill, Card), Style = styles.Card, Flow = UiFlow.Row, Padding = 4, Gap = 6 };
+        var text = new UiNode(id + "-lines") { Placement = new(UiLength.Fill, UiLength.Fill), Flow = UiFlow.Column };
+        text.Children.Add(Label(id + "-route", $"{prefix}{Kind(c.Kind)}: {c.FromName} > {c.ToName}", styles.Head));
+        text.Children.Add(Label(id + "-facts", Facts(c, day), styles.Text));
+        text.Children.Add(Label(id + "-pay", Pay(c, reward, extra), styles.Text));
+        card.Children.Add(text);
+        card.Children.Add(Button(id + "-b", button.Caption, button.Action, button.Index.ToString(), styles.Button, 190));
+        return card;
+    }
+
+    string Facts(Contract c, int day)
+    {
+        string km = c.RoundTrip ? $"{c.Km:0.0} km {context.Tr("each way")}" : $"{c.Km:0.0} km";
+        string time = $"{Math.Max(0, c.Deadline - day)} {context.Tr("day(s)")} {context.Tr("left")}";
+        return $"{km}   |   {context.Tr("danger")} {c.Danger}/5   |   {Group(c)}   |   {time}";
+    }
+
+    string Group(Contract c) => c.Kind switch
+    {
+        ContractKind.Mail => context.Tr("a letter"),
+        ContractKind.Bounty => $"{context.Tr("wanted")}: {c.Group}",
+        ContractKind.Caravan => $"{context.Tr("caravan")}: {c.Group}",
+        _ => $"{context.Tr("group")}: {Math.Max(1, c.Group)}",
+    };
+
+    string Pay(Contract c, int reward, string extra)
+    {
+        int xp = Pricing.Xp(c.Kind, c.RoundTrip ? 2 * c.Km : c.Km, c.Danger, noLosses: true);
+        string pay = $"{context.Tr("Reward")}: {reward} Cats   |   +{xp} {context.Tr("Guild XP")}";
+        return extra.Length == 0 ? pay : $"{pay}   |   {extra}";
+    }
 
     string History(ClosedContract h)
     {
@@ -268,14 +324,6 @@ sealed class GuildWindow(ModContext context) : IUiExtension
         for (int i = 0; i < Tabs.Length; i++)
             line.Children.Add(Button($"merc-tab{i}", context.Tr(Tabs[i]), actions.Tab, i.ToString(), styles.Button, 150, i != s_tab));
 
-        return line;
-    }
-
-    UiNode Row(string id, string text, string caption, string action, int index, Styles styles)
-    {
-        var line = new UiNode(id) { Placement = new(UiLength.Fill, Line + 4), Flow = UiFlow.Row, Gap = 4 };
-        line.Children.Add(Label(id + "-t", text, styles.Text, Width - 200));
-        line.Children.Add(Button(id + "-b", caption, action, index.ToString(), styles.Button, 180));
         return line;
     }
 

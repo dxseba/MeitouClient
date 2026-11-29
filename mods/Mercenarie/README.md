@@ -45,6 +45,15 @@ required item: its `.mod` carries the clients, caravans, scientists, wanted grou
 
 ## Port
 
+- Guild window: 940 wide (narrowed to the screen), centred, as tall as its content; each offer and accepted contract is a card: kind and
+  route; distance (each way for round trips), danger, group, days left; reward and the Guild XP it brings without losses (and the stage), with
+  its button. The original's own window layout is not ported (player report: the one-line rows were cut).
+- Names: the original's records are written in French (**Verified**, `.mod` read: the guild armour, robotic arms, vendor and the Guild Armour
+  research in `Holy Nation Mercenary Plastron.mod`) and its DLL holds the French texts as source strings with `Localization/en.json`,
+  `fr.json`, `pl.json`, `ru.json` keyed alike (**Observed**). The port shows a record text of the original's `.mod` files (gear blueprints
+  `<id>.TECH.1` included) that matches a `fr.json` value (accents, case and spacing aside) as that key's value in the game's language, else
+  English (`AddText`, display only); 19 record names match. **Unknown**: the long item descriptions of the `.mod` have no catalog entry and
+  stay French; whether the DLL replaces them.
 - Groups: `PopulationSystem.SpawnPlatoon` tagged with `Platoon.ModTags`; clients, caravans and scientists follow you on `StartContract` with
   the vanilla Bodyguard package (`5090-gamedata.base`), ended with `EndContract`.
 - Real estate through `FixtureRegistry` internals by reflection: the lease uses the purchase's take-over (`FixtureRegistry.TakeOver`) without
@@ -58,4 +67,4 @@ required item: its `.mod` carries the clients, caravans, scientists, wanted grou
 
 - Removing the mod during a lease leaves the house the player's (the lease record is the mod's); not avoidable without an engine hook.
 - Not ported (rules not in the decompile in a usable form): bonus requests, delegation, tax collectors and raids, payroll, the original's own
-  escort AI (pause lines, pace) and road routes, blacksmith orders, guild gear, the localisation files. **Unknown**: not checked in game.
+  escort AI (pause lines, pace) and road routes, blacksmith orders, guild gear, the localisation of the port's own texts. **Unknown**: not checked in game.
