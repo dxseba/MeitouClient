@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Numerics;
 using Meitou.Data.Ui;
 using Meitou.Game.Ui;
@@ -11,7 +12,8 @@ namespace Meitou.QueenBirthing;
 /// window-relative x 0.52, left of ARRANGE (<c>UiRegistration.AddScreenControls("inventory", "ArrangeButton", Left, ...)</c>), with ARRANGE
 /// moved right from 0.6615 to 0.7615 for her (<c>AddScreenOverrides</c>, Bounds), as the original does; and its popup at the pointer: WORKER
 /// DRONE (130), SOLDIER DRONE (230), HIVE PRINCE (230), each enabled while her hunger covers it. The popup hides once the pointer has been off it
-/// for more than 10 frames (the original's rule, kept by a frame callback) or when its window closes.
+/// for more than 10 frames (the original's rule, kept by a frame callback) or when its window closes (not arranged for
+/// <see cref="WindowGoneSeconds"/>: the game reuses a screen's arrangement between input changes, so a frame without a build is no close).
 /// </summary>
 sealed class BirthButton(IReadOnlyList<BirthKind> kinds) : IUiExtension
 {
@@ -43,9 +45,17 @@ sealed class BirthButton(IReadOnlyList<BirthKind> kinds) : IUiExtension
     const int OutsideFrames = 10;
 
     /// <summary>
+    /// How long the popup's window may go without being arranged before the popup counts as closed with it (the game remakes an open screen's
+    /// arrangement at least every 50 ms).
+    /// </summary>
+    const double WindowGoneSeconds = 0.25;
+
+    static readonly Stopwatch Clock = Stopwatch.StartNew();
+
+    /// <summary>
     /// The registered styles and actions.
     /// </summary>
-    string _button = "", _panel = "", _press = "", _choose = "";
+    string _button = "", _row = "", _panel = "", _press = "", _choose = "";
 
     /// <summary>
     /// The last built window's context (its queen, anchor and command queue).
@@ -68,20 +78,31 @@ sealed class BirthButton(IReadOnlyList<BirthKind> kinds) : IUiExtension
     Vector2 _pointer;
 
     /// <summary>
-    /// Whether a window built the popup this frame (it hides when its window closes).
+    /// When the popup's window last built its button, on <see cref="Clock"/> (the popup hides when its window closes).
     /// </summary>
-    bool _shown;
+    double _builtAt;
+
+    /// <summary>
+    /// The queen's hunger at the window's last build, for the popup's rows.
+    /// </summary>
+    float _hunger;
 
     public string Id => "dxseba.queenbirthing.ui";
 
     public void Register(UiRegistration registration)
     {
-        _button = registration.RegisterStyle("button", new() { Skin = "Kenshi_Button1Skin", TextAlign = "Center" });
+        // ARRANGE's template (Kenshi_Button1, kenshi_templates.xml): this skin with the painted font; the standard font cut GIVE BIRTH short.
+        _button = registration.RegisterStyle("button", new()
+        {
+            Skin = "Kenshi_Button1Skin", FontName = "Kenshi_PaintedTextFont_Medium", TextAlign = "Center",
+        });
+        _row = registration.RegisterStyle("row", new() { Skin = "Kenshi_Button1Skin", TextAlign = "Center" });
         _panel = registration.RegisterStyle("panel", new() { Skin = "Kenshi_FloatingPanelSkin" });
         _press = registration.RegisterAction("birth", Press);
         _choose = registration.RegisterAction("kind", Choose);
         registration.AddScreenOverrides("inventory", "ArrangeButton", MoveArrange);
         registration.AddScreenControls("inventory", "ArrangeButton", UiAnchorPlacement.Left, Build);
+        registration.Contribute(UiSlots.Overlay, BuildMenu, order: 50);
     }
 
     /// <summary>
@@ -113,21 +134,22 @@ sealed class BirthButton(IReadOnlyList<BirthKind> kinds) : IUiExtension
         _pointer = frame.Pointer;
         if (_open.IsNone) return;
 
-        bool shown = _shown;
-        _shown = false;
         var menu = new UiRect(_menuAt.X, _menuAt.Y, MenuWidth, MenuHeight);
         _outside = menu.Contains(frame.Pointer.X, frame.Pointer.Y) ? 0 : _outside + 1;
-        if (!shown || _outside > OutsideFrames) _open = CharacterId.None;
+        bool windowGone = Clock.Elapsed.TotalSeconds - _builtAt > WindowGoneSeconds;
+        if (windowGone || _outside > OutsideFrames) _open = CharacterId.None;
     }
 
     /// <summary>
-    /// The button (and the popup while open) in a living player queen's window; nothing in anyone else's.
+    /// The button in a living player queen's window; nothing in anyone else's. Each build marks her window as still open for the popup.
     /// </summary>
     UiNode? Build(UiScreenContext context)
     {
         if (Hunger(context) is not { } hunger || context.Character is not { } queen) return null;
 
         _last = context;
+        _hunger = hunger;
+        if (_open == queen.Id) _builtAt = Clock.Elapsed.TotalSeconds;
         var root = new UiNode("queenbirth") { Placement = UiPlacement.Fill, Pickable = false };
         root.Children.Add(new("queenbirth-button", UiNodeKind.Button)
         {
@@ -135,32 +157,34 @@ sealed class BirthButton(IReadOnlyList<BirthKind> kinds) : IUiExtension
             Text = hunger >= kinds[0].Cost ? "GIVE BIRTH" : "TOO HUNGRY",
             Style = _button, Action = _press,
         });
-        if (_open == queen.Id) root.Children.Add(Menu(context, hunger));
         return root;
     }
 
     /// <summary>
-    /// The popup: one button per kind the data offers, enabled while her hunger covers its cost.
+    /// The popup in the overlay while open: one button per kind the data offers, enabled while her hunger covers its cost. A screen control is
+    /// clipped to the rectangle beside its anchor, which cut the popup down to the strip left of ARRANGE (it seemed not to open).
     /// </summary>
-    UiNode Menu(UiScreenContext context, float hunger)
+    UiNode BuildMenu(UiFrameContext frame)
     {
-        _shown = true;
-        var origin = new Vector2(context.Anchor.X - context.Anchor.Width, context.Anchor.Y);
+        var root = new UiNode("queenbirth-overlay") { Placement = UiPlacement.Fill, Pickable = false, Layer = UiOverlayLayer.Popup };
+        if (_open.IsNone) return root;
+
         var menu = new UiNode("queenbirth-menu")
         {
-            Placement = new(MenuWidth, MenuHeight, Left: _menuAt.X - origin.X, Top: _menuAt.Y - origin.Y), Style = _panel,
+            Placement = new(MenuWidth, MenuHeight, Left: _menuAt.X, Top: _menuAt.Y), Style = _panel,
         };
+        root.Children.Add(menu);
         foreach (var (kind, row) in kinds.Select((k, i) => (k, i)))
         {
             menu.Children.Add(new($"queenbirth-kind-{kind.Index}", UiNodeKind.Button)
             {
                 Placement = new(MenuWidth - 2 * ButtonInset, ButtonHeight, Left: ButtonInset, Top: ButtonTop + row * ButtonStep),
-                Text = $"{kind.Label.ToUpperInvariant()} ({kind.ShownCost})", Style = _button, Action = _choose,
-                Argument = kind.Index.ToString(System.Globalization.CultureInfo.InvariantCulture), Enabled = hunger >= kind.Cost,
+                Text = $"{kind.Label.ToUpperInvariant()} ({kind.ShownCost})", Style = _row, Action = _choose,
+                Argument = kind.Index.ToString(System.Globalization.CultureInfo.InvariantCulture), Enabled = _hunger >= kind.Cost,
             });
         }
 
-        return menu;
+        return root;
     }
 
     /// <summary>
@@ -174,7 +198,7 @@ sealed class BirthButton(IReadOnlyList<BirthKind> kinds) : IUiExtension
         var at = action.Position != Vector2.Zero ? action.Position : _pointer;
         float x = Math.Clamp(at.X - PointerLeft, view.X, Math.Max(view.X, view.X + view.Width - MenuWidth));
         float y = Math.Clamp(at.Y - PointerUp, view.Y, Math.Max(view.Y, view.Y + view.Height - MenuHeight));
-        (_open, _menuAt, _outside, _shown) = (queen.Id, new(x, y), 0, true);
+        (_open, _menuAt, _outside, _builtAt) = (queen.Id, new(x, y), 0, Clock.Elapsed.TotalSeconds);
     }
 
     /// <summary>

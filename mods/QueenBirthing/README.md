@@ -7,7 +7,9 @@ arrives with it as a required item.
   window at the original's window-relative x 0.52 (width 0.22), captioned TOO HUNGRY below the worker's cost; for her ARRANGE moves right from
   0.6615 to 0.7615 (`AddScreenOverrides(... "ArrangeButton" ...)` with `Bounds`: +0.1 of the window width, taken as ARRANGE's width / 0.22179). A click opens a popup at the pointer (12 left, 4 up, kept on the screen):
   *WORKER DRONE (130)*, *SOLDIER DRONE (230)*, *HIVE PRINCE (230)*, each enabled while her hunger covers it; it hides once the pointer has been
-  off it for more than 10 frames (`AddFrame`) or its window closes. A birth spawns the newborn into her squad 2 units along +X
+  off it for more than 10 frames (`AddFrame`) or its window closes (not arranged for 0.25 s). The popup is an overlay contribution on the
+  `Popup` layer: a screen control is clipped to the rectangle beside its anchor, which cut it to the strip left of ARRANGE. The button takes
+  ARRANGE's template font (`Kenshi_PaintedTextFont_Medium`, template `Kenshi_Button1`); the standard font cut GIVE BIRTH short. A birth spawns the newborn into her squad 2 units along +X
   (`PopulationSystem.SpawnIntoPlayerSquad` with `SpawnOptions(IgnoreCaps: true)`, past `max squad size` / `max faction size` as the original;
   rings 12-45 round her when that point is not walkable), takes the cost from her hunger, knocks her
   out for 10 s, sets the newborn's hunger to 1.75 and knocks it out for 600 s. *Open editor on birth* (on) opens the character editor on the
@@ -28,8 +30,10 @@ arrives with it as a required item.
 - **Deliberate**: kinds without a template are not offered (the original shows them and charges for nothing). The button and ARRANGE's move
   show only for a living player queen (the original: any queen's inventory window). **Unknown**: whether Meitou's inventory layout has
   ARRANGE at the original's 0.6615 (the move is relative, so the gap to the button is the original's either way).
-- **Observed** (2026-11-19, headless sandbox, earlier version): loads and runs 3000 ticks without a fault. The button, popup, birth and editor are
-  not checked in game.
+- **Observed** (2026-11-29, Meitou 0.24.3 nightly, Exiled Queen start, Hive Queen picked in the start's editor): the button shows, the popup
+  opens with its three rows, a worker drone and a hive prince were born into her squad knocked out, and the editor opened on the newborn.
+- The Exiled Queen's `Da Queen` (`13-QueenBirth.mod`) names no race: the start's editor gives her Hive Queen; started without the editor
+  (`--new-game`) she is a Greenlander and gets no button.
 
 ## Missing
 
