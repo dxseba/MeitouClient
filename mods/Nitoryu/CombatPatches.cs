@@ -257,21 +257,23 @@ static class CombatPatches
             return;
         }
 
-        context.Harmony.Patch(training, postfix: new HarmonyMethod(typeof(CombatPatches), nameof(TrainingPostfix)));
+        context.Harmony.Patch(training, prefix: new HarmonyMethod(typeof(CombatPatches), nameof(TrainingPrefix)));
     }
 
     /// <summary>The training dummies' rate per second (<c>ProductionSystem.TrainingRate</c> x <c>XpService.ContinuousRate</c>).</summary>
     public static float TrainingPerSecond => 2 * s_continuousRate;
 
-    static void TrainingPostfix(CharacterCold cold, MachineData data, float dt)
+    /// <summary>A Pair Training Dummy trains Dual Wielding in place of its stat (skipping the game's step); any other runs as it is.</summary>
+    static bool TrainingPrefix(CharacterCold cold, MachineData data, float dt)
     {
         try
         {
-            NitoryuSystem.Latest?.Train(cold, data, dt);
+            return NitoryuSystem.Latest?.Train(cold, data, dt) != true;
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {
             Failed(e);
+            return true;
         }
     }
 

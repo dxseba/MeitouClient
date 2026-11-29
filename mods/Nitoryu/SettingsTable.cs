@@ -168,8 +168,9 @@ static class SettingsTable
         ("animations.angled_block_swap", "0"), ("animations.dual_draw_hold", "1"), ("animations.sheathe_yields_to_jobs", "1"),
         ("animations.run_hold", "1"), ("animations.jog_hold", "1"), ("animations.idle_stances", "1"), ("animations.limp_arm_swing", "1"),
         ("animations.back_guard_hold", "1"),
-        ("moves.dash_slash", "1"), ("moves.spin", "1"), ("moves.dash_cooldown_ms", "12000"), ("moves.big_chop_cooldown_ms", "7000"),
-        ("moves.spin_cooldown_ms", "20000"), ("moves.spin_min_skill", "75"),
+        ("moves.dash_slash", "1"), ("moves.spin", "1"),
+        // -1: the move record's own cooldown and min skill (the plugin's defaults; the ini's commented values are the shipped records').
+        ("moves.dash_cooldown_ms", "-1"), ("moves.big_chop_cooldown_ms", "-1"), ("moves.spin_cooldown_ms", "-1"), ("moves.spin_min_skill", "-1"),
         ("npc.opt_in", ""), ("npc.skill", ""), ("npc.path", ""), ("weapons.allow", ""), ("weapons.refuse", ""),
         ("guard.parry_pose", "1.0"), ("guard.parry_ms", "650"),
         ("offhand.show_blade", "1"), ("offhand.mirror_pose", "1"), ("offhand.square_torso", "0.8"), ("offhand.uncross", "0.7"),

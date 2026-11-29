@@ -201,20 +201,24 @@ sealed partial class NitoryuSystem
     }
 
     /// <summary>
-    /// A Pair Training Dummy (BUILDING <c>nitoryu pair dummy</c>) trains Dual Wielding up to its <c>output rate</c> (10, 20, 30) for a character
-    /// carrying a pair (sheathed is enough), at the training dummies' rate. Runs in the trainee's own step.
+    /// A Pair Training Dummy (BUILDING <c>nitoryu pair dummy</c>) trains Dual Wielding in place of its stat (true: the game's step is skipped):
+    /// for a character carrying a pair (sheathed is enough) by the game's training rule (0.02 x dt x <c>exp gain multiplier</c> x 2 x the race's
+    /// factor of the building's stat) up to its <c>output rate</c> (10, 20, 30); without a pair nothing trains. Runs in the trainee's own step.
     /// </summary>
-    public void Train(CharacterCold cold, MachineData data, float dt)
+    public bool Train(CharacterCold cold, MachineData data, float dt)
     {
-        if (!session.Config.PairDummy || cold is not { Stats: { } stats, Fighter: { } fighter }) return;
+        if (!session.Config.PairDummy || cold is not { Stats: { } stats, Fighter: { } fighter, Race: { } race }) return false;
 
         _dummies ??= Pairs.Ticked(session.Data, Data.Fcs.FcsRecordType.Building, "nitoryu pair dummy");
-        if (!_dummies.Contains(data.Id) || !Carries(fighter)) return;
+        if (!_dummies.Contains(data.Id)) return false;
+        if (!Carries(fighter)) return true;
 
         float cap = data.OutputValue;
-        if (session.Skill.Level(stats) >= cap) return;
+        if (session.Skill.Level(stats) >= cap) return true;
 
-        stats.Gain(session.Skill.Stat, CombatPatches.TrainingPerSecond * dt, cap);
+        float raceFactor = race.StatMultiplier((Data.Gameplay.Bodies.StatsEnumerated)data.Stat);
+        stats.Gain(session.Skill.Stat, CombatPatches.TrainingPerSecond * dt * GameConstants.ExpGainMultiplier * raceFactor, cap);
+        return true;
     }
 
     bool Carries(Fighter fighter) =>

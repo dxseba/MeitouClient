@@ -22,6 +22,9 @@ struct DualFighter
     public PairTraits Traits;
     public float Clumsy;
     public float Divided;
+    /// <summary>The second weapon's attack and defence bonus, as applied (<c>off weapon bonus share</c>).</summary>
+    public float OffAttack;
+    public float OffDefence;
     /// <summary>Fighting left-handed with a crippled right arm (not <see cref="Dual"/>), and its damage and speed factor (0.7 / 0.85 at DW 50 to 1).</summary>
     public bool LeftHand;
     public float LeftDamage;
@@ -40,6 +43,10 @@ struct DualFighter
     public int PickSeq;
     public int PickTech;
     public int LastMove;
+    /// <summary>The attack number of the fighter's last riposte (the XP's riposte deed), -1 for none.</summary>
+    public int RiposteSeq;
+    /// <summary>The tick of the second blade's last parry that the game counted as a block (its weapon XP goes to the second skill).</summary>
+    public long ParryXpTick;
     public long LastDouble;
     public long LastFinisher;
     public long LastParry;
@@ -78,6 +85,8 @@ struct DualFighter
         PickSeq = -1;
         PickTech = -1;
         LastMove = -1;
+        RiposteSeq = -1;
+        ParryXpTick = long.MinValue / 2;
         LastDouble = LastFinisher = LastParry = LastBlock = long.MinValue / 2;
         FlowUntil = FlowReadyAt = long.MinValue / 2;
         for (int i = 0; i < IncomingTicks.Length; i++) Incoming[i] = long.MinValue / 2;

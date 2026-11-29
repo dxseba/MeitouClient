@@ -21,16 +21,18 @@ public sealed class NitoryuMod : IMod, IModDataPhase, INitoryuApi, IModDependent
         Diag.Context = context;
         string? ini = OriginalFiles.Find(context.Folder, "Nitoryu.ini", context.Log);
         var config = NitoryuConfig.Load(context.Data, ini, context.Log);
+        string? english = OriginalFiles.Find(context.Folder, System.IO.Path.Combine("lang", "en.ini"), context.Log);
+        var text = NitoryuText.Load(System.IO.Path.GetDirectoryName(english), config.Language, context.Language, context.Log);
         OffHandLook.Grip = OffHandGrip.From(config, context.Log);
         Settings.OnlyMyStrikes = config.OnlyMyStrikes;
         Settings.Guard = config.Guard;
         Settings.Flow = config.Flow;
         context.AddSettings(Settings);
 
-        var skill = context.AddSkill(Skill());
+        var skill = context.AddSkill(Skill(text, config));
         CombatAccess.Bind(context.Log);
         var session = new NitoryuSession(config, new Pairs(context.Data, config), new NpcRules(context.Data, config), skill, context.RngPurpose,
-            context.Population, context.Data, Settings, context.Log, context.Tr);
+            context.Population, context.Data, Settings, context.Log, context.Tr, text);
         context.AddSystem("nitoryu", _ => new NitoryuSystem(session), SystemAnchor.End);
         context.AddKeyAction("toggle", "Toggle dual stance", Toggle);
 
@@ -69,14 +71,20 @@ public sealed class NitoryuMod : IMod, IModDataPhase, INitoryuApi, IModDependent
 
     static void Toggle(Game.Host.Input.ModKeyContext key) => key.Enqueue(new ToggleDualOrder(key.Selected) { Tick = key.Tick });
 
-    /// <summary>The Dual Wielding line under the Weapons column (the original's <c>[Stats] group=1</c>), its pane texts the original's README.</summary>
-    static ModSkill Skill() => new("nitoryu.ambidexterity", "Dual Wielding", SkillColumn.Weapons)
-    {
-        Description = "Fighting with a blade in each hand. With the lower of the two weapon skills, Dexterity, melee attack and melee defence "
-            + "it makes the Path (60 % Dual Wielding, 10 % each), which opens the ranks Deshi (20), Bushi (40), Ronin (60, Dual Wielding 40), "
-            + "Kenshi (75, 60) and Kensei (90, 80). Heavy and medium armour and overload lower it in a fight.",
-        Affects = ["Second blade strikes, twin strikes and specials", "Second blade parries", "Attack and block speed with two blades"],
-        Training = ["Fighting with two blades: half the weapon experience"],
-        Start = -1,
-    };
+    /// <summary>
+    /// The Dual Wielding line, under the Weapons column (<c>[Stats] group</c> 1) or the Combat one (2), with the original's texts
+    /// (<c>stats.label</c>, <c>affects</c>, <c>train</c>, <c>description</c>); the pane's live lines are <see cref="StatsPane"/>'s.
+    /// </summary>
+    static ModSkill Skill(NitoryuText text, NitoryuConfig config) =>
+        new("nitoryu.ambidexterity", text["stats.label", "Dual Wielding"], config.StatsLineGroup == 2 ? SkillColumn.Combat : SkillColumn.Weapons)
+        {
+            Description = text["stats.description", "Skill at fighting with a weapon in each hand. It is trained only by fighting with two "
+                + "weapons or left-handed. It learns faster while it is below your weapon skill, and slower once it is above it."],
+            Affects = [Item(text["stats.affects", "-Dual wielding, and fighting left-handed with a crippled right arm"])],
+            Training = [Item(text["stats.train", "-Fighting with two weapons, or left-handed; a Pair Training Dummy"])],
+            Start = -1,
+        };
+
+    /// <summary>A pane list item without the original's leading dash (the pane draws its own).</summary>
+    static string Item(string line) => line.StartsWith('-') ? line[1..] : line;
 }

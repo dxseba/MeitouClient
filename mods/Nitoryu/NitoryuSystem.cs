@@ -13,7 +13,7 @@ namespace Meitou.Nitoryu;
 
 /// <summary>Everything a world's Nitoryu needs from the session: the settings, rules, the skill and the RNG purpose.</summary>
 sealed record NitoryuSession(NitoryuConfig Config, Pairs Pairs, NpcRules Npcs, ModSkill Skill, RngPurpose Purpose, PopulationData Population,
-    GameDatabase Data, NitoryuSettings Settings, Action<string> Log, Func<string, object?[], string> Tr);
+    GameDatabase Data, NitoryuSettings Settings, Action<string> Log, Func<string, object?[], string> Tr, NitoryuText Text);
 
 /// <summary>
 /// A world's dual wielding (README "What it does"). The serial update (<see cref="Schedule"/>) works out, for every character, whether it
@@ -90,6 +90,7 @@ sealed partial class NitoryuSystem(NitoryuSession session) : IWorldReady
         if (_combat is not null) return;
 
         _combat = world.Systems.OfType<CombatSystem>().FirstOrDefault();
+        AttachXp(world);
         Lengths = world.Systems.OfType<Simulation.Movement.AnimationSystem>().FirstOrDefault()?.Lengths;
         TickSeconds = world.TickSeconds;
         Worlds.AddOrUpdate(world, this);
@@ -181,7 +182,7 @@ sealed partial class NitoryuSystem(NitoryuSession session) : IWorldReady
         if (s.Dual) s.LeftHand = false;
         else LeftHand(ref s, cold);
         Sheaths(world, ref s, cold);
-        Clumsiness(ref s, cold);
+        Clumsiness(world, ref s, cold);
         Pane(ref s, cold);
         if (cold.IsPlayer) Buttons(id, cold);
         Publish(ref s, id, cold, was);
@@ -267,9 +268,11 @@ sealed partial class NitoryuSystem(NitoryuSession session) : IWorldReady
 
         var stats = cold.Stats!;
         var main = cold.Fighter!.Weapon!;
-        float weight = main.Stats.Weight + off.Stats.Weight;
-        return stats[StatsEnumerated.Dexterity] >= config.NpcMinDexterity && stats[main.Skill] >= config.NpcMinSkill
-            && stats[off.Skill] >= config.NpcMinSkill && stats[StatsEnumerated.Strength] >= weight * config.NpcStrengthShare;
+        // The pair's weight counts x pair weight mult (1.25), as in the speed rule; the stats as the fight reads them.
+        float weight = (main.Stats.Weight + off.Stats.Weight) * config.PairWeightMult;
+        float lower = MathF.Min(CombatAccess.Eff(cold, main.Skill), CombatAccess.Eff(cold, off.Skill));
+        return CombatAccess.Eff(cold, StatsEnumerated.Dexterity) >= config.NpcMinDexterity && lower >= config.NpcMinSkill
+            && CombatAccess.Eff(cold, StatsEnumerated.Strength) >= weight * config.NpcStrengthShare;
     }
 
     void Rank(ref DualFighter s, CharacterCold cold)
@@ -298,8 +301,8 @@ sealed partial class NitoryuSystem(NitoryuSession session) : IWorldReady
         // Each of the five inputs is capped at 100 (fcs.def "dp weight skill").
         float skill = Cap(MathF.Min(CombatAccess.Eff(cold, main.Skill), CombatAccess.Eff(cold, s.Off!.Skill)));
         float dex = Cap(CombatAccess.Eff(cold, StatsEnumerated.Dexterity));
-        float attack = Cap(CombatAccess.Eff(cold, StatsEnumerated.MeleeAttack) + s.Clumsy);
-        float defence = Cap(CombatAccess.Eff(cold, StatsEnumerated.MeleeDefence) + s.Clumsy + s.Divided);
+        float attack = Cap(CombatAccess.Eff(cold, StatsEnumerated.MeleeAttack) + s.Clumsy - s.OffAttack);
+        float defence = Cap(CombatAccess.Eff(cold, StatsEnumerated.MeleeDefence) + s.Clumsy + s.Divided - s.OffDefence);
         float path = config.WeightAmbidexterity * Cap(s.Effective) + config.WeightSkill * skill + config.WeightDexterity * dex
             + config.WeightAttack * attack + config.WeightDefence * defence;
         return Math.Clamp(path, 0, 100);
@@ -307,45 +310,77 @@ sealed partial class NitoryuSystem(NitoryuSession session) : IWorldReady
 
     static float Cap(float v) => MathF.Min(v, 100);
 
-    /// <summary>Each heavy piece worn takes 7 %, each medium 4 %, down to the floor (0.3).</summary>
+    /// <summary>
+    /// The armour factor: each worn piece's ARMOUR <c>nitoryu dual wielding cut</c> when 0 or more (0: it never cuts), else by its class, heavy
+    /// <c>armour heavy cut</c> (7 %), medium <c>armour medium cut</c> (4 %), others nothing; the cuts add up, down to <c>armour floor</c> (0.3).
+    /// </summary>
     float ArmourFactor(CharacterCold cold)
     {
         var config = session.Config;
         float cut = 0;
         foreach (var piece in cold.Fighter!.Armour)
         {
-            if (piece.Data.Class == ArmourClass.Heavy) cut += config.ArmourHeavyCut;
+            float own = session.Data.Find(piece.Data.StringId)?.GetFloat("nitoryu dual wielding cut", -1) ?? -1;
+            if (own >= 0) cut += own;
+            else if (piece.Data.Class == ArmourClass.Heavy) cut += config.ArmourHeavyCut;
             else if (piece.Data.Class == ArmourClass.Medium) cut += config.ArmourMediumCut;
         }
 
-        return MathF.Max(config.ArmourFloor, 1 - cut);
+        return cut > 0 && float.IsFinite(cut) ? MathF.Max(config.ArmourFloor, 1 - cut) : 1;
     }
 
-    /// <summary>An overloaded fighter's Dual Wielding falls with its encumbrance factor, down to the floor (0.2).</summary>
-    float OverloadFactor(CharacterCold cold) => Math.Clamp(cold.Fighter!.EncumbranceFactor, session.Config.OverloadFloor, 1);
+    /// <summary>
+    /// The overload factor: o = 1 / (0.95 e + 0.05) - 1 from the game's encumbrance factor e (the share carried over capacity, 0 while e is
+    /// 0.999 or more); 1 - 5.5 o up to o = 0.05, then 0.75 - 0.5 o, never below <c>overload floor</c> (0.2).
+    /// </summary>
+    float OverloadFactor(CharacterCold cold)
+    {
+        float e = cold.Fighter!.EncumbranceFactor;
+        if (!float.IsFinite(e) || e >= 0.999f) return 1;
+
+        float over = 1 / (0.95f * MathF.Max(e, 0) + 0.05f) - 1;
+        float factor = over <= 0 ? 1 : over <= 0.05f ? 1 - 5.5f * over : 0.75f - 0.5f * over;
+        return MathF.Max(factor, session.Config.OverloadFloor);
+    }
 
     /// <summary>
     /// Learning is hard: -10 melee attack and defence at Path 0, gone at 40 (<c>clumsiness base</c> - <c>slope</c> x Path), and the split guard on
     /// defence by rank (<c>divided guard</c> 4, 4, 2, 0, ...). Set while the pair is drawn.
     /// </summary>
-    void Clumsiness(ref DualFighter s, CharacterCold cold)
+    void Clumsiness(World world, ref DualFighter s, CharacterCold cold)
     {
         var mods = cold.Stats!.Modifiers;
         var config = session.Config;
         float clumsy = s.Dual ? MathF.Max(0, config.ClumsinessBase - config.ClumsinessSlope * s.Path) : 0;
         float divided = (s.Dual ? Ranks.Divided(config, s.Tier) : 0) + s.LeftBlock;
-        if (clumsy == s.Clumsy && divided == s.Divided) return;
+        var (attack, defence) = s.Dual && s.Off is { } off ? OffBonus(world, ref s, off) : (0f, 0f);
+        if (clumsy == s.Clumsy && divided == s.Divided && attack == s.OffAttack && defence == s.OffDefence) return;
 
-        s.Clumsy = clumsy;
-        s.Divided = divided;
-        if (clumsy <= 0 && divided <= 0)
+        (s.Clumsy, s.Divided, s.OffAttack, s.OffDefence) = (clumsy, divided, attack, defence);
+        if (clumsy <= 0 && divided <= 0 && attack == 0 && defence == 0)
         {
             mods.RemoveAll(ClumsyKey);
             return;
         }
 
-        mods.Set(ClumsyKey, StatsEnumerated.MeleeAttack, -clumsy);
-        mods.Set(ClumsyKey, StatsEnumerated.MeleeDefence, -clumsy - divided);
+        mods.Set(ClumsyKey, StatsEnumerated.MeleeAttack, attack - clumsy);
+        mods.Set(ClumsyKey, StatsEnumerated.MeleeDefence, defence - clumsy - divided);
+    }
+
+    /// <summary>
+    /// What the second weapon adds (the original's <c>getMeleeAttack</c> and block-chance hooks): <c>off weapon bonus share</c> (0.5) of its
+    /// attack mod (and indoors mod while inside), and of its defence mod; a positive defence mod of a pair of two kinds counts <c>pair mixed
+    /// defence share</c> (1) instead when pair bonuses are on and that share is larger.
+    /// </summary>
+    (float Attack, float Defence) OffBonus(World world, ref DualFighter s, WeaponInstance off)
+    {
+        var config = session.Config;
+        var stats = off.Stats;
+        float attack = config.OffWeaponBonusShare * (stats.AttackMod + (world.Sight.Inside(s.Id.Slot) ? stats.IndoorsMod : 0));
+        float share = stats.DefenceMod > 0 && config.PairBonuses && s.Traits.Mixed && config.PairMixedDefenceShare > config.OffWeaponBonusShare
+            ? config.PairMixedDefenceShare
+            : config.OffWeaponBonusShare;
+        return (attack, share * stats.DefenceMod);
     }
 
     /// <summary>The inventory buttons' state (<see cref="InventoryButtons"/>).</summary>
@@ -416,7 +451,7 @@ sealed partial class NitoryuSystem(NitoryuSession session) : IWorldReady
     {
         if (s.PendingOffXp > 0 && s.Off is { } off) cold.Stats!.Gain(off.Skill, s.PendingOffXp);
         s.PendingOffXp = 0;
-        if (s.PendingXp <= 0) return;
+        if (s.PendingXp <= 0 || session.Skill.Level(cold.Stats!) is var before && float.IsNaN(before)) return;
 
         float amount = s.PendingXp;
         s.PendingXp = 0;

@@ -89,6 +89,13 @@ sealed class Pairs
     /// <summary>The WEAPON's <c>nitoryu off hand damage</c> (1 when unset).</summary>
     public float OffHandFactor(WeaponData weapon) => _db.Find(weapon.StringId)?.GetFloat("nitoryu off hand damage", 1) ?? 1;
 
+    /// <summary>The WEAPON's <c>nitoryu dual wielding xp</c>: 1 when unset, out of range or negative (0 is a value).</summary>
+    public float XpFactor(WeaponData weapon)
+    {
+        float f = _db.Find(weapon.StringId)?.GetFloat("nitoryu dual wielding xp", 1) ?? 1;
+        return f is >= 0 and < 1e6f ? f : 1;
+    }
+
     /// <summary>
     /// The second blade of a fighter: the hip weapon while the back one is in hand, else the back one; null when the two do not pair or the second
     /// has no left-hand mesh.
