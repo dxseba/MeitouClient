@@ -9,7 +9,7 @@ namespace Meitou.CityBuilder;
 /// </summary>
 internal sealed partial class CitySystem : IModSaveData
 {
-    const int Version = 2;
+    const int Version = 3;
 
     public void Write(Stream stream)
     {
@@ -34,6 +34,7 @@ internal sealed partial class CitySystem : IModSaveData
             foreach (string piece in p.Pieces) w.Write(piece);
             w.Write(p.PendingGuards);
             w.Write(p.GuestDay);
+            w.Write(p.Restore);
         }
 
         WriteTidy(w);
@@ -45,6 +46,7 @@ internal sealed partial class CitySystem : IModSaveData
         int version = r.ReadInt32();
         if (version is < 1 or > Version) throw new InvalidDataException("Unknown City save version");
 
+        _ownState = true;
         _rolls = r.ReadUInt64();
         _places.Clear();
         for (int count = r.ReadInt32(), i = 0; i < count; i++)
@@ -60,6 +62,7 @@ internal sealed partial class CitySystem : IModSaveData
             p.LastGuests = r.ReadInt32();
             p.Furnished = r.ReadBoolean();
             if (version >= 2) ReadV2(r, p);
+            if (version >= 3) p.Restore = r.ReadBoolean();
             _places[p.Site] = p;
         }
 

@@ -57,6 +57,9 @@ internal sealed class CityPlace
     /// <summary>The game day the tavern's guests came for the night; -1 none.</summary>
     public int GuestDay = -1;
 
+    /// <summary>Imported sold from the original's save: its people come back once one of the player's people is near.</summary>
+    public bool Restore;
+
     public void Hash(ref StateHasher h)
     {
         h.Add(Rng.StableHash(Site));
@@ -74,6 +77,7 @@ internal sealed class CityPlace
         foreach (string piece in Pieces) h.Add(Rng.StableHash(piece));
         h.Add(PendingGuards);
         h.Add(GuestDay);
+        h.Add(Restore);
     }
 }
 

@@ -30,7 +30,7 @@ public sealed class CityBuilderMod : IMod
         if (catalog.Buildings.Count == 0) context.Log("City: no CITY buildings in the data: enable the original City mod (Workshop 3833745044)");
 
         context.AddSystem("city", _ => Running = new CitySystem(context.Id, context.Data, catalog, layouts, Settings, context.Enqueue,
-            text => context.Tr(text), context.RngPurpose, context.Population), SystemAnchor.End);
+            text => context.Tr(text), context.RngPurpose, context.Population) { Original = original, Log = context.Log }, SystemAnchor.End);
 
         var window = new CityWindow(context, Settings, new CityNames(catalog, context.Tr));
         context.AddUi(window);

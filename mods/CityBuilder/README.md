@@ -48,7 +48,10 @@ here.
 - Shops, each day from 7:00 once: tax `int(price x TaxPercent / 100 + 0.5)` per day, 1 to 7 days.
 - Russian: City.dll passes each text to one picker (English in r8, Russian in rdx) and keeps the names of buildings, shops and traders in data
   tables of (Russian, English) pointer pairs; it renames City.mod's records at start (`City data renamed to Russian`).
-- The original's state is its own `saves/<save>.txt` (`KENSHI_CITY|8`), not the game's save.
+- The original's state is its own `saves/<save>.txt` (`KENSHI_CITY|8`) in its folder, not the game's save. A place line is
+  `P|record|x|y|z|state|hours|price|shop|...|last paid day|...|names` (15 values after the record, the 13th field the day of the sale
+  `floor(hours / 24)`, then one name per person). States: 0 waiting, 1 buyers on their way, 2 offer, 3 sold. Its import sets 1 and 2 back to 0,
+  and sold places "get their people back when nearby". **Observed**: all 19 v8 files the original ships in `saves` parse with this layout.
 - **Unknown**: which layout the original picks when the building has none of the template's name (it logs "no vanilla layout fits"); which
   people the " Only people live and work here." line belongs to (the port gives it to Swamp); how the original tells junk and severed limbs
   (the port goes by item name).
@@ -64,6 +67,11 @@ here.
 - Tidy hauls only items of no faction or the player's, by idle (no task, not fighting) characters of squads the player leads, one item each;
   a hauler that finds no storage with room keeps the item. Haul jobs are not saved.
 - Offers, sales, hires and shop changes take effect while paused.
+- **Original saves** (a load the port has no state for; player report: no traders in a save made without Meitou): the original's
+  `saves/<save>.txt` is read and its places are matched to the player's CITY buildings by record and position (within 4). A sold one is open
+  again (price, shop, last paid day) and its residents, trader or innkeeper come back once one of the player's people is within `ScanRadius`;
+  a guard post gets its saved guard count (at most its capacity) as hired guards. Places not sold wait for new buyers. **Unknown**: whether the
+  original's own Townsfolk squads from the game save also load in Meitou (they would stand beside the new people); not checked in game.
 
 ## Missing
 

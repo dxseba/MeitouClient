@@ -52,7 +52,12 @@ internal sealed partial class CitySystem : ITickSystem, IStateHashed, IWorldRead
     /// <summary>What the window shows, published every sweep (host thread reads it).</summary>
     public volatile CityView View = CityView.Empty;
 
-    public void Ready(World world, bool fromSave) => Publish(world);
+    public void Ready(World world, bool fromSave)
+    {
+        if (fromSave) ImportOriginal(world);
+
+        Publish(world);
+    }
 
     public void Inputs(World world, IReadOnlyList<SimCommand> commands)
     {
@@ -79,6 +84,7 @@ internal sealed partial class CitySystem : ITickSystem, IStateHashed, IWorldRead
         FindNewBuildings(world);
         DropGoneBuildings(world);
         Arrivals(world);
+        RestorePeople(world);
         PayMorning(world);
         TavernNights(world);
         PostGuards(world);
