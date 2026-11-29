@@ -83,6 +83,7 @@ sealed partial class NitoryuSystem : ICombatHitFilter, ICombatDefenceFilter, ICo
         Released(hit);
         if (hit.Source == CombatHitSource.Melee)
         {
+            ForeignBlow(world, hit.Attacker, hit.Sequence, hit.Tick);
             Experience(world, hit.Attacker, hit.Victim, XpDeed.Hit, hit.Sequence, hit.Tick);
             if (_state.IsActive(hit.Victim.Slot, hit.Victim)) Attacked(ref _state[hit.Victim.Slot], hit.Attacker, hit.Tick);
             if (_state.IsDual(hit.Victim.Slot, hit.Victim)) _pose.HitTaken(world, hit.Victim);
@@ -209,6 +210,7 @@ sealed partial class NitoryuSystem : ICombatHitFilter, ICombatDefenceFilter, ICo
     public void Defended(World world, in CombatDefence defence)
     {
         Pressed(world, defence);
+        ForeignBlow(world, defence.Attacker, defence.Sequence, defence.Tick);
         DefenceExperience(world, defence);
         if (!_state.IsDual(defence.Defender.Slot, defence.Defender)) return;
 

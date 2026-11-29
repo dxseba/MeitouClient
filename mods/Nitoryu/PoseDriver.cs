@@ -420,7 +420,7 @@ sealed class PoseDriver(NitoryuSession session)
         if ((uint)id.Slot >= (uint)_slots.Length) return;
 
         ref var p = ref Slot(id);
-        if (Foreign(cold) || !Clip(ClipTable.DualDraw)) return;
+        if (Foreign(world, id, cold) || !Clip(ClipTable.DualDraw)) return;
 
         Start(world, ref p, hip ? ClipTable.DualDrawHip : ClipTable.DualDraw, PoseMode.Mirror);
     }
@@ -447,7 +447,7 @@ sealed class PoseDriver(NitoryuSession session)
         if ((uint)id.Slot >= (uint)_slots.Length) return;
 
         ref var p = ref Slot(id);
-        if (!carries || Down(cold) || Foreign(cold) || Busy(world, ref p)) return;
+        if (!carries || Down(cold) || Foreign(world, id, cold) || Busy(world, ref p)) return;
         if (Config.SheatheYieldsToJobs && HandsBusy(cold, world.Characters.Previous[id.Slot].Task)) return;
 
         int clip = FoeDown(world, ref p) && Clip(ClipTable.Chiburi) ? (hip ? ClipTable.ChiburiHip : ClipTable.Chiburi)
@@ -497,7 +497,7 @@ sealed class PoseDriver(NitoryuSession session)
         {
             Tick = world.Tick, Mode = mode, Mirrors = s.Dual || s.LeftHand, Armed = cold.InCombat,
             Moving = moving, Running = running, Speed = speed, RunSpeed = RunSpeedOf(cold), RunSeconds = (world.Tick - p.RunStart) * seconds,
-            Foreign = Foreign(cold), Rank = s.Dual ? s.Tier : 0, RunStance = RunStance(p.Id),
+            Foreign = Foreign(world, p.Id, cold), Rank = s.Dual ? s.Tier : 0, RunStance = RunStance(p.Id),
             AttackClip = clip, Progress = progress, ProgressRate = rate,
             Clip = p.Clip, ClipSeq = p.ClipSeq, ClipAge = (world.Tick - p.ClipStart) * seconds, ClipMode = p.ClipMode,
             YieldSeq = p.YieldSeq, ParryAge = parryAge, ParryTick = p.ParryTick,
@@ -579,7 +579,8 @@ sealed class PoseDriver(NitoryuSession session)
     ulong Roll(World world, ref PoseSlot p, ulong salt) =>
         Rng.Hash(world.Seed, Rng.Key(p.Id), session.Purpose, (ulong)world.Tick << 8 | salt);
 
-    static bool Foreign(CharacterCold cold) => !cold.CarriedBy.IsNone || !cold.Carrying.IsNone;
+    /// <summary>Another mod drives the character's swings now (<c>[Compat] foreign_control</c>, <see cref="NitoryuSystem.ForeignControlled"/>).</summary>
+    static bool Foreign(World world, CharacterId id, CharacterCold cold) => NitoryuSystem.Of(world)?.ForeignControlled(world, id, cold) == true;
 
     static bool Down(CharacterCold cold) => cold.Medical is { } medical && (medical.Incapacitated || medical.Prone);
 

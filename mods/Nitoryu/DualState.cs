@@ -84,6 +84,8 @@ struct DualFighter
     public MoveKind CarryKind;
     public long CarryAt;
     public bool WalkIn;
+    /// <summary>The tick of the last swing another mod started for this player character (foreign control).</summary>
+    public long ForeignAt;
     /// <summary>The moves this fighter picked since the serial update, for the shared play counts of the even pick.</summary>
     public List<(int Tier, int Move)>? Plays;
     public CharacterId Attacker0;
@@ -108,7 +110,7 @@ struct DualFighter
         TwinSeq = -1;
         TwinVictim = CharacterId.None;
         ChainUntil = PressureTick = TwinTick = long.MinValue / 2;
-        CrossArm = CounterAt = CarryAt = long.MinValue / 2;
+        CrossArm = CounterAt = CarryAt = ForeignAt = long.MinValue / 2;
         CarryKind = MoveKind.None;
         Plays = null;
         Attacker0 = Attacker1 = CharacterId.None;
