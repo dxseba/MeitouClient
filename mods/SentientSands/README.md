@@ -42,6 +42,8 @@ then does anything answer.
   whose `npc_id` changes gets a new profile. The port's key is `L` and the character's lasting id (`world.LastingIds`, given to every
   character the facts read), kept across saves, loads and an NPC platoon being remade; the first port keyed by `slot.generation`, which a
   load or a respawn changes (player report: several bios of one character). Profiles made under the old keys stay in the campaign.
+- **Verified** (server `core/game.py` `is_player_faction`, `chat/prompts.py`): the server takes the player's faction from the lead's
+  `faction` and matches squad members by that name or `factionID`. The port sends the player's rename there (the data's name is Nameless).
 - **Unknown**: the original's `npc_id` scheme (`u:` uniques, `h:` others); the port sends `h:` with its own key, so uniques get no canon
   profile unless the server's `adopt_canon` maps a `template_id`. The `squad_jobs` of a context (the AI tasks of the squad's package) are not sent, so the server cannot tell a bar crowd and NPC-only
   radiant talks rarely start. `unique_states` is sent as none.

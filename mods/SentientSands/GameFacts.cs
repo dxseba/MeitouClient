@@ -117,7 +117,8 @@ static class FactsReader
         long money = c.IsPlayer ? world.Player.Money : world.Squads.Find(c.SquadId)?.Money ?? 0;
         string health = c.Medical switch { { Dead: true } => "Dead", { Unconscious: true } => "Unconscious", _ => "Healthy" };
         var id = world.Characters.IdOf(i);
-        return new CharacterFacts(id, ServerMessage.LastingKey(world.LastingIds.GetOrGive(id)), c.Name, race, c.Appearance?.Female ?? false, faction?.Name ?? "", faction?.Id ?? "",
+        string key = ServerMessage.LastingKey(world.LastingIds.GetOrGive(id));
+        return new CharacterFacts(id, key, c.Name, race, c.Appearance?.Female ?? false, FactionName(world, population, c.Faction), faction?.Id ?? "",
             c.SquadId, Simulation.Trading.TradeSystem.ShopOf(world, c) is not null, c.IsPlayer, money, health, Items(population, c),
             TownName(population, world.Characters.Next[i].Position), world.Characters.Next[i].Position, c.Medical is { Incapacitated: true });
     }
@@ -135,6 +136,17 @@ static class FactsReader
         string kind = item.Type.ToString().ToLowerInvariant();
         if (population.Db.Find(item.Record) is { } r && r.GetFloat("nutrition") > 0) kind = "food";
         return new CarriedItem(item.ShownName(), item.Record, count, info?.Value ?? 0, kind);
+    }
+
+    /// <summary>
+    /// Faction <paramref name="faction"/>'s name: the player's rename for the player faction (the data names it Nameless), else the data's.
+    /// </summary>
+    public static string FactionName(World world, PopulationData population, int faction)
+    {
+        var relations = population.Relations;
+        if (!relations.Contains(faction)) return "";
+
+        return faction == world.Player.Faction && world.Player.FactionName is { Length: > 0 } renamed ? renamed : relations.Factions[faction].Name;
     }
 
     public static string TownName(PopulationData population,

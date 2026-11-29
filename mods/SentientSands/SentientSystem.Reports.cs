@@ -96,7 +96,7 @@ sealed partial class SentientSystem : ICharacterDeathObserver, ICombatHitObserve
         return new()
         {
             ["id"] = ServerMessage.NpcId(world, id), ["name"] = c.Name, ["template_id"] = c.RecordId, ["player"] = c.IsPlayer,
-            ["faction"] = faction?.Name ?? "", ["factionID"] = faction?.Id ?? "",
+            ["faction"] = FactsReader.FactionName(world, population, c.Faction), ["factionID"] = faction?.Id ?? "",
         };
     }
 
