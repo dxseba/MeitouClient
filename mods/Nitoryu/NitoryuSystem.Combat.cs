@@ -216,17 +216,19 @@ sealed partial class NitoryuSystem : ICombatHitFilter, ICombatDefenceFilter, ICo
     }
 
     /// <summary>
-    /// Flow (rank 4+): the third attack aimed at the fighter within 5 s (blocked, dodged or landed) starts 4 s of flow, then 5 s before attacks
+    /// Flow (rank 4+): the <c>flow attacks</c>th attack (3 as shipped, 1 to 8) aimed at the fighter within 5 s (blocked, dodged or landed) starts 4 s of flow, then 5 s before attacks
     /// count again.
     /// </summary>
     void Incoming(World world, ref DualFighter s)
     {
         long now = world.Tick;
-        (s.Incoming0, s.Incoming1, s.Incoming2) = (s.Incoming1, s.Incoming2, now);
+        s.Incoming[s.IncomingNext] = now;
+        s.IncomingNext = (s.IncomingNext + 1) % IncomingTicks.Length;
         var config = session.Config;
         if (s.Tier < config.FlowMinTier || !config.Flow || now < s.FlowReadyAt) return;
 
-        long oldest = Math.Clamp(config.FlowAttacks, 1, 3) switch { 1 => s.Incoming2, 2 => s.Incoming1, _ => s.Incoming0 };
+        int attacks = Math.Clamp(config.FlowAttacks, 1, IncomingTicks.Length);
+        long oldest = s.Incoming[(s.IncomingNext - attacks + IncomingTicks.Length) % IncomingTicks.Length];
         if (Ms(world, now - oldest) > config.FlowWindowMs) return;
 
         s.FlowUntil = now + (long)(config.FlowDurationMs / 1000f / world.TickSeconds);

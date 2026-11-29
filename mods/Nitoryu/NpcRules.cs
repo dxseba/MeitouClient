@@ -36,8 +36,9 @@ sealed class NpcRules
         foreach (var r in db.OfType(type))
         {
             if (r.GetBool("nitoryu dual wielder")) _optIn.Add(r.StringId);
-            if (r.GetFloat("nitoryu dual wielding") is > 0 and var level) _level[r.StringId] = level;
-            if (r.GetFloat("nitoryu path") is > 0 and var path) _path[r.StringId] = path;
+            // -1 is "not set" (fcs.def); 0 is a value.
+            if (r.GetFloat("nitoryu dual wielding", -1) is >= 0 and var level) _level[r.StringId] = level;
+            if (r.GetFloat("nitoryu path", -1) is >= 0 and var path) _path[r.StringId] = path;
         }
     }
 

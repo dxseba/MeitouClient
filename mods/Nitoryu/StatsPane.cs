@@ -9,7 +9,8 @@ using Meitou.Simulation.Bodies;
 namespace Meitou.Nitoryu;
 
 /// <summary>What the Dual Wielding pane shows of a character (written by the serial update).</summary>
-sealed record PaneInfo(float Effective, float Armour, float Overload, float Path, int Tier, string Next, float Speed, string Pair, bool LeftHand);
+sealed record PaneInfo(float Effective, float Armour, float Overload, float Path, int Tier, string Next, float Speed, string Pair, bool LeftHand,
+    float DexBonus);
 
 /// <summary>
 /// The Dual Wielding pane's live lines (README "Where you see it in game"): Dual Wielding in a fight now (with the armour and overload factors),
@@ -97,7 +98,7 @@ static class StatsPane
         };
         if (i.Next.Length > 0) rows.Add(new("Next rank", i.Next));
         rows.Add(new("Dual speed bonus", "x" + N(i.Speed, "0.00")));
-        rows.Add(new("Dexterity in a fight", "+12%"));
+        rows.Add(new("Dexterity in a fight", "+" + N(i.DexBonus * 100, "0.#") + "%"));
         if (i.Pair.Length > 0) rows.Add(new("Pair", i.Pair));
         if (i.LeftHand) rows.Add(new("Left hand", "fighting left-handed"));
         return rows;

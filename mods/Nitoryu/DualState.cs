@@ -46,9 +46,9 @@ struct DualFighter
     public long LastBlock;
     public long FlowUntil;
     public long FlowReadyAt;
-    public long Incoming0;
-    public long Incoming1;
-    public long Incoming2;
+    /// <summary>The ticks of the last attacks aimed at the fighter, newest at <see cref="IncomingNext"/> - 1 (flow counts up to 8).</summary>
+    public IncomingTicks Incoming;
+    public int IncomingNext;
     public float PendingXp;
     public float PendingOffXp;
     public bool OffBlowXp;
@@ -80,7 +80,8 @@ struct DualFighter
         LastMove = -1;
         LastDouble = LastFinisher = LastParry = LastBlock = long.MinValue / 2;
         FlowUntil = FlowReadyAt = long.MinValue / 2;
-        Incoming0 = Incoming1 = Incoming2 = long.MinValue / 2;
+        for (int i = 0; i < IncomingTicks.Length; i++) Incoming[i] = long.MinValue / 2;
+        IncomingNext = 0;
         Cooldowns = null;
         PressureStacks = 0;
         PressureBy = CharacterId.None;
@@ -90,6 +91,14 @@ struct DualFighter
         Attacker0 = Attacker1 = CharacterId.None;
         Attacker0Tick = Attacker1Tick = DrawTick = SheatheTick = LastFightTick = long.MinValue / 2;
     }
+}
+
+/// <summary>A ring of the last <see cref="Length"/> attack ticks (the original's flow takes 1 to 8 attacks).</summary>
+[System.Runtime.CompilerServices.InlineArray(Length)]
+struct IncomingTicks
+{
+    public const int Length = 8;
+    long _first;
 }
 
 /// <summary>The dual-wielding state of one world's characters, by slot (grown in the serial update only).</summary>

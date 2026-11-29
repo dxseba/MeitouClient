@@ -46,7 +46,7 @@ public sealed class NitoryuMod : IMod, IModDataPhase, INitoryuApi, IModDependent
         var marks = new Marks(config.Marks);
         context.AddUi(marks);
         context.AddFrame(marks.Frame);
-        context.AddUi(new InventoryButtons(config.IniRaw("ui.toggle_button") != "0", config.IniRaw("ui.any_weapon_button") != "0"));
+        context.AddUi(new InventoryButtons(config.ToggleButton, config.AnyWeaponButton));
         context.Log($"Nitoryu initialized ({(ini is null ? "no Nitoryu.ini: the data's settings" : "Nitoryu.ini read")})");
     }
 

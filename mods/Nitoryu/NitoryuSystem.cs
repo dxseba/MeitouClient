@@ -147,13 +147,23 @@ sealed partial class NitoryuSystem(NitoryuSession session) : IWorldReady
         Seed(world, id, cold);
     }
 
+    /// <summary>
+    /// The skill a character starts at: its saved level, else the original's saved <c>NIT_ambidexterity</c>, else the seed share of its best
+    /// katana or sabre skill. A <c>nitoryu dual wielding</c> of its record or faction (or the NPC rules) starts it there, and raises a saved
+    /// level below it (fcs.def).
+    /// </summary>
     void Seed(World world, CharacterId id, CharacterCold cold)
     {
         var stats = cold.Stats!;
-        if (session.Skill.Level(stats) >= 0) return;
+        float? authored = session.Npcs.Level(cold.RecordId, FactionId(cold));
+        float saved = session.Skill.Level(stats);
+        if (saved >= 0)
+        {
+            if (authored > saved) session.Skill.Set(stats, authored.Value);
+            return;
+        }
 
-        string? faction = FactionId(cold);
-        float level = session.Npcs.Level(cold.RecordId, faction)
+        float level = authored
             ?? world.SaveFields.Float(id, Simulation.Saving.CharacterSaveRecord.Stats, OriginalStatsKey)
             ?? session.Config.AmbidexteritySeed * MathF.Max(stats.Stored(StatsEnumerated.Katanas), stats.Stored(StatsEnumerated.Sabres));
         session.Skill.Set(stats, MathF.Max(0, level));
@@ -267,10 +277,14 @@ sealed partial class NitoryuSystem(NitoryuSession session) : IWorldReady
         var config = session.Config;
         s.Ambidexterity = session.Skill.Level(cold.Stats!);
         s.Effective = s.Ambidexterity * ArmourFactor(cold) * OverloadFactor(cold);
-        s.Path = MathF.Max(PathOf(ref s, cold), s.Npc ? session.Npcs.PathFloor(cold.RecordId, FactionId(cold)) : 0);
+        float floor = session.Npcs.PathFloor(cold.RecordId, FactionId(cold));
+        s.Path = MathF.Max(PathOf(ref s, cold), floor);
         s.Tier = Ranks.Tier(config, s.Path, s.Effective);
         bool authored = session.Npcs.OptedIn(cold.RecordId, FactionId(cold));
         if (s.Npc && !authored) s.Tier = Math.Min(s.Tier, config.NpcMaxTier);
+
+        // A record's or faction's nitoryu path holds the rank of that Path whatever Dual Wielding and the NPC cap say (fcs.def).
+        if (floor > 0) s.Tier = Math.Max(s.Tier, Ranks.Tier(config, floor, float.MaxValue));
     }
 
     /// <summary>
@@ -281,14 +295,17 @@ sealed partial class NitoryuSystem(NitoryuSession session) : IWorldReady
     {
         var config = session.Config;
         var main = cold.Fighter!.Weapon!;
-        float skill = MathF.Min(CombatAccess.Eff(cold, main.Skill), CombatAccess.Eff(cold, s.Off!.Skill));
-        float dex = CombatAccess.Eff(cold, StatsEnumerated.Dexterity);
-        float attack = CombatAccess.Eff(cold, StatsEnumerated.MeleeAttack) + s.Clumsy;
-        float defence = CombatAccess.Eff(cold, StatsEnumerated.MeleeDefence) + s.Clumsy + s.Divided;
-        float path = config.WeightAmbidexterity * s.Effective + config.WeightSkill * skill + config.WeightDexterity * dex
+        // Each of the five inputs is capped at 100 (fcs.def "dp weight skill").
+        float skill = Cap(MathF.Min(CombatAccess.Eff(cold, main.Skill), CombatAccess.Eff(cold, s.Off!.Skill)));
+        float dex = Cap(CombatAccess.Eff(cold, StatsEnumerated.Dexterity));
+        float attack = Cap(CombatAccess.Eff(cold, StatsEnumerated.MeleeAttack) + s.Clumsy);
+        float defence = Cap(CombatAccess.Eff(cold, StatsEnumerated.MeleeDefence) + s.Clumsy + s.Divided);
+        float path = config.WeightAmbidexterity * Cap(s.Effective) + config.WeightSkill * skill + config.WeightDexterity * dex
             + config.WeightAttack * attack + config.WeightDefence * defence;
         return Math.Clamp(path, 0, 100);
     }
+
+    static float Cap(float v) => MathF.Min(v, 100);
 
     /// <summary>Each heavy piece worn takes 7 %, each medium 4 %, down to the floor (0.3).</summary>
     float ArmourFactor(CharacterCold cold)
@@ -361,7 +378,7 @@ sealed partial class NitoryuSystem(NitoryuSession session) : IWorldReady
         }.Where(t => t.Length > 0));
         float speed = s.Dual ? SpeedFactor(ref s, CombatAccess.Eff(cold, StatsEnumerated.Dexterity)) : 1;
         StatsPane.Info.AddOrUpdate(cold, new PaneInfo(level * armour * overload, armour, overload, s.Dual ? s.Path : 0, s.Dual ? s.Tier : 0, needs,
-            speed, pair, s.LeftHand));
+            speed, pair, s.LeftHand, session.Config.DexterityBonus));
     }
 
     /// <summary>
