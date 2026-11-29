@@ -175,6 +175,7 @@ sealed partial class NitoryuSystem(NitoryuSession session) : IWorldReady
 
     void Update(World world, ref DualFighter s, CharacterId id, CharacterCold cold)
     {
+        CountPlays(ref s);
         GiveExperience(world, ref s, cold);
         bool was = s.Dual;
         int oldTier = s.Tier;

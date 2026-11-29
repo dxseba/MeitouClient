@@ -78,7 +78,7 @@ static class AttackChoice
         try
         {
             bool started = s.AttackSeq == c.Seq + 1;
-            if (started) MovePicker.Commit(system, world, c.Slot, c.Pick, s.AttackSeq, s.AttackTech, c.Now);
+            if (started) MovePicker.Commit(system, c.Slot, c.Pick, s.AttackSeq, s.AttackTech);
 
             int tech = s.AttackTech;
             if (c.Pick.Move is { } move)
@@ -90,16 +90,37 @@ static class AttackChoice
         }
     }
 
+    [ThreadStatic]
+    static bool s_drawing;
+
+    /// <summary>The game's own pick for <paramref name="q"/> at <paramref name="roll"/>, without the dual filter (the pool draws' "original call").</summary>
+    public static int Original(NitoryuSystem system, in AttackQuery q, float roll)
+    {
+        if (system.Combat?.Techniques is not { } all) return -1;
+
+        s_drawing = true;
+        try
+        {
+            return TechniqueChooser.ChooseAttack(all, q, roll, out _);
+        }
+        finally
+        {
+            s_drawing = false;
+        }
+    }
+
     static void ChoosePostfix(in AttackQuery q, ref float maxReach, ref int __result)
     {
         if (s_choosing is not { World: { } world, System: { } system } c) return;
 
         try
         {
+            if (s_drawing) return;
+
             var picker = new MovePicker(system, world, c.Slot, c.Key, c.Seq, c.Now);
             int vanilla = __result;
             c.Pick = picker.Choose(q, __result, ref maxReach);
-            if (c.Pick.Move is { } move) __result = move.Index;
+            __result = c.Pick.Technique;
 
             if (world.Characters.Cold(c.Slot) is { IsPlayer: true } cold)
             {

@@ -82,7 +82,7 @@ sealed partial class NitoryuSystem
     void TwinLanded(World world, in CombatHit hit)
     {
         ref var s = ref _state[hit.Attacker.Slot];
-        if (s.PickSeq != hit.Sequence || Moves.Of(s.PickTech) is not { DoubleHit: true }) return;
+        if (s.PickSeq != hit.Sequence || Moves.Of(s.PickTech) is not { BothBlades: true }) return;
 
         if (s.TwinSeq != hit.Sequence)
         {
@@ -130,7 +130,7 @@ sealed partial class NitoryuSystem
 
         ref var s = ref _state[e.Source];
         int seq = (int)e.Amount;
-        if (s.Tier < config.SplitMinTier || s.PickSeq != seq || s.Off is null || Moves.Of(s.PickTech) is not { DoubleHit: true } move) return null;
+        if (s.Tier < config.SplitMinTier || s.PickSeq != seq || s.Off is null || Moves.Of(s.PickTech) is not { BothBlades: true } move) return null;
         if (move.Tech.LimbOf(e.Arg) != 0) return null;
 
         int flank = FlankOf(world, ref s, e.Source, e.Target);

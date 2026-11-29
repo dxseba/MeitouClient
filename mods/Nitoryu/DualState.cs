@@ -75,6 +75,15 @@ struct DualFighter
     public CharacterId TwinVictim;
     public long TwinTick;
     public long ChainUntil;
+    /// <summary>The Cross's arm (the tick a special trigger last fired), the pending riposte of a main-blade block, the carried off-hand
+    /// turn (its kind and tick), the long moves' shared dash cooldown and the walk-in mark.</summary>
+    public long CrossArm;
+    public long CounterAt;
+    public MoveKind CarryKind;
+    public long CarryAt;
+    public bool WalkIn;
+    /// <summary>The moves this fighter picked since the serial update, for the shared play counts of the even pick.</summary>
+    public List<(int Tier, int Move)>? Plays;
     public CharacterId Attacker0;
     public long Attacker0Tick;
     public CharacterId Attacker1;
@@ -97,6 +106,9 @@ struct DualFighter
         TwinSeq = -1;
         TwinVictim = CharacterId.None;
         ChainUntil = PressureTick = TwinTick = long.MinValue / 2;
+        CrossArm = CounterAt = CarryAt = long.MinValue / 2;
+        CarryKind = MoveKind.None;
+        Plays = null;
         Attacker0 = Attacker1 = CharacterId.None;
         Attacker0Tick = Attacker1Tick = DrawTick = SheatheTick = LastFightTick = long.MinValue / 2;
     }

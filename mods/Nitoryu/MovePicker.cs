@@ -3,222 +3,151 @@ using Meitou.Simulation.Combat;
 
 namespace Meitou.Nitoryu;
 
-/// <summary>The move a dual fighter's choice took, null for the game's own pick.</summary>
-readonly record struct MovePick(Move? Move, bool Chain = false);
+/// <summary>A dual fighter's choice: the technique to start (-1: none, the fighter walks in), the pool's move it is (null: the game's).</summary>
+readonly record struct MovePick(int Technique, Move? Move, bool Chain = false);
 
 /// <summary>
-/// A dual fighter's attack choice (README "The ranks"; FCS.md "nitoryu move"), all rolls drawn from the fighter, its attack number and the mod's
-/// purpose:
+/// A dual fighter's attack choice, in the original's order (its <c>chooseAttack</c> hook; README "Facts"):
 /// <list type="number">
-/// <item>below rank 1 the game's pick stands;</item>
-/// <item>out of the game's reach: an opener (rank 3+, Dual Wielding 50, the enemy <c>min gap</c> to <c>max gap</c> beyond reach, its <c>roll</c>,
-/// higher <c>chance</c> first), else a strike that steps in (the big chop), each on its own cooldown;</item>
-/// <item>the X cut and any finisher (rank 3+, Dual Wielding 50) on a staggering enemy, or after the fighter's block at <c>cross riposte
-/// chance</c>, at most once in 3 s;</item>
-/// <item>the second blade's turn at the off-hand share by Path (always for a riposte after a block, rank 3+, at the counter chance): a twin strike
-/// at the twin share (rank 3+, x1.3 for equal blades) off the double-hit cooldown (5 s, Mugen 3.5 to 2 s), else a strike with the second blade;</item>
-/// <item>else, with only my strikes, a main-blade strike of the pool at the main move share; else the game's pick.</item>
+/// <item>below rank 1 the game's pick;</item>
+/// <item>specials (rank 3+, Dual Wielding as it counts in the fight at least <c>special min ambidexterity</c>): the triggers staggered target,
+/// full pressure, a riposte window rolled at <c>cross riposte chance</c> (each arms the Cross), or a fresh arm;</item>
+/// <item>the enemy more than <c>far pick gap</c> beyond reach: the game's pick (the fighter walks in);</item>
+/// <item>a finisher on a trigger (returned as it is), else an opener whose gap window holds the enemy, higher <c>chance</c> first;</item>
+/// <item>the second blade's turn (<see cref="OffHand"/>), else a main-blade strike at <c>main move share</c>, else the game's pick;</item>
+/// <item>every result but a finisher then passes the final filter (<see cref="Final"/>).</item>
 /// </list>
-/// Within a pool the weight is the game's (closeness of the gap to the technique's distance, times <c>chance</c>), base strikes at x0.5 from rank
-/// 3; a technique needs Path at least its <c>min skill</c>, its clip when <c>nitoryu needs clip</c> is set, and is not the fighter's last one.
+/// A pool draw asks the game's own chooser (<see cref="TechniqueChooser.ChooseAttack"/>) with the category of the private pool (21) and the
+/// skill at Path, capped just below the next rank when the rank is capped, at most 32 calls a pick. Rolls are drawn from the fighter, its
+/// attack number and the mod's purpose, in the original's order.
 /// </summary>
-readonly ref struct MovePicker(NitoryuSystem system, World world, int slot, ulong key, int seq, int now)
+ref partial struct MovePicker(NitoryuSystem system, World world, int slot, ulong key, int seq, int now)
 {
-    const int FinisherCooldownMs = 3000;
+    /// <summary>The private pool's category: the moves' <c>animal</c> ATTACK_NULL (21).</summary>
+    const int PoolCategory = 21;
 
-    NitoryuConfig Config => system.Session.Config;
+    int _budget = 32;
+    int _roll;
 
-    ref DualFighter State => ref system.State[slot];
+    readonly NitoryuConfig Config => system.Session.Config;
 
-    float Roll(int n) => Rng.Float(Rng.Hash(world.Seed, key, system.Session.Purpose, (ulong)(uint)seq << 8 | (uint)n));
+    readonly ref DualFighter State => ref system.State[slot];
 
-    float Ms(long ticks) => ticks * world.TickSeconds * 1000;
+    float Roll() => Rng.Float(Rng.Hash(world.Seed, key, system.Session.Purpose, (ulong)(uint)seq << 16 | (uint)_roll++));
+
+    readonly float Ms(long ticks) => ticks * world.TickSeconds * 1000;
 
     public MovePick Choose(in AttackQuery q, int vanilla, ref float maxReach)
     {
         ref var s = ref State;
-        if (s.Tier < 1 || system.Moves.All.Count == 0) return default;
+        if (s.Tier < 1 || system.Moves.All.Count == 0) return Final(q, vanilla, special: false, ref maxReach);
 
+        bool special = s.Tier >= 3 && s.Effective >= Config.SpecialMinAmbidexterity;
+        string? trigger = special ? Trigger(q, ref s) : null;
         float reach = maxReach;
-        float far = FarReach(q, s.Tier, reach);
-        if (far > maxReach) maxReach = far;
-        if (q.Gap > reach)
+        if (q.Gap - reach > Config.FarPickGap) return Final(q, vanilla, special, ref maxReach);
+
+        if (trigger is not null && Finisher(q, ref s, trigger) is { } finisher) return new MovePick(finisher.Index, finisher);
+        if (special && Opener(q, ref s, reach) is { } opener) return Final(q, opener.Index, special, ref maxReach);
+
+        var off = OffHand(q, ref s, out bool chain);
+        if (off is not null) return Final(q, off.Index, special, ref maxReach, chain);
+        if (MainHand(q, ref s) is { } main) return Final(q, main.Index, special, ref maxReach);
+
+        return Final(q, vanilla, special, ref maxReach);
+    }
+
+    /// <summary>The special trigger, in the original's priority (the first three arm the Cross); null for none.</summary>
+    string? Trigger(in AttackQuery q, ref DualFighter s)
+    {
+        string? trigger = null;
+        if (q.TargetStaggered) trigger = "stagger";
+        else if (FullPressure()) trigger = "pressure";
+        else if (RiposteWindow(ref s) && Roll() < Config.CrossRiposteChance) trigger = "riposte";
+
+        if (trigger is not null)
         {
-            // Nothing to open or step in with from here: the game's reach, so the fighter walks in.
-            var from = Far(q, reach);
-            if (from is null) maxReach = reach;
-            return new MovePick(from);
+            s.CrossArm = now;
+            return trigger;
         }
 
-        if (Chained(q) is { } chained) return new MovePick(chained, Chain: true);
-        if (Finisher(q) is { } finisher) return new MovePick(finisher);
-        if (OffTurn(ref s)) return new MovePick(Second(q, ref s));
-        if (system.Session.Settings.OnlyMyStrikes && Config.OnlyMyStrikes && Roll(3) < Config.MainMoveShare) return new MovePick(MainStrike(q));
-
-        return default;
+        long armed = now - s.CrossArm;
+        return armed >= 0 && Ms(armed) <= Config.CrossArmMs ? "armed" : null;
     }
 
-    /// <summary>The second blade's turn: always for a riposte (rank 3+, within 1.5 s of a block, the counter chance), else the off-hand share.</summary>
-    bool OffTurn(ref DualFighter s)
-    {
-        bool riposte = Config.Counter && s.Tier >= Config.CounterMinTier && Ms(now - s.LastBlock) <= Config.CounterWindowMs;
-        if (riposte && Roll(4) < Config.CounterChance.At(s.Path)) return true;
+    readonly bool FullPressure() => system.PressureOnTarget(world, slot) >= Config.PressureMaxStacks;
 
-        return Roll(1) < Config.OffHandShare.At(s.Path);
+    /// <summary>The Cross riposte window: within <c>cross riposte window ms</c> of the later of the last block and the last parry.</summary>
+    readonly bool RiposteWindow(ref DualFighter s)
+    {
+        if (!Config.CrossRiposte) return false;
+
+        long t = Math.Max(s.LastBlock, s.LastParry);
+        return t <= now && Ms(now - t) <= Config.CrossRiposteWindowMs;
     }
 
-    Move? Second(in AttackQuery q, ref DualFighter s)
+    /// <summary>The first finisher of the registry that fits (its cooldowns, its roll, a pool draw of it, else itself in reach).</summary>
+    Move? Finisher(in AttackQuery q, ref DualFighter s, string trigger)
     {
-        float twin = Config.TwinShare.At(s.Path) * (Config.PairBonuses && s.Traits.Equal ? Config.PairEqualTwinShare : 1);
-        if (s.Tier >= 3 && DoubleReady(ref s) && Roll(2) < twin && Weighted(q, m => m.Kind == MoveKind.Twin && !m.XCut, 5) is { } t) return t;
+        foreach (var m in system.Moves.Specials)
+        {
+            if (m.Kind != MoveKind.Finisher || !Eligible(m, ref s) || !SpecialReady(m, ref s)) continue;
+            if (!DoubleReady(ref s) || Roll() >= m.Roll) continue;
 
-        return Weighted(q, m => m.Kind == MoveKind.Strike && m.UsesSecondBlade, 6);
+            var pick = Draw(q, ref s, MoveKind.Finisher, 10, noDouble: false, target: m, Hand.Any);
+            if (pick is null && q.Gap <= TechniqueChooser.ReachOf(m.Tech, q.WeaponLength)) pick = m;
+            if (pick is null) continue;
+
+            s.CrossArm = long.MinValue / 2;
+            StartSpecial(ref s, m);
+            int who = slot;
+            Diag.Log("pick", 40, () => $"slot {who}: special {m.Tech.Name} ({trigger})");
+            return pick;
+        }
+
+        return null;
     }
 
-    /// <summary>A Kensei's chained twin (Mugen): a twin that landed may pull the next one within the chain window, whatever the cooldown.</summary>
-    Move? Chained(in AttackQuery q)
+    /// <summary>The first opener of the registry that fits; one that waits for a better-ranked ready opener is skipped.</summary>
+    Move? Opener(in AttackQuery q, ref DualFighter s, float reach)
     {
-        ref var s = ref State;
-        if (s.Tier < Config.MugenMinTier || now >= s.ChainUntil) return null;
-
-        return Weighted(q, m => m.Kind == MoveKind.Twin && !m.XCut, 12, chain: true);
-    }
-
-    Move? MainStrike(in AttackQuery q) => Weighted(q, m => m.Kind == MoveKind.Strike && !m.UsesSecondBlade, 7);
-
-    Move? Finisher(in AttackQuery q)
-    {
-        ref var s = ref State;
-        if (!Specials(ref s) || !DoubleReady(ref s) || Ms(now - s.LastFinisher) < FinisherCooldownMs) return null;
-
-        bool afterBlock = Config.CounterWindowMs > 0 && Ms(now - s.LastBlock) <= Config.CrossRiposteWindowMs && Roll(8) < Config.CrossRiposteChance;
-        if (!q.TargetStaggered && !afterBlock) return null;
-
-        return Weighted(q, m => m.Kind == MoveKind.Finisher || m.XCut, 9);
-    }
-
-    /// <summary>
-    /// Out of the game's reach: an opener whose gap window holds the enemy (higher <c>chance</c> first, its <c>roll</c> drawn per tick), else a
-    /// strike that steps in from there.
-    /// </summary>
-    Move? Far(in AttackQuery q, float reach)
-    {
-        ref var s = ref State;
         float beyond = q.Gap - reach;
-        if (Specials(ref s) && DoubleReady(ref s))
+        var specials = system.Moves.Specials;
+        for (int i = 0; i < specials.Count; i++)
         {
-            foreach (var m in system.Moves.All.Where(m => m.Kind == MoveKind.Opener).OrderByDescending(m => m.Tech.Chance))
-            {
-                if (!Usable(m, ref s) || beyond < m.MinGap || beyond > m.MaxGap) continue;
-                if (Rng.Float(Rng.Hash(world.Seed, key, system.Session.Purpose, (ulong)(uint)now << 8 | 10)) < m.Roll) return m;
+            var m = specials[i];
+            if (m.Kind != MoveKind.Opener || WaitsFor(m, i, ref s)) continue;
+            if (!Eligible(m, ref s) || !BladeShown(ref s) || beyond < m.MinGap || beyond > m.MaxGap || !SpecialReady(m, ref s)) continue;
+            if (m.Echo && !DoubleReady(ref s) || Roll() >= m.Roll) continue;
 
-                return null;
-            }
+            if (Draw(q, ref s, MoveKind.Opener, 10, noDouble: false, target: m, Hand.Any) is not { } pick) continue;
+
+            StartSpecial(ref s, m);
+            return pick;
         }
 
-        bool twins = s.Tier >= 3;
-        float half = q.WeaponLength * 0.5f;
-        return Weighted(q, m => (m.Kind == MoveKind.Strike || twins && m.Kind == MoveKind.Twin) && m.Tech.AttackDistance + half > reach, 11);
+        return null;
     }
 
-    /// <summary>The longest reach the fighter may strike from now: the ready openers' windows and stepping strikes.</summary>
-    float FarReach(in AttackQuery q, int tier, float reach)
+    /// <summary>An earlier opener with a strictly higher <c>chance</c> is usable now: this one waits for it.</summary>
+    readonly bool WaitsFor(Move m, int index, ref DualFighter s)
     {
-        ref var s = ref State;
-        float best = reach;
-        foreach (var m in system.Moves.All)
+        var specials = system.Moves.Specials;
+        for (int j = 0; j < index; j++)
         {
-            if (!Usable(m, ref s)) continue;
-
-            if (m.Kind == MoveKind.Opener)
-            {
-                if (Specials(ref s) && DoubleReady(ref s)) best = MathF.Max(best, reach + m.MaxGap);
-            }
-            else if (m.Kind == MoveKind.Strike || m.Kind == MoveKind.Twin && tier >= 3 && DoubleReady(ref s))
-            {
-                best = MathF.Max(best, ReachOf(m, q));
-            }
+            var o = specials[j];
+            if (o.Kind == MoveKind.Opener && o.Tech.Chance > m.Tech.Chance && Eligible(o, ref s) && BladeShown(ref s) && SpecialReady(o, ref s))
+                return true;
         }
 
-        return best;
+        return false;
     }
 
-    static float ReachOf(Move m, in AttackQuery q) => m.Tech.AttackDistance + q.WeaponLength * 0.5f;
+    readonly bool BladeShown(ref DualFighter s) => NitoryuSystem.Drawn.ContainsKey(s.Id);
 
-    bool Specials(ref DualFighter s) => s.Tier >= 3 && s.Effective >= Config.SpecialMinAmbidexterity;
-
-    bool DoubleReady(ref DualFighter s)
+    void StartSpecial(ref DualFighter s, Move m)
     {
-        float cooldown = Config.Mugen && s.Tier >= Config.MugenMinTier ? Config.MugenCooldown.At(s.Path) : Config.DoubleHitCooldownMs;
-        return Ms(now - s.LastDouble) >= cooldown;
-    }
-
-    /// <summary>Path at least its <c>min skill</c>, its clip when it needs one, off its own cooldown, not the last move (no repeat).</summary>
-    bool Usable(Move m, ref DualFighter s, bool chain = false)
-    {
-        if (s.Path < m.Tech.MinSkill || s.Path > m.Tech.MaxSkill) return false;
-        if (m.NeedsClip && (!system.Session.Settings.Animations || !PoseLayer.HasTrack(m.Track))) return false;
-        if (Config.NoRepeat && m.Index == s.LastMove) return false;
-        if (m.CooldownMs > 0 && s.Cooldowns is { } cd && cd.TryGetValue(m.Index, out long last) && Ms(now - last) < m.CooldownMs) return false;
-
-        return chain || !m.DoubleHit || DoubleReady(ref s);
-    }
-
-    Move? Weighted(in AttackQuery q, Func<Move, bool> pool, int rollIndex, bool chain = false)
-    {
-        ref var s = ref State;
-        var moves = system.Moves.All;
-        Span<float> weights = stackalloc float[moves.Count];
-        float total = 0;
-        for (int i = 0; i < moves.Count; i++)
-        {
-            var m = moves[i];
-            weights[i] = pool(m) && Usable(m, ref s, chain) ? Weight(m, q, s.Tier) : 0;
-            total += weights[i];
-        }
-
-        if (total <= 0) return null;
-
-        float target = Roll(rollIndex) * total;
-        Move? last = null;
-        for (int i = 0; i < moves.Count; i++)
-        {
-            if (weights[i] <= 0) continue;
-
-            last = moves[i];
-            target -= weights[i];
-            if (target < 0) return moves[i];
-        }
-
-        return last;
-    }
-
-    /// <summary>The game's weight (<c>TechniqueChooser</c> pass): the gap's closeness to the technique's distance, times <c>chance</c>.</summary>
-    float Weight(Move m, in AttackQuery q, int tier)
-    {
-        var t = m.Tech;
-        float half = q.WeaponLength * 0.5f;
-        if (q.Gap > t.AttackDistance + half) return 0;
-
-        float actual = q.Gap + 3;
-        float ideal = q.Scale * (t.AttackDistance + half * 0.5f) + 3;
-        float w = (ideal <= actual ? ideal / actual : actual / ideal) * t.Chance;
-        if (m.BaseStrike && tier >= 3) w *= Config.BaseStrikeWeightHigh;
-        return MathF.Max(w, 0);
-    }
-
-    /// <summary>The pick became a swing: the attack number its blows carry, the move's cooldowns.</summary>
-    public static void Commit(NitoryuSystem system, World world, int slot, MovePick pick, int attackSeq, int technique, int now)
-    {
-        ref var s = ref system.State[slot];
-        s.PickSeq = attackSeq;
-        s.PickTech = pick.Move is { } m && m.Index == technique ? m.Index : -1;
-        s.LastMove = technique;
-        if (pick.Move is not { } move || move.Index != technique) return;
-
-        if (move.DoubleHit) s.LastDouble = now;
-        if (pick.Chain) s.ChainUntil = long.MinValue / 2;
-        if (move.Kind == MoveKind.Finisher || move.XCut) s.LastFinisher = now;
-        if (move.CooldownMs > 0) (s.Cooldowns ??= [])[move.Index] = now;
+        (s.Cooldowns ??= [])[m.Index] = now;
+        s.LastDouble = now;
     }
 }

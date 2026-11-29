@@ -216,7 +216,12 @@ sealed partial class NitoryuSystem : ICombatHitFilter, ICombatDefenceFilter, ICo
             var (who, whom) = (defence.Defender, defence.Attacker);
             Addons.Raise(l => l.Parried(world, who, whom));
         }
-        if (defence.Kind == CombatDefenceKind.Blocked) s.LastBlock = defence.Tick;
+        if (defence.Kind == CombatDefenceKind.Blocked && !SecondBladeParry(world, ref s, defence.Tick))
+        {
+            // A main-blade block arms the riposte (rank 3+), taken by the next off-hand turn within the counter window.
+            s.LastBlock = defence.Tick;
+            if (session.Config.Counter && s.Tier >= session.Config.CounterMinTier) s.CounterAt = defence.Tick;
+        }
         Incoming(world, ref s);
     }
 
