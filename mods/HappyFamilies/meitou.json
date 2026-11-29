@@ -3,5 +3,6 @@
   "apiVersion": 2,
   "assemblies": ["HappyFamilies.dll"],
   "entry": "Meitou.HappyFamilies.HappyFamiliesMod",
-  "gameVersion": ">=0.23.3"
+  "gameVersion": ">=0.23.3",
+  "replacesScripts": ["HappyFamilies"]
 }

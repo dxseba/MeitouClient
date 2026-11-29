@@ -103,6 +103,7 @@ public sealed partial record CodeModManifest(string Id, int ApiVersion, IReadOnl
             LoadAfter = ReadLoadAfter(root, id),
             Incompatible = ReadIncompatible(root, id),
             GameVersion = ReadGameVersion(root),
+            ReplacesScripts = ReadReplacesScripts(root),
         };
     }
 

@@ -74,6 +74,10 @@ as data from the original, a required item.
 - Randomness is `Rng.Hash` on the world seed (deterministic).
 - F may be taken by a game binding: then the default is left out (log line) and the key is bound on the Controls page.
 
+- **Replaces the original's script** (`replacesScripts`): while the port is loaded, Meitou's KenshiLua host does not run `BaseScript.lua`;
+  `HappyFamilies.mod` still loads. Before this both ran: two pregnancy systems and two F windows, and the host's per-frame world scan
+  (player report: 140 fps falling to single digits, also with the port off). Needs a Meitou with the key; an older one ignores it.
+
 ## Harmony
 
 - None.
