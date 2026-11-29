@@ -45,6 +45,12 @@ sealed class BirthButton(IReadOnlyList<BirthKind> kinds) : IUiExtension
     const int OutsideFrames = 10;
 
     /// <summary>
+    /// The least time the pointer must be off the popup before it hides: the original's 10 frames at its 60 fps. At a high frame rate 10 frames
+    /// alone are a few hundredths of a second, which hid the popup while the pointer went to a row (player report).
+    /// </summary>
+    const double OutsideSeconds = OutsideFrames / 60.0;
+
+    /// <summary>
     /// The button's font (ARRANGE's template font), the room its skin's edges take from the caption, and the smallest scale the caption shrinks to.
     /// </summary>
     const string ButtonFont = "Kenshi_PaintedTextFont_Medium";
@@ -79,6 +85,11 @@ sealed class BirthButton(IReadOnlyList<BirthKind> kinds) : IUiExtension
     int _outside;
 
     /// <summary>
+    /// When the pointer last left the popup, on <see cref="Clock"/>.
+    /// </summary>
+    double _leftAt;
+
+    /// <summary>
     /// The pointer at the last frame, in screen pixels. A press on a screen's extension control runs its action without the pointer
     /// (<c>UiActionContext.Position</c> is set for overlay pointer events only), so the popup opens where the pointer last was.
     /// </summary>
@@ -110,6 +121,7 @@ sealed class BirthButton(IReadOnlyList<BirthKind> kinds) : IUiExtension
         registration.AddScreenOverrides("inventory", "ArrangeButton", MoveArrange);
         registration.AddScreenControls("inventory", "ArrangeButton", UiAnchorPlacement.Left, Build);
         registration.Contribute(UiSlots.Overlay, BuildMenu, order: 50);
+        registration.AddText(StartNames.Text);
     }
 
     /// <summary>
@@ -134,7 +146,8 @@ sealed class BirthButton(IReadOnlyList<BirthKind> kinds) : IUiExtension
     }
 
     /// <summary>
-    /// Once a frame: hides the popup when the pointer has been off it for more than <see cref="OutsideFrames"/> frames or its window is gone.
+    /// Once a frame: hides the popup when the pointer has been off it for more than <see cref="OutsideFrames"/> frames and
+    /// <see cref="OutsideSeconds"/>, or its window is gone.
     /// </summary>
     public void Frame(ModFrame frame)
     {
@@ -142,9 +155,11 @@ sealed class BirthButton(IReadOnlyList<BirthKind> kinds) : IUiExtension
         if (_open.IsNone) return;
 
         var menu = new UiRect(_menuAt.X, _menuAt.Y, MenuWidth, MenuHeight);
-        _outside = menu.Contains(frame.Pointer.X, frame.Pointer.Y) ? 0 : _outside + 1;
+        double now = Clock.Elapsed.TotalSeconds;
+        if (menu.Contains(frame.Pointer.X, frame.Pointer.Y)) (_outside, _leftAt) = (0, now);
+        else _outside++;
         bool windowGone = Clock.Elapsed.TotalSeconds - _builtAt > WindowGoneSeconds;
-        if (windowGone || _outside > OutsideFrames) _open = CharacterId.None;
+        if (windowGone || _outside > OutsideFrames && now - _leftAt > OutsideSeconds) _open = CharacterId.None;
     }
 
     /// <summary>
@@ -220,7 +235,7 @@ sealed class BirthButton(IReadOnlyList<BirthKind> kinds) : IUiExtension
         var at = action.Position != Vector2.Zero ? action.Position : _pointer;
         float x = Math.Clamp(at.X - PointerLeft, view.X, Math.Max(view.X, view.X + view.Width - MenuWidth));
         float y = Math.Clamp(at.Y - PointerUp, view.Y, Math.Max(view.Y, view.Y + view.Height - MenuHeight));
-        (_open, _menuAt, _outside, _builtAt) = (queen.Id, new(x, y), 0, Clock.Elapsed.TotalSeconds);
+        (_open, _menuAt, _outside, _builtAt, _leftAt) = (queen.Id, new(x, y), 0, Clock.Elapsed.TotalSeconds, Clock.Elapsed.TotalSeconds);
     }
 
     /// <summary>

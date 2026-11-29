@@ -22,11 +22,14 @@ arrives with it as a required item.
   reads GIVE BIRTH, or TOO HUNGRY below 1.30; the popup hides after more than 10 frames with the pointer off it; `ShowEditorOnBirth` (default
   1) in `%LOCALAPPDATA%\kenshi\QueenBirth.settings`, set by a tick box on the Mods options tab (here a Mod setting). Its log lines (spawned from
   a template with hunger 1.75 and knocked out for 600 s; no newborn) go to the mod log.
-- **Verified** (`QueenBirth.mod` read with `meitou-tools fcs`/`record`): it defines only `12-QueenBirth.mod` ("Worker Drone", race Hive Worker
-  Drone), so only the worker is offered; the soldier and prince rows appear when data supplies `10-`/`11-QueenBirth.mod`. Without
-  `QueenBirth.mod` the worker falls back to a CHARACTER named "Hive Worker Drone" (or of that race).
+- **Verified** (record dump of the Workshop `QueenBirth.mod` of 2026-08-29, and the port's log): it defines `12-QueenBirth.mod` ("Worker
+  Drone", race Hive Worker Drone), `10-` ("Soldier Drone", Hive Soldier Drone) and `11-` ("Hive Prince", race `5346-stick_people.mod`), so all
+  three are offered; a kind whose template is missing is left out. The soldier and prince rows are enabled only at hunger 230 or more (of 300).
+  Without `QueenBirth.mod` the worker falls back to a CHARACTER named "Hive Worker Drone" (or of that race).
 - **Deliberate differences**: the original takes the hunger and knocks the queen out before spawning, so a missing template or failed spawn cost
   her; here nothing is paid unless the newborn appears. Its unpause and speed 1 before the editor opens (to settle its spawn) is not needed.
+- **Deliberate**: the popup hides only after the pointer has been off it for more than 10 frames **and** 1/6 s (the original's 10 frames
+  at 60 fps); 10 frames alone were 70 ms at 140 fps (player report: the rows were hard to click).
 - **Deliberate**: kinds without a template are not offered (the original shows them and charges for nothing). The button and ARRANGE's move
   show only for a living player queen (the original: any queen's inventory window). **Unknown**: whether Meitou's inventory layout has
   ARRANGE at the original's 0.6615 (the move is relative, so the gap to the button is the original's either way).
@@ -34,6 +37,14 @@ arrives with it as a required item.
   opens with its three rows, a worker drone and a hive prince were born into her squad knocked out, and the editor opened on the newborn.
 - The Exiled Queen's `Da Queen` (`13-QueenBirth.mod`) names no race: the start's editor gives her Hive Queen; started without the editor
   (`--new-game`) she is a Greenlander and gets no button.
+- **Verified** (record dumps of the Workshop files): *Exiled Queen* (3702800479) shares no record id with `QueenBirth.mod`, but adds a
+  second start also named Exiled Queen, playing race `42-Exiled Queen.mod` "Exile Hive Queen", which the queen rule above
+  takes as a queen (not tried in game).
+  *Hive Queen* (918787224) edits the same race `57335-Newwworld.mod` (playable, `hunger rate` 2.0, natural armour, special food) and the
+  Hive race group; its hunger rate empties her hunger twice as fast, so TOO HUNGRY shows sooner.
+- **Start names** (port's, display only, `StartNames` as a shown-text source): the new-game list shows only a start's name, so with both
+  mods the two Exiled Queen starts read *Exiled Queen (Birthing)* (`11-test.mod`, when its name contains Queen) and *Exiled Queen
+  (Fogmen)* (`31-Exiled Queen.mod`). Not checked in game.
 
 ## Missing
 
