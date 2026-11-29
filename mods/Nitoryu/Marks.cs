@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Numerics;
 using Meitou.Game.Ui;
 using Meitou.Modding;
@@ -6,87 +5,130 @@ using Meitou.Simulation;
 
 namespace Meitou.Nitoryu;
 
-/// <summary>What one character's marks show: the flow left (0: none), a Mugen chain waiting, and the pressure stacks on it (as an enemy).</summary>
-readonly record struct MarkState(float Flow, bool Chain, int Pressure, bool Full, bool Player);
+/// <summary>
+/// What one character's marks show: the flow left (0: none, else at least 0.02), a Mugen chain waiting, the pressure stacks on it (as an enemy)
+/// and whether they are full, who presses it and whether that one is the player's, and whether it is the player's itself.
+/// </summary>
+readonly record struct MarkState(float Flow, bool Chain, int Pressure, bool Full, CharacterId By, bool ByPlayer, bool Player);
+
+/// <summary>The marks of one serial update: each character's, and the most stacks each holds on any one enemy (full: at the maximum).</summary>
+sealed record MarkFrame(Dictionary<CharacterId, MarkState> States, Dictionary<CharacterId, (int Stacks, bool Full)> Held)
+{
+    public static readonly MarkFrame Empty = new([], []);
+}
 
 /// <summary>
-/// The marks over the heads (README "How to use it", <c>[Marks]</c>): a wave with a bar that runs out for flow, a loop for a Mugen chain waiting,
-/// pips over an enemy for pressure stacks (red at full). <c>marks</c> 0 none, 1 the selected characters (and the enemies they pressure), 2 all
-/// the player's, 3 every fighter. The serial update publishes the state (<see cref="Publish"/>); a frame callback projects it and an overlay draws
-/// text marks (the original's are pictures). Display only.
+/// The original's marks (README "How to use it", <c>[Marks]</c>), its own pictures: a wave with a bar that runs out for flow, a loop for a
+/// Mugen chain waiting, pips for pressure stacks (the full picture at the maximum). <c>marks</c> 0 none; who: 3 every fighter, 2 the player's,
+/// 1 the selected; pressure pips over an enemy when <c>marks</c> 3, the enemy qualifies, or its presser does. <c>place</c> bit 1 above the heads
+/// (<see cref="MarkLayout"/>), bit 0 on the squad portraits (every player character: its flow, Mugen and the most stacks it holds on one
+/// enemy). The serial update publishes the state (<see cref="Publish"/>); a frame callback picks and projects the head marks. Display only.
 /// </summary>
-sealed class Marks(int mode) : IUiExtension
+sealed class Marks(NitoryuSession session, string folder) : IUiExtension
 {
-    const float Height = 24;
+    /// <summary>The most pictures above the heads (the original's pool).</summary>
+    const int MaxImages = 96;
 
-    static readonly Vector4 Gold = new(1, 0.82f, 0.35f, 1), Red = new(1, 0.3f, 0.25f, 1), Blue = new(0.55f, 0.8f, 1, 1);
+    static volatile MarkFrame s_frame = MarkFrame.Empty;
 
-    public static readonly ConcurrentDictionary<CharacterId, MarkState> States = new();
-
-    IReadOnlyList<(Vector2 At, MarkState State)> _shown = [];
-    string _style = "";
+    readonly MarkLayout _layout = new(session, folder);
+    IReadOnlyList<(Vector2 At, MarkState State, bool Icons, bool Pips)> _shown = [];
+    bool _tips;
 
     public string Id => "dxseba.nitoryu.marks";
 
-    public static void Publish(CharacterId id, MarkState state)
-    {
-        if (state.Flow > 0 || state.Chain || state.Pressure > 0) States[id] = state;
-        else States.TryRemove(id, out _);
-    }
+    /// <summary>The marks of the serial update that ran last.</summary>
+    public static MarkFrame Current => s_frame;
+
+    public static void Publish(MarkFrame frame) => s_frame = frame;
 
     public void Register(UiRegistration registration)
     {
-        _style = registration.RegisterStyle("mark", new UiStyle { TextAlign = "Center", FontName = "Kenshi_StandardFont_Medium" });
         registration.Contribute(UiSlots.Overlay, _ => Build(), order: 41);
+        registration.AddScreenControls(UiScreens.Hud, UiScreens.Portraits, UiAnchorPlacement.Inside, Portrait);
     }
+
+    #region Above the heads
 
     public void Frame(ModFrame frame)
     {
-        if (mode <= 0 || States.IsEmpty)
+        var config = session.Config;
+        var marks = s_frame;
+        _tips = config.MarksTips && frame.UiVisible;
+        if (config.Marks <= 0 || (config.MarksPlace & 2) == 0 || marks.States.Count == 0)
         {
             _shown = [];
             return;
         }
 
         var selected = frame.Selected.ToHashSet();
-        var list = new List<(Vector2, MarkState)>();
+        var size = frame.ScreenSize;
+        var list = new List<(Vector2, MarkState, bool, bool)>();
         foreach (var c in frame.Snapshot.Characters)
         {
-            if (!States.TryGetValue(c.Id, out var state) || !Shows(state, c, selected)) continue;
-            if (frame.Project(c.Position + new Vector3(0, Height, 0)) is { } at) list.Add((at, state));
+            if (!marks.States.TryGetValue(c.Id, out var state)) continue;
+
+            bool own = Qualifies(config.Marks, c.Id, c.IsPlayer, selected);
+            bool icons = own && (config.MarksFlow && state.Flow > 0 || config.MarksMugen && state.Chain);
+            bool pips = config.MarksPressure && state.Pressure > 0 && PipsShow(config.Marks, c, state, selected);
+            if (!icons && !pips) continue;
+
+            if (frame.Project(c.Position + new Vector3(0, config.MarksHeight, 0)) is { } at && OnScreen(at, size)) list.Add((at, state, icons, pips));
         }
 
         _shown = list;
     }
 
-    /// <summary>By <c>marks</c>: the selected (an enemy's pressure while any is selected), the player's, or everyone.</summary>
-    bool Shows(MarkState state, CharacterSnapshot c, HashSet<CharacterId> selected) => mode switch
+    /// <summary>The filter of <c>marks</c>: 3 anyone, 2 the player's, 1 the selected.</summary>
+    static bool Qualifies(int mode, CharacterId id, bool player, HashSet<CharacterId> selected) => mode switch
     {
-        1 => selected.Contains(c.Id) || state.Pressure > 0 && selected.Count > 0,
-        2 => c.IsPlayer || state.Pressure > 0,
-        _ => true,
+        >= 3 => true,
+        2 => player,
+        _ => selected.Contains(id),
     };
+
+    /// <summary>Pressure pips over an enemy: <c>marks</c> 3, the enemy qualifies, or the fighter pressing it does.</summary>
+    static bool PipsShow(int mode, CharacterSnapshot c, MarkState state, HashSet<CharacterId> selected) =>
+        mode >= 3 || Qualifies(mode, c.Id, c.IsPlayer, selected) || Qualifies(mode, state.By, state.ByPlayer, selected);
+
+    /// <summary>Within the original's bounds: normalised device coordinates within 1.1 either way.</summary>
+    static bool OnScreen(Vector2 at, Vector2 size) =>
+        at.X >= -0.05f * size.X && at.X <= 1.05f * size.X && at.Y >= -0.05f * size.Y && at.Y <= 1.05f * size.Y;
 
     UiNode Build()
     {
         var shown = _shown;
-        var root = new UiNode("nitoryu-marks") { Placement = UiPlacement.Fill, Pickable = false, Animated = shown.Count > 0 };
-        for (int i = 0; i < shown.Count; i++)
+        var root = new UiNode("nitoryu-marks")
         {
-            var (at, s) = shown[i];
-            string text = (s.Flow > 0 ? "~" + new string('|', (int)MathF.Ceiling(s.Flow * 4)) + " " : "") + (s.Chain ? "(o) " : "")
-                + new string('*', s.Pressure);
-            var colour = s.Pressure > 0 ? s.Full ? Red : Gold : s.Chain ? Blue : Gold;
-            root.Children.Add(new UiNode("nitoryu-mark-" + i, UiNodeKind.Label)
-            {
-                Placement = new UiPlacement(120, 20, Left: at.X - 60, Top: at.Y - 10),
-                Text = text.Trim(),
-                Style = _style,
-                TextColour = colour,
-                Pickable = false,
-            });
+            Placement = UiPlacement.Fill,
+            Pickable = false,
+            Animated = shown.Count > 0,
+            Layer = UiOverlayLayer.Back,
+        };
+        for (int i = 0; i < shown.Count && root.Children.Count < MaxImages; i++)
+        {
+            var (at, state, icons, pips) = shown[i];
+            _layout.Head(root, i, at, state, icons, pips, _tips);
         }
 
         return root;
     }
+
+    #endregion
+
+    #region On the portraits
+
+    UiNode? Portrait(UiScreenContext context)
+    {
+        var config = session.Config;
+        if (config.Marks <= 0 || (config.MarksPlace & 1) == 0 || context.Character is not { IsPlayer: true } c) return null;
+
+        var marks = s_frame;
+        var state = marks.States.GetValueOrDefault(c.Id);
+        var (stacks, full) = marks.Held.GetValueOrDefault(c.Id);
+        bool any = config.MarksFlow && state.Flow > 0 || config.MarksMugen && state.Chain || config.MarksPressure && stacks > 0;
+        return any ? _layout.Portrait((int)context.Anchor.Width, state, stacks, full, _tips) : null;
+    }
+
+    #endregion
 }

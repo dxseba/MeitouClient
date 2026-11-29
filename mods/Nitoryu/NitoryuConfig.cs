@@ -75,6 +75,36 @@ sealed partial class NitoryuConfig
     /// <summary>Whether the ini sets <paramref name="sectionKey"/> (uncommented).</summary>
     public bool IniHas(string sectionKey) => _ini.ContainsKey(sectionKey);
 
+    /// <summary>The ini's uncommented keys of <paramref name="section"/> (without the section), with their values.</summary>
+    public IEnumerable<(string Key, string Value)> IniSection(string section)
+    {
+        string prefix = section + ".";
+        foreach (var (key, value) in _ini)
+        {
+            if (key.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) yield return (key[prefix.Length..], value);
+        }
+    }
+
+    /// <summary>
+    /// The text <paramref name="sectionKey"/> has now: the ini's, else (for a key with a field) the data's or the shipped default, else the ini
+    /// key's shipped default; "" for a key neither has (the <c>[Animations]</c> switches).
+    /// </summary>
+    public string Current(string sectionKey)
+    {
+        var field = SettingsTable.Fields.FirstOrDefault(s => s.Ini.Equals(sectionKey, StringComparison.OrdinalIgnoreCase));
+        return field.Field is not null ? Raw(field) : IniRaw(sectionKey);
+    }
+
+    /// <summary>
+    /// Sets ini keys as the Mods page's settings give them (each wins as an uncommented key would) and reads every setting again. Serial: the
+    /// simulation reads the settings while a tick runs.
+    /// </summary>
+    public void Override(IEnumerable<(string Key, string Value)> values)
+    {
+        foreach (var (key, value) in values) _ini[key] = value;
+        Fill();
+    }
+
     /// <summary>An ini key with no constants field: its value, else its shipped default (<see cref="SettingsTable.IniOnly"/>), else "".</summary>
     public string IniRaw(string sectionKey) =>
         _ini.TryGetValue(sectionKey, out var v) ? v : IniDefaults.GetValueOrDefault(sectionKey, "");

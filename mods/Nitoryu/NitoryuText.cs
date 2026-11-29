@@ -30,6 +30,24 @@ sealed class NitoryuText
         return text;
     }
 
+    /// <summary>The <c>[Stats]</c> keys that are settings, not texts.</summary>
+    static readonly HashSet<string> StatsSettings =
+        new(["show", "group", "rank_colours", "rank_in_title", "rank_up_message", "panel_pair_bonus"], StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The original's own overrides: a non-empty <c>Nitoryu.ini</c> <c>[Stats]</c> key named as a <c>stats.*</c> text without the prefix
+    /// (<c>label=</c>, <c>in_fight=</c>, <c>rank3_opens=</c>) replaces that text in every language.
+    /// </summary>
+    public void OverrideStats(IEnumerable<(string Key, string Value)> section)
+    {
+        foreach (var (key, value) in section)
+        {
+            if (value.Length == 0 || StatsSettings.Contains(key)) continue;
+
+            _texts["stats." + key.ToLowerInvariant()] = value.Replace("\\n", "\n", StringComparison.Ordinal);
+        }
+    }
+
     /// <summary>The two-letter code of a locale (<c>ru_RU</c> = <c>ru</c>); <c>en</c> for none.</summary>
     static string Code(string locale)
     {

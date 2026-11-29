@@ -270,6 +270,7 @@ sealed partial class NitoryuSystem : ICombatHitFilter, ICombatDefenceFilter, ICo
 
         s.FlowUntil = now + (long)(config.FlowDurationMs / 1000f / world.TickSeconds);
         s.FlowReadyAt = s.FlowUntil + (long)(config.FlowCooldownMs / 1000f / world.TickSeconds);
+        _speech.Queue(s.Id, "flow");
     }
 
     #endregion
@@ -343,10 +344,12 @@ sealed partial class NitoryuSystem : ICombatHitFilter, ICombatDefenceFilter, ICo
     /// The dual speed factor: below <c>speed full dp</c> (30) a beginner's <c>speed at dp 0</c> (0.85) rising to 1; from there 1 + <c>speed
     /// bonus</c> (0.3) x the shares of Dexterity and Path above <c>speed bonus from</c> (30), both clamped 0 to 100.
     /// </summary>
-    float SpeedFactor(ref DualFighter s, float dexterity)
+    float SpeedFactor(ref DualFighter s, float dexterity) => SpeedFactor(s.Path, dexterity);
+
+    float SpeedFactor(float pathNow, float dexterity)
     {
         var config = session.Config;
-        float path = Math.Clamp(s.Path, 0, 100), dex = Math.Clamp(dexterity, 0, 100);
+        float path = Math.Clamp(pathNow, 0, 100), dex = Math.Clamp(dexterity, 0, 100);
         if (path < config.SpeedFullPath) return config.SpeedAtZero + (1 - config.SpeedAtZero) * path / config.SpeedFullPath;
 
         float b = MathF.Max(config.SpeedBonus, 0);

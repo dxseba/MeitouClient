@@ -113,6 +113,22 @@ sealed class Pairs
         return (off, ReferenceEquals(off, back));
     }
 
+    /// <summary>
+    /// The pair a fighter carries, drawn or not: the weapon in hand (else the back one) and the other of its back and hip weapons, when they
+    /// pair as <see cref="SecondBlade"/> asks; null otherwise.
+    /// </summary>
+    public (WeaponInstance Main, WeaponInstance Off)? Carried(Fighter fighter, bool any)
+    {
+        if (fighter.IsAnimal || fighter.BackWeapon is not { } back || fighter.HipWeapon is not { } hip) return null;
+
+        var main = ReferenceEquals(fighter.Weapon, hip) ? hip : back;
+        var off = ReferenceEquals(main, back) ? hip : back;
+        if (!HasBlade(off.Data)) return null;
+
+        bool? rule = Addons.Rule(main.Data, off.Data);
+        return rule == false || rule is null && (!Allowed(main.Data, any) || !Allowed(off.Data, any)) ? null : (main, off);
+    }
+
     /// <summary>Why a fighter with a back and a hip weapon has no second blade, for the log; null when it has one.</summary>
     public string? WhyNot(Fighter fighter, bool any)
     {

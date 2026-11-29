@@ -12,6 +12,7 @@ sealed partial class NitoryuConfig
         PressurePoints = C("curve pressure points");
         PressurePointsFixed = F("pressure points fixed");
         PressureShoutStacks = I("pressure shout stacks");
+        PressureShout = IniBool("pressure.shout");
         Tempo = B("tempo");
         TempoCurve = C("curve tempo");
     }
@@ -23,6 +24,9 @@ sealed partial class NitoryuConfig
     public Curve PressurePoints { get; private set; } = null!;
     public float PressurePointsFixed { get; private set; }
     public int PressureShoutStacks { get; private set; }
+
+    /// <summary><c>[Pressure] shout</c>: the pressured enemy's speech line (stage builds only, <see cref="Stage"/>).</summary>
+    public bool PressureShout { get; private set; }
     public bool Tempo { get; private set; }
     public Curve TempoCurve { get; private set; } = null!;
 
@@ -106,6 +110,7 @@ sealed partial class NitoryuConfig
     void FillUi()
     {
         Language = IniRaw("general.language").Trim().ToLowerInvariant();
+        Stage = IniRaw("general.env").Trim().Equals("stage", StringComparison.OrdinalIgnoreCase);
         ToggleButton = IniBool("ui.toggle_button");
         AnyWeaponButton = IniBool("ui.any_weapon_button");
         ButtonSize = IniInt("ui.button_size");
@@ -121,6 +126,9 @@ sealed partial class NitoryuConfig
     }
 
     public string Language { get; private set; } = "auto";
+
+    /// <summary><c>[General] env=stage</c> (a test build): the speech lines show; <c>prod</c> (shipped) none.</summary>
+    public bool Stage { get; private set; }
     public bool ToggleButton { get; private set; }
     public bool AnyWeaponButton { get; private set; }
     public int ButtonSize { get; private set; }

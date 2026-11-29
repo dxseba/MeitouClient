@@ -12,7 +12,7 @@ records, about 135 `nitoryu ...` settings on GLOBAL CONSTANTS, the Pair Training
   katana or sabre skill (or the NPC rules' level, or the original's saved `NIT_ambidexterity`); trains by half the weapon experience of a dual
   fighter's fights. Heavy pieces worn take 7 %, medium 4 % (floor 0.3), overload lowers it (floor 0.2), as it counts in a fight.
 - **Path and ranks**: Path = 60 % Dual Wielding (in the fight) + 10 % each of the lower weapon skill, Dexterity, melee attack and melee defence;
-  Deshi 20, Bushi 40, Ronin 60 (Dual Wielding 40), Kenshi 75 (60), Kensei 90 (80). A message on a player character's rank-up.
+  Deshi 20, Bushi 40, Ronin 60 (Dual Wielding 40), Kenshi 75 (60), Kensei 90 (80).
 - **Moves** (the attack-choice filter): from rank 1 the second blade takes the off-hand share of attacks (20 % at Path 20 to 55 % at 100) with
   the pool's second-blade strikes; from rank 3 twin strikes (25 % to 45 % of those, x1.3 for equal blades) on a 5 s double-hit cooldown
   (Kensei: 3.5 to 2 s), ripostes within 1.5 s of a block (30 % to 60 %), the X cut on a staggering enemy or after a block, the openers (Dash
@@ -40,26 +40,40 @@ records, about 135 `nitoryu ...` settings on GLOBAL CONSTANTS, the Pair Training
 - **Left-hand fighting**: with the right arm crippled or gone, the left working and Dual Wielding 50+, a fighter keeps an allowed blade (one is
   used): 70 % damage, 85 % attack and block speed, -10 defence at 50, fading to nothing at 100; it trains Dual Wielding.
 - **Pair Training Dummies** (BUILDING `nitoryu pair dummy`): a character carrying a pair (sheathed is enough) trains Dual Wielding up to the
-  dummy's `output rate` (10 / 20 / 30), at the training dummies' rate.
+  dummy's `output rate` (10 / 20 / 30), at the training dummies' rate. The data phase gives them and their researches the `dummy.*` texts.
 - **Animations** (the original's tracks): its moves' own tracks; the rank stances; the dual draw, the sheathe and the blood flick after a fight
   (back or hip versions, by where the second blade is worn); the run and jog holds (`[Animations] run_stances`, each fighter its own); blocks by
   the blow's side (overhead, angled left / right, scissor X or one-blade) and the second blade's parry; experimental: the game's swing mirrored
   onto the left side for a second-blade strike without its own track (setting, off by default).
-- **Marks over the heads** (`[Marks] marks`: 0 none, 1 selected, 2 the player's, 3 everyone): flow with a bar that runs out, a Mugen chain
-  waiting, pressure pips (red at full); text marks.
-- **The Dual Wielding pane**: in a fight now (with the armour and overload factors), Path and rank, what the next rank needs, the dual speed
-  bonus, the fight's Dexterity bonus, what the pair gives, left-hand fighting.
-- **Inventory buttons** on the back weapon's cell: the dual stance on / off, and for blunt weapons and hackers the any-weapon pair; both saved
-  (`[UI] toggle_button`, `any_weapon_button`). The key action stays too.
+- **Texts**: the original's `lang/en.ini`, then `lang/<code>.ini` (`[General] language`, `auto` the game's), read from the install; a
+  non-empty `Nitoryu.ini` `[Stats]` key named as a `stats.*` text without the prefix (`label=`, `rank3_opens=`) replaces it.
+- **Stats window** (`[Stats] show`, `group` 1 the end of Weapons, 2 the end of Combat's first block): the line's value is the stored level,
+  with the fight's lower value in red (`62 (-3)`). Hovered, its left panel lists what it affects and trains, in a fight now, overload
+  (`13%: x0.68`), armour, the Path with the rank (`Ronin (62)`, what Dual Wielding holds the next rank back), the dual speed, the fight's
+  Dexterity, the pair, the five ranks with what each needs and opens (`[Stats] rank_colours`: item grade colours, greyed until reached); the
+  right panel the next-level bar, the description, the Path's formula and note, the marks. `rank_in_title`: the rank right of the caption.
+  `panel_pair_bonus=0`: the character panel's Attack and Defense leave the pair's part out (the fight keeps it).
+- **Rank-up** (`[Stats] rank_up_message`): a player character fighting dual at a rank above the highest kept for it (a save field; the first
+  sighting is silent) says "Ronin.", then the messages `stats.rank_up` and `stats.rank_up_opens`.
+- **Speech** (`[General] env=stage` only; `prod` as shipped shows none): two blades on a player's draw (20 s), the stance and any-weapon
+  toggles, the pressured enemy at the shout stacks (`[Pressure] shout`, 15 s), flow, Mugen (3 s), the split (3 s); one cooldown per character.
+- **Marks** (`[Marks] marks`: 0 none, 1 selected, 2 the player's, 3 everyone; `place` 2 heads, 1 portraits, 3 both): the original's pictures,
+  flow with its bar, a Mugen chain waiting, pressure pips over an enemy (full picture at the maximum); on a portrait the most stacks the
+  character holds on one enemy. `size`, `height`, `tips` (the game's tooltip).
+- **Inventory buttons** on the back weapon's cell, player characters only (`[UI] toggle_button=0` hides both, `button_size` 12 to 64, the
+  original's pictures, `button_tips`): the dual stance (shown with a pair or while off) and the any-weapon pair (`any_weapon_button`; shown
+  with a blunt or hacker pair or while on); both saved.
 - **Add-on API** (`INitoryuApi`, the original's `NitoryuApi.h` as a C# interface): an add-on declares the dependency `dxseba.nitoryu` and gets
   it with `Dependency<INitoryuApi>`: is the character dual, its rank, Path and Dual Wielding; events (second-blade hit, parry, special, rank
   change) raised serially; pair rules (the only way a heavy weapon or polearm pairs). `[Compat] addons=0` turns them off.
-- **Toggle dual stance** (`AddKeyAction`, unbound): the selected characters fight with one blade, or with two again; saved with the character.
+- **Toggle dual stance** (`AddKeyAction`, default `[UI] hotkey`, none as shipped): the first selected character fights with one blade, or
+  with two again; saved with the character.
 - **NPCs**: `[NPC] dual` all / authored / off; an NPC fights dual with Dexterity 30, both weapon skills 30 and strength half the pair's weight,
   at most rank 3, or always when opted in (CHARACTER / FACTION `nitoryu dual wielder`, the opt-in squads, `[NPC] opt_in`), with the level and
   Path floor the squads, fields and ini give.
-- **Settings** (Mods page): dual wielding on/off, only my strikes, the second blade's parry, flow, the own animations, the experimental mirror, the left arm mirror, the blade in the left hand,
-  the rank-up message. Every balance number is the data's, a `Nitoryu.ini` key uncommented wins.
+- **Settings** (Mods page): the port's dual wielding, parry, flow and own-animation switches, then every row of the original's two Mod
+  Config Menu pages (92: one per `run_stances` bit), with its `mcm.*` labels, hints, choices and headers in the player's language. Each starts
+  at the data's and the ini's value; a value the player sets wins as an uncommented `Nitoryu.ini` key, from the next tick.
 
 ## Facts (Verified: decompile of `Nitoryu.dll` and the bytes of the Workshop build, unless marked)
 
@@ -90,6 +104,14 @@ records, about 135 `nitoryu ...` settings on GLOBAL CONSTANTS, the Pair Training
 - **Verified** (scratch check on both skeletons, see `Reflection.cs`): every L bone's local binding is its R partner's reflected through the side
   axis (local Y from the pelvis down, Z for `Bip01`); an arm or a clip mirrored by that rule lands on the plain pose's mirror image. The
   default grip is `Bip01 Prop2`'s offset reflected the same way. **Unknown**: the original's built-in `pos` and `rot` defaults (set at run time; zero in the file).
+- The interface: every speech line goes through one helper gated on `[General] env=stage` (en.ini calls only flow, Mugen and split test-only),
+  one time per character, cooldowns 20 s (the draw), 15 s (pressured), 3 s (Mugen, split), 0 (toggles, flow); the pressured line fires when
+  a block brings the stacks to exactly min(`nitoryu pressure shout stacks`, the maximum). The rank-up keeps the highest rank per character
+  (first sighting silent), says the name before `stats.rank_up`. The marks' layout (sizes, gaps, the 0.02 flow floor, 10 / 5 pips), the
+  buttons' places (B = `button_size` 12 to 64, else 22) and `toggle_button=0` hiding both, the rank colours (`kenshi_colours.xml` `Greyed`,
+  `ItemGrade1..5`, defaults `#444444 #d9ccbf #4099b3 #66fc80 #fceb0d #e60000`) and the stats rows' order and formats are the DLL's. The
+  pair dummies' records: BUILDING `19`/`18`/`17-Nitoryu.mod` (mkI to mkIII: name, `Description`, `building group`), researches `20` to
+  `22-Nitoryu.mod` (name, `description`, `category`).
 - **Unknown**: the original's exact pick order and pool weights beyond what `FCS.md` and the README say; the overload factor's formula (the
   port uses the encumbrance factor); not checked in game.
 
@@ -112,12 +134,12 @@ records, about 135 `nitoryu ...` settings on GLOBAL CONSTANTS, the Pair Training
   `CharacterRenderer._content` and `CharacterContent.Fetched` by reflection.
 - `Meitou.Game.Rendering.Characters.CharacterContent.AddSway` (prefix): the held blade stays out of the optional gear sway, which swings every
   weapon part off the `hands` point as hanging gear (it swung from the grip, point down).
-- `Meitou.Simulation.Bodies.HudTips.StatsWindow` (postfix), `Meitou.Game.Ui.StatsWindow.AddModSkillDescription` (prefix, finalizer) and
-  `Meitou.Game.Ui.StatsWindow.AddDescriptionPanels` (prefix): the pane's live lines.
+- `Meitou.Simulation.Bodies.HudTips.Lines` (postfix): `panel_pair_bonus=0`.
 - By reflection, not patched: `CombatSystem.Eff`, `CombatTuning.Gap`, `XpService.ContinuousRate`.
 - Registration surface: the data phase, `AddSkill`, `AddSystem` (`ICombatHitFilter`, `ICombatDefenceFilter`, `ICombatSpeedFilter`,
   `IExperienceFilter`, `ICombatDefenceObserver`, `ICombatHitObserver`, `IWorldReady`), `AddCombatMove` (draw, sheathe, flick), stat modifiers,
-  character save fields, `AddKeyAction`, `AddSettings`, `AddFrame` and `AddUi` (marks, inventory buttons), `IModDependents`.
+  character save fields, `AddKeyAction`, `AddSettings`, `AddFrame` and `AddUi` (screen controls and overrides on the stats window, the HUD's portraits and item cells; overlay images;
+  `UiNode.Tooltip`), `AddTranslations`, `DialogueSystem.Say`, `world.Post`, `IModDependents`.
 
 ## Port choices
 
@@ -129,12 +151,17 @@ records, about 135 `nitoryu ...` settings on GLOBAL CONSTANTS, the Pair Training
 
 ## Missing
 
-- **The buttons' and marks' hover texts** (`[UI] button_tips`, `[Marks] tips`): a mod's screen controls and overlay nodes have no tooltip.
-- **Picture marks**: the original's marks are its own drawings; the port draws text marks (a wave `~` with a bar, `(o)`, `*` pips).
+- **Marks on the name** (`[Marks] on_name`): the engine gives a mod no name label's place, so the marks always sit at `height`.
+- **Tooltips**: the buttons' and marks' hints show in the game's tooltip, not the original's own panel (its size and placement).
+- **Stats panels**: the original's rows are its own text widgets; the port draws labels in the game's standard fonts, shrinks the left
+  panel's rows and the right panel's text to fit, and places `rank_in_title` by the caption font's measure.
+- **Hotkey**: the original ignores Ctrl; Meitou's chord needs its modifiers exactly.
+- **Settings sliders**: where the original gives no maximum the port's sliders stop at 10 (XP), 4 (pair weight), 30 (clumsiness), 5 and 10
+  (speed caps), 100 (marks height). A change on the page takes effect at the next tick (not while paused).
 
 ## Not yet ported
 
 - The hit-taken and back-guard tracks (the game's own reaction and block play), the jog / run holds' exact speeds (the port starts the jog at 8
-  and the run at 20 units a second), the original's `lang/*.ini` texts (English only), the parry, riposte and outnumbered experience bonuses,
+  and the run at 20 units a second), the parry, riposte and outnumbered experience bonuses,
   the pair weight in the speed formula, `even_picks`, `foreign_control`.
 - **Unknown**: the whole-body mirrored swings are not checked in game (off by default).

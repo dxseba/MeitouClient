@@ -32,6 +32,7 @@ static class NitoryuData
 
     public static void Edit(ModDataContext context)
     {
+        DummyTexts(context);
         if (context.Data.Find(AnimationFileId) is not { Type: FcsRecordType.AnimationFile })
         {
             context.Log("the original's data (Nitoryu.mod) is not enabled: its moves and animations are missing");
@@ -51,6 +52,53 @@ static class NitoryuData
         AddClips(context, clips);
         context.Log($"{clips.Count} of the original's tracks linked to {context.Data.OfType(FcsRecordType.Race).Count()} races");
     }
+
+    #region The Pair Training Dummies' texts
+
+    /// <summary>
+    /// The pair dummies' and their researches' texts in the player's language, as the original writes them over the records when a game loads
+    /// (<c>dummy.*</c> of its <c>lang</c> files): the BUILDINGs <c>19</c>, <c>18</c>, <c>17-Nitoryu.mod</c> (mkI to mkIII) get <c>dummy.nameN</c>,
+    /// <c>Description</c> <c>dummy.descN</c> and <c>building group</c> <c>dummy.group</c>; the researches <c>20</c> to <c>22-Nitoryu.mod</c>
+    /// <c>dummy.researchN</c>, <c>description</c> <c>dummy.research_descN</c> and <c>category</c> <c>dummy.research_category</c>. A record not
+    /// loaded, or a text the files lack, is left as it is.
+    /// </summary>
+    static void DummyTexts(ModDataContext context)
+    {
+        string? ini = OriginalFiles.Find(context.Folder, "Nitoryu.ini", context.Log);
+        string? english = OriginalFiles.Find(context.Folder, Path.Combine("lang", "en.ini"), context.Log);
+        if (english is null) return;
+
+        var config = NitoryuConfig.Load(context.Data, ini, _ => { });
+        var text = NitoryuText.Load(Path.GetDirectoryName(english), config.Language, Localisation.Loc.Language.Code, _ => { });
+        for (int n = 1; n <= 3; n++)
+        {
+            string tier = n.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            Retext(context, text, (20 - n) + "-Nitoryu.mod", "dummy.name" + tier, ("Description", "dummy.desc" + tier),
+                ("building group", "dummy.group"));
+            Retext(context, text, (19 + n) + "-Nitoryu.mod", "dummy.research" + tier, ("description", "dummy.research_desc" + tier),
+                ("category", "dummy.research_category"));
+        }
+    }
+
+    /// <summary>Gives the record <paramref name="id"/> the name <paramref name="nameKey"/> and each field its text, those the files have.</summary>
+    static void Retext(ModDataContext context, NitoryuText text, string id, string nameKey, params (string Field, string Key)[] fields)
+    {
+        if (context.Data.Find(id) is null) return;
+
+        var edit = context.Edit(id);
+        if (text.Has(nameKey))
+        {
+            edit.Name = text[nameKey, edit.Name];
+            edit.Flags |= 2;
+        }
+
+        foreach (var (field, key) in fields)
+        {
+            if (text.Has(key)) edit.Strings[field] = text[key, ""];
+        }
+    }
+
+    #endregion
 
     /// <summary>The <c>nitoryu ...</c> track names of a skeleton file, in file order.</summary>
     static List<string> ClipNames(string path, Action<string> log)

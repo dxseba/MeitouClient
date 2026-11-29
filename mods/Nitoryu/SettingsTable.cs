@@ -164,7 +164,7 @@ static class SettingsTable
         ("general.env", "prod"), ("general.language", "auto"), ("general.diag", "normal"),
         ("ui.toggle_button", "1"), ("ui.button_size", "22"), ("ui.any_weapon_button", "1"), ("ui.button_tips", "1"), ("ui.hotkey", ""),
         ("stats.show", "1"), ("stats.rank_colours", "1"), ("stats.rank_up_message", "1"), ("stats.rank_in_title", "0"),
-        ("stats.panel_pair_bonus", "1"),
+        ("stats.panel_pair_bonus", "1"), ("pressure.shout", "1"),
         ("animations.angled_block_swap", "0"), ("animations.dual_draw_hold", "1"), ("animations.sheathe_yields_to_jobs", "1"),
         ("animations.run_hold", "1"), ("animations.jog_hold", "1"), ("animations.idle_stances", "1"), ("animations.limp_arm_swing", "1"),
         ("animations.back_guard_hold", "1"), ("animations.dual_sheathe_main_blade", "1"),

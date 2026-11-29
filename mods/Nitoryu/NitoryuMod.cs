@@ -21,33 +21,62 @@ public sealed class NitoryuMod : IMod, IModDataPhase, INitoryuApi, IModDependent
         Diag.Context = context;
         string? ini = OriginalFiles.Find(context.Folder, "Nitoryu.ini", context.Log);
         var config = NitoryuConfig.Load(context.Data, ini, context.Log);
-        string? english = OriginalFiles.Find(context.Folder, System.IO.Path.Combine("lang", "en.ini"), context.Log);
-        var text = NitoryuText.Load(System.IO.Path.GetDirectoryName(english), config.Language, context.Language, context.Log);
+        var text = Texts(context, config);
+        var bridge = AddSettings(context, config, text);
         OffHandLook.Grip = OffHandGrip.From(config);
-        Settings.OnlyMyStrikes = config.OnlyMyStrikes;
-        Settings.ShowBlade = config.ShowBlade;
-        Settings.Guard = config.Guard;
-        Settings.Flow = config.Flow;
-        context.AddSettings(Settings);
 
         var skill = context.AddSkill(Skill(text, config));
         CombatAccess.Bind(context.Log);
         var session = new NitoryuSession(config, new Pairs(context.Data, config), new NpcRules(context.Data, config), skill, context.RngPurpose,
-            context.Population, context.Data, Settings, context.Log, context.Tr, text);
+            context.Population, context.Data, Settings, context.Log, context.Tr, text, bridge);
         context.AddSystem("nitoryu", _ => new NitoryuSystem(session), SystemAnchor.End);
-        context.AddKeyAction("toggle", "Toggle dual stance", Toggle);
+        AddHotkey(context, config);
 
         AttackChoice.Patch(context);
         CombatPatches.Patch(context);
         ArmsHook.Patch(context, config);
         OffHandLook.Patch(context);
-        StatsPane.Patch(context, skill);
+        PanelBonus.Patch(context, config);
         Addons.Enabled = config.AddonsOn;
-        var marks = new Marks(config.Marks);
+        AddInterface(context, session, skill);
+        context.Log($"Nitoryu initialized ({(ini is null ? "no Nitoryu.ini: the data's settings" : "Nitoryu.ini read")})");
+    }
+
+    /// <summary>The original's texts in the player's language, with <c>Nitoryu.ini</c>'s own <c>[Stats]</c> texts over them.</summary>
+    static NitoryuText Texts(ModContext context, NitoryuConfig config)
+    {
+        string? english = OriginalFiles.Find(context.Folder, System.IO.Path.Combine("lang", "en.ini"), context.Log);
+        var text = NitoryuText.Load(System.IO.Path.GetDirectoryName(english), config.Language, context.Language, context.Log);
+        text.OverrideStats(config.IniSection("Stats"));
+        return text;
+    }
+
+    /// <summary>The Mods page's settings, seeded from the data and the ini, their texts in the player's language; the player's values set.</summary>
+    static SettingsBridge AddSettings(ModContext context, NitoryuConfig config, NitoryuText text)
+    {
+        var bridge = new SettingsBridge(Settings, config);
+        bridge.Seed();
+        context.AddTranslations(context.Language, SettingsBridge.Translations(text));
+        bridge.Attach(context.AddSettings(Settings));
+        return bridge;
+    }
+
+    /// <summary>The key action, bound by default to <c>[UI] hotkey</c> when it names a key (<see cref="Hotkey"/>; none as shipped).</summary>
+    static void AddHotkey(ModContext context, NitoryuConfig config)
+    {
+        Game.Host.Input.Binding[] defaults = Hotkey.Parse(config.Hotkey) is { } key ? [key] : [];
+        context.AddKeyAction("toggle", "Toggle dual stance", Toggle, defaults);
+    }
+
+    /// <summary>The stats window's line and panels, the marks, the inventory buttons.</summary>
+    static void AddInterface(ModContext context, NitoryuSession session, ModSkill skill)
+    {
+        context.AddUi(new StatsPane(session, skill));
+        var marks = new Marks(session, context.Folder);
         context.AddUi(marks);
         context.AddFrame(marks.Frame);
-        context.AddUi(new InventoryButtons(config.ToggleButton, config.AnyWeaponButton));
-        context.Log($"Nitoryu initialized ({(ini is null ? "no Nitoryu.ini: the data's settings" : "Nitoryu.ini read")})");
+        context.AddFrame(StatsPanels.Frame);
+        context.AddUi(new InventoryButtons(session, context.Folder));
     }
 
     static DualFighter? StateOf(World world, CharacterId id) =>
@@ -67,7 +96,11 @@ public sealed class NitoryuMod : IMod, IModDataPhase, INitoryuApi, IModDependent
 
     public void DependentFailed(string modId) => Addons.Drop(modId);
 
-    static void Toggle(Game.Host.Input.ModKeyContext key) => key.Enqueue(new ToggleDualOrder(key.Selected) { Tick = key.Tick });
+    /// <summary>The hotkey: the dual stance of the selected (first) character, as the original's on the player's main selection.</summary>
+    static void Toggle(Game.Host.Input.ModKeyContext key)
+    {
+        if (key.Selected.Count > 0) key.Enqueue(new ToggleDualOrder([key.Selected[0]]) { Tick = key.Tick });
+    }
 
     /// <summary>
     /// The Dual Wielding line, under the Weapons column (<c>[Stats] group</c> 1) or the Combat one (2), with the original's texts

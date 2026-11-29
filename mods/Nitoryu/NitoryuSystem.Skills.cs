@@ -43,6 +43,10 @@ sealed partial class NitoryuSystem
         d.PressureStacks = Math.Min(config.PressureMaxStacks, stacks + 1);
         d.PressureBy = defence.Attacker;
         d.PressureTick = defence.Tick;
+
+        // The shout: on the block that brings the stacks to the shout number (at most the maximum; at the maximum each further block).
+        if (config.PressureShout && d.PressureStacks == Math.Min(config.PressureShoutStacks, config.PressureMaxStacks))
+            _speech.Queue(defence.Defender, "pressured", Speech.PressureCooldown);
     }
 
     /// <summary>A hit the pressured enemy lands on its dual fighter clears its pressure.</summary>
@@ -96,7 +100,10 @@ sealed partial class NitoryuSystem
             var config = session.Config;
             bool chain = config.Mugen && s.Tier >= config.MugenMinTier
                 && Rng.Float(Roll(world, hit.Attacker, (ulong)(uint)hit.Sequence << 8 | 20)) < config.MugenChain.At(s.Path);
-            if (chain) s.ChainUntil = hit.Tick + (long)(config.MugenChainWindowMs / 1000f / world.TickSeconds);
+            if (!chain) return;
+
+            s.ChainUntil = hit.Tick + (long)(config.MugenChainWindowMs / 1000f / world.TickSeconds);
+            _speech.Queue(hit.Attacker, "mugen", Speech.SkillCooldown);
         }
     }
 
@@ -137,7 +144,10 @@ sealed partial class NitoryuSystem
         if (flank < 0) return null;
 
         float roll = Rng.Float(Roll(world, s.Id, (ulong)(uint)seq << 8 | (uint)(e.Arg & 0xff) | 0x20000000UL));
-        return roll < config.SplitChance.At(s.Path) ? flank : null;
+        if (roll >= config.SplitChance.At(s.Path)) return null;
+
+        _speech.Queue(s.Id, "split", Speech.SkillCooldown);
+        return flank;
     }
 
     int FlankOf(World world, ref DualFighter s, int me, int target)
