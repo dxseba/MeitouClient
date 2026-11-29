@@ -11,12 +11,12 @@ sealed record CarriedItem(string Name, string Record, int Count, int Price, stri
 /// What the requests tell the server about one character (the plugin's context: <c>npc_id</c>, name, race, gender, faction, trader, squad,
 /// money, health, inventory, town), read in the serial step.
 /// </summary>
-sealed record CharacterFacts(CharacterId Id, string Name, string Race, bool Female, string Faction, string FactionId, int Squad, bool IsTrader,
+sealed record CharacterFacts(CharacterId Id, string Key, string Name, string Race, bool Female, string Faction, string FactionId, int Squad, bool IsTrader,
     bool IsPlayer, long Money, string Health, IReadOnlyList<CarriedItem> Inventory, string Town, Vector3 Position, bool Down)
 {
     public Dictionary<string, object?> Context(int day, int hour, int minute) => new()
     {
-        ["npc_id"] = ServerMessage.NpcId(Id), ["id"] = ServerMessage.Key(Id), ["name"] = Name, ["race"] = Race,
+        ["npc_id"] = "h:" + Key, ["id"] = Key, ["name"] = Name, ["race"] = Race,
             ["gender"] = Female ? "female" : "male",
         ["faction"] = Faction, ["factionID"] = FactionId, ["is_trader"] = IsTrader, ["in_player_faction"] = IsPlayer,
         ["squad"] = Squad.ToString(System.Globalization.CultureInfo.InvariantCulture), ["money"] = Money, ["health"] = Health,
@@ -40,6 +40,9 @@ sealed record GameFacts(CharacterId Lead, IReadOnlyDictionary<CharacterId, Chara
     public IReadOnlyList<Dictionary<string, object?>> PlayerTowns { get; init; } = [];
 
     public CharacterFacts? Of(CharacterId id) => Characters.GetValueOrDefault(id);
+
+    /// <summary>The characters by their server key (<see cref="CharacterFacts.Key"/>).</summary>
+    public IReadOnlyDictionary<string, CharacterId> ByKey { get; init; } = new Dictionary<string, CharacterId>();
 
     public Dictionary<string, object?>? Context(CharacterId id) => Of(id)?.Context(Day, Hour, Minute);
 
@@ -69,7 +72,7 @@ static class FactsReader
         int minutes = (int)Math.Floor(world.GameHours * 60);
         return new GameFacts(lead, facts, minutes / 1440, minutes / 60 % 24, minutes % 60, world.Player.Money)
         {
-            ChangedTowns = ChangedTowns(population), PlayerTowns = PlayerTowns(world, population),
+            ByKey = facts.Values.ToDictionary(f => f.Key, f => f.Id), ChangedTowns = ChangedTowns(population), PlayerTowns = PlayerTowns(world, population),
         };
     }
 
@@ -113,7 +116,8 @@ static class FactsReader
         string race = c.Race is { } r ? population.Db.Find(r.StringId)?.Name ?? r.StringId : "";
         long money = c.IsPlayer ? world.Player.Money : world.Squads.Find(c.SquadId)?.Money ?? 0;
         string health = c.Medical switch { { Dead: true } => "Dead", { Unconscious: true } => "Unconscious", _ => "Healthy" };
-        return new CharacterFacts(world.Characters.IdOf(i), c.Name, race, c.Appearance?.Female ?? false, faction?.Name ?? "", faction?.Id ?? "",
+        var id = world.Characters.IdOf(i);
+        return new CharacterFacts(id, ServerMessage.LastingKey(world.LastingIds.GetOrGive(id)), c.Name, race, c.Appearance?.Female ?? false, faction?.Name ?? "", faction?.Id ?? "",
             c.SquadId, Simulation.Trading.TradeSystem.ShopOf(world, c) is not null, c.IsPlayer, money, health, Items(population, c),
             TownName(population, world.Characters.Next[i].Position), world.Characters.Next[i].Position, c.Medical is { Incapacitated: true });
     }

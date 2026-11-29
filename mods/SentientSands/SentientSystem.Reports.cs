@@ -27,7 +27,7 @@ sealed partial class SentientSystem : ICharacterDeathObserver, ICombatHitObserve
     public void Died(World world, in CharacterDeath death)
     {
         var party = Party(world, death.Victim)
-            ?? new() { ["id"] = ServerMessage.NpcId(death.Victim), ["name"] = "", ["template_id"] = death.Record, ["player"] = false };
+            ?? new() { ["id"] = ServerMessage.NpcId(world, death.Victim), ["name"] = "", ["template_id"] = death.Record, ["player"] = false };
         Add(world, new() { ["kind"] = "death", ["party"] = party });
     }
 
@@ -43,8 +43,8 @@ sealed partial class SentientSystem : ICharacterDeathObserver, ICombatHitObserve
         _attacks[(hit.Attacker, hit.Victim)] = hour;
         if (_attacks.Count > 2000) _attacks.Clear();
 
-        var by = new Dictionary<string, object?> { ["id"] = ServerMessage.NpcId(hit.Attacker), ["name"] = attacker.Name, ["player"] = true };
-        Add(world, new() { ["kind"] = "attack", ["target"] = ServerMessage.NpcId(hit.Victim), ["attacker"] = by });
+        var by = new Dictionary<string, object?> { ["id"] = ServerMessage.NpcId(world, hit.Attacker), ["name"] = attacker.Name, ["player"] = true };
+        Add(world, new() { ["kind"] = "attack", ["target"] = ServerMessage.NpcId(world, hit.Victim), ["attacker"] = by });
     }
 
     /// <summary>Knockouts, wake-ups and imprisonments of the characters near the player, by their change since the last look.</summary>
@@ -66,7 +66,7 @@ sealed partial class SentientSystem : ICharacterDeathObserver, ICombatHitObserve
 
     void Changed(World world, CharacterId id, CharacterCold c, (bool Down, bool Caged) was, (bool Down, bool Caged) now)
     {
-        string key = ServerMessage.NpcId(id);
+        string key = ServerMessage.NpcId(world, id);
         if (now.Down != was.Down)
         {
             Add(world, new() { ["kind"] = now.Down ? "knockout" : "up", ["id"] = key, ["party"] = Party(world, id),
@@ -95,7 +95,7 @@ sealed partial class SentientSystem : ICharacterDeathObserver, ICombatHitObserve
         var faction = relations.Contains(c.Faction) ? relations.Factions[c.Faction] : null;
         return new()
         {
-            ["id"] = ServerMessage.NpcId(id), ["name"] = c.Name, ["template_id"] = c.RecordId, ["player"] = c.IsPlayer,
+            ["id"] = ServerMessage.NpcId(world, id), ["name"] = c.Name, ["template_id"] = c.RecordId, ["player"] = c.IsPlayer,
             ["faction"] = faction?.Name ?? "", ["factionID"] = faction?.Id ?? "",
         };
     }

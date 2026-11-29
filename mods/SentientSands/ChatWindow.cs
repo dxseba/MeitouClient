@@ -18,11 +18,17 @@ sealed partial class ChatWindow(ModContext context, ServerBridge bridge, Sentien
     string _npcName = "", _text = "";
     bool _open;
 
+    /// <summary>The character under the pointer at the last frame (the chat key opens on it).</summary>
+    CharacterId? _hovered;
+
     public string Id => "dxseba.sentientsands.chat";
 
     #region Opening
 
-    /// <summary>The chat key: opens on the NPC nearest the first selected character (within 300), or closes.</summary>
+    /// <summary>
+    /// The chat key: opens on the character under the pointer (an NPC or a squad mate, within 300 of the first selected character), else on the
+    /// NPC nearest that character; or closes.
+    /// </summary>
     public void Toggle(Game.Host.Input.ModKeyContext key)
     {
         if (_open)
@@ -31,7 +37,7 @@ sealed partial class ChatWindow(ModContext context, ServerBridge bridge, Sentien
             return;
         }
 
-        if (key.Selected.Count == 0 || Nearest(key.Snapshot, key.Selected[0]) is not { } npc) return;
+        if (key.Selected.Count == 0 || Target(key.Snapshot, key.Selected[0]) is not { } npc) return;
 
         (_open, _npc, _player, _npcName, _text) = (true, npc.Id, key.Selected[0], npc.Name, "");
         _log.Clear();
@@ -40,13 +46,19 @@ sealed partial class ChatWindow(ModContext context, ServerBridge bridge, Sentien
         context.Enqueue(new ChatTalk(_npc, _player, Hold: true, Trade: false) { Tick = key.Tick });
     }
 
-    static CharacterSnapshot? Nearest(WorldSnapshot snapshot, CharacterId from)
+    /// <summary>The character the chat opens on for the speaker <paramref name="from"/>: the hovered one, else the nearest NPC.</summary>
+    CharacterSnapshot? Target(WorldSnapshot snapshot, CharacterId from)
     {
         var me = snapshot.Characters.FirstOrDefault(c => c.Id == from);
         if (me is null) return null;
 
         float Far(CharacterSnapshot c) => System.Numerics.Vector3.Distance(c.Position, me.Position);
-        return snapshot.Characters.Where(c => !c.IsPlayer && c.Body is { Dead: false } && Far(c) <= Reach).OrderBy(Far).FirstOrDefault();
+        bool Talkable(CharacterSnapshot c) => c.Id != from && c.Body is { Dead: false } && Far(c) <= Reach;
+
+        var hovered = _hovered is { } h ? snapshot.Characters.FirstOrDefault(c => c.Id == h) : null;
+        if (hovered is not null && Talkable(hovered)) return hovered;
+
+        return snapshot.Characters.Where(c => !c.IsPlayer && Talkable(c)).OrderBy(Far).FirstOrDefault();
     }
 
     void Close()
@@ -63,6 +75,7 @@ sealed partial class ChatWindow(ModContext context, ServerBridge bridge, Sentien
     /// <summary>Each frame: the server's messages, the answers to requests, renames, and the radiant clock.</summary>
     public void Frame(ModFrame frame)
     {
+        _hovered = frame.Hovered;
         bridge.RunReplies();
         while (bridge.Incoming.TryDequeue(out string? message)) Take(message, frame.Tick);
 
@@ -138,8 +151,7 @@ sealed partial class ChatWindow(ModContext context, ServerBridge bridge, Sentien
         {
             ["npc"] = npcLabel, ["npcs"] = new[] { npcLabel }, ["player"] = facts.Of(_player)?.Name ?? "Drifter", ["message"] = text,
             ["mode"] = "talk", ["context"] = facts.Context(_npc), ["speaker_key"] = ServerMessage.Key(_player),
-            ["nearby"] = facts.Characters.Values.Where(c => c.Id != _npc
-                && c.Id != _player).Take(12).Select(c => c.Context(facts.Day, facts.Hour, facts.Minute)),
+            ["nearby"] = NearbyContexts(facts),
         };
         Report(body, "speaker");
         body["speaker"] = facts.Context(_player);
@@ -147,6 +159,14 @@ sealed partial class ChatWindow(ModContext context, ServerBridge bridge, Sentien
 
         bridge.Request("/chat", body, null);
         _text = "";
+    }
+
+    /// <summary>The 12 characters nearest the speaker besides the two talking (the server's overhearers).</summary>
+    IEnumerable<Dictionary<string, object?>> NearbyContexts(GameFacts facts)
+    {
+        var at = facts.Of(_player)?.Position ?? default;
+        return facts.Near(at, float.MaxValue).Where(c => c.Id != _npc && c.Id != _player).Take(12)
+            .Select(c => c.Context(facts.Day, facts.Hour, facts.Minute));
     }
 
     #endregion

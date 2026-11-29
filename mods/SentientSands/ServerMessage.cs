@@ -7,20 +7,36 @@ namespace Meitou.SentientSands;
 /// The server's pipe messages (the prefixes its <c>send_to_pipe</c> uses and the original's plugin dispatches on): <c>NPC_SAY: label: text</c>,
 /// <c>NPC_THINK: label: ...</c>, <c>PLAYER_SAY: name: text</c>, <c>NPC_ACTION: label: [ACTION: NAME: args]</c>, <c>NOTIFY: text</c>,
 /// <c>SET_CONFIG: name: value</c>, <c>REPORT:</c>, <c>APPLY_TRANSLATION: json</c> and <c>CMD: ...</c> (<c>OFFER</c>, <c>OFFER_GONE</c>,
-/// <c>BARTER_TURN</c>). A label is <c>Name|key</c>, optionally <c>&gt;holder key</c>; the port's key is a character id, <c>slot.generation</c>, and
-/// its <c>npc_id</c> is <c>h:</c> and the key.
+/// <c>BARTER_TURN</c>). A label is <c>Name|key</c>, optionally <c>&gt;holder key</c>; the port's key is the character's lasting id (<c>L</c> and
+/// the number), which stays with it across saves, loads and its platoon being remade (a <c>slot.generation</c> id does not: the server made a new
+/// profile for the same character), and its <c>npc_id</c> is <c>h:</c> and the key.
 /// </summary>
 static class ServerMessage
 {
-    public static string Key(CharacterId id) => string.Create(CultureInfo.InvariantCulture, $"{id.Slot}.{id.Generation}");
+    /// <summary>The server key of a character the serial step's facts hold; else its <c>slot.generation</c>.</summary>
+    public static string Key(CharacterId id) =>
+        SentientSystem.Facts.Of(id)?.Key ?? string.Create(CultureInfo.InvariantCulture, $"{id.Slot}.{id.Generation}");
 
-    public static string NpcId(CharacterId id) => "h:" + Key(id);
+    public static string LastingKey(LastingId id) => "L" + id.Value.ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// The <c>npc_id</c> of a character in the serial step, from the lasting id it has (the facts give one to every character near the player);
+    /// none given here, so an observer may call it.
+    /// </summary>
+    public static string NpcId(World world, CharacterId id)
+    {
+        var table = world.Characters;
+        bool lasting = table.TryResolveNext(id, out int s) && table.Cold(s) is { LastingId.IsNone: false };
+        return "h:" + (lasting ? LastingKey(table.Cold(s)!.LastingId) : Key(id));
+    }
 
     public static CharacterId? FromKey(string key)
     {
+        key = key.Trim();
         if (key.StartsWith("h:", StringComparison.Ordinal)) key = key[2..];
+        if (SentientSystem.Facts.ByKey.TryGetValue(key, out var known)) return known;
 
-        var parts = key.Trim().Split('.');
+        var parts = key.Split('.');
         if (parts.Length != 2) return null;
 
         bool slot = int.TryParse(parts[0], CultureInfo.InvariantCulture, out int s);

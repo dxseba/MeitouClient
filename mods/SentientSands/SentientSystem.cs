@@ -6,6 +6,7 @@ using Meitou.Simulation.Combat;
 using Meitou.Simulation.Dialogue;
 using Meitou.Simulation.Locks;
 using Meitou.Simulation.Population;
+using TaskType = Meitou.Data.Gameplay.Ai.TaskType;
 
 namespace Meitou.SentientSands;
 
@@ -37,7 +38,10 @@ sealed partial class SentientSystem(SentientSettings settings, PopulationData po
     static readonly MethodInfo? JoinPlayer = typeof(DialogueSystem).GetMethod("JoinPlayer", BindingFlags.Static | BindingFlags.NonPublic,
         [typeof(World), typeof(PopulationData), typeof(int)]);
 
-    CharacterId _held = CharacterId.None;
+    /// <summary>The NPC held while the chat is open on it, the speaker it follows, and whether an order holds it (else a stop each beat).</summary>
+    CharacterId _held = CharacterId.None, _heldFor = CharacterId.None;
+
+    bool _heldByOrder;
 
     /// <summary>The serial step's copy for the interface.</summary>
     internal static volatile GameFacts Facts = GameFacts.Empty;
@@ -63,7 +67,7 @@ sealed partial class SentientSystem(SentientSettings settings, PopulationData po
         Facts = FactsReader.Read(world, population);
         WatchStates(world);
         WatchNames(world);
-        if (_held.IsNone || !settings.HoldInDialogue) return;
+        if (_held.IsNone || _heldByOrder || !settings.HoldInDialogue) return;
 
         if (world.Characters.TryResolveNext(_held, out int s) && world.Characters.Cold(s) is { InCombat: false })
             TaskStart.Stand(world.Characters, s);
@@ -71,8 +75,46 @@ sealed partial class SentientSystem(SentientSettings settings, PopulationData po
 
     void Talk(World world, ChatTalk talk)
     {
-        _held = talk.Hold ? talk.Npc : CharacterId.None;
-        if (talk.Trade && !GameWindows.Trade(world, talk.Player, talk.Npc)) log("the trade window could not be opened (the port needs an update)");
+        if (talk.Trade)
+        {
+            if (!GameWindows.Trade(world, talk.Player, talk.Npc)) log("the trade window could not be opened (the port needs an update)");
+            return;
+        }
+
+        LetGo(world);
+        if (talk.Hold && settings.HoldInDialogue) Hold(world, talk.Npc, talk.Player);
+    }
+
+    /// <summary>
+    /// Holds an NPC while the player talks to it: a follow order on the speaker (row 31, the player's Follow), which wins over its AI, so it stays
+    /// by the speaker instead of stopping and walking on in turn. When the game refuses the order, it is stopped once a beat instead. A player
+    /// character is not held.
+    /// </summary>
+    void Hold(World world, CharacterId npc, CharacterId speaker)
+    {
+        var table = world.Characters;
+        if (!table.TryResolveNext(npc, out int n) || table.Cold(n) is not { IsPlayer: false, InCombat: false }) return;
+
+        _held = npc;
+        _heldFor = speaker;
+        _heldByOrder = world.CanOrder(TaskType.StayCloseToTarget, npc, speaker).Can;
+        if (_heldByOrder) world.GiveOrder(npc, TaskType.StayCloseToTarget, speaker);
+        else TaskStart.Stand(table, n);
+    }
+
+    /// <summary>
+    /// Lets the held NPC go: while it still runs the hold's follow order, a move to where it stands replaces it, and its AI takes it back on
+    /// arrival. An order since given (an action's travel or attack) is left alone.
+    /// </summary>
+    void LetGo(World world)
+    {
+        var (npc, speaker, byOrder) = (_held, _heldFor, _heldByOrder);
+        (_held, _heldFor, _heldByOrder) = (CharacterId.None, CharacterId.None, false);
+        var table = world.Characters;
+        if (!byOrder || !table.TryResolveNext(npc, out int n) || table.Cold(n) is not { } cold) return;
+
+        if (cold.OrderQueue.Front is { Row: TaskType.StayCloseToTarget } front && front.Target == speaker)
+            world.GiveOrder(npc, TaskType.MoveCusOrdered, point: table.Next[n].Position);
     }
 
     void Run(World world, ChatAction a)
