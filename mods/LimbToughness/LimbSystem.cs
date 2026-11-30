@@ -10,11 +10,12 @@ namespace Meitou.LimbToughness;
 /// <summary>
 /// Sets each living character's part multipliers to their baseline times 1 + Toughness x the rate, the maximum rounded to a whole number, in the
 /// serial slow step: the tick a character is first seen (made, or loaded with the world) and the tick its Toughness changes, as the original's
-/// hooks on part setup, medical init and load and on Toughness experience; again every 60th tick for what those miss (an animal's growth). The
-/// baseline is the multiplier first seen (kept by part object, so a new world starts afresh), for an animal its size now, as its growth resets
-/// the multiplier. The health is rescaled with the maximum, as the original's (floored). Each raised character's part ratios are saved (by lasting
-/// id), so a load rescales its saved health from the maximum it was saved with. ApplicationMode 0 leaves the stored maximum plain and raises what
-/// every read sees instead (<see cref="IPartMaxFilter"/>, as the original's hook on the <c>maxHealth</c> getter).
+/// hooks on part setup, medical init and load and on Toughness experience; every tick for a growing animal, whose ageing sets the multiplier
+/// back to its size each tick; again every 60th tick for what those miss. The baseline is the multiplier first seen (kept by part object, so a
+/// new world starts afresh), for an animal its size now. The health is rescaled when the raised maximum changes, as the original's (floored),
+/// from the maximum the factor last applied gives (so undoing the ageing's reset leaves it alone). Each raised character's part ratios are saved
+/// (by lasting id), so a load rescales its saved health from the maximum it was saved with. ApplicationMode 0 leaves the stored maximum plain
+/// and raises what every read sees instead (<see cref="IPartMaxFilter"/>, as the original's hook on the <c>maxHealth</c> getter).
 /// </summary>
 sealed class LimbSystem(ToughnessSettings settings) : ITickSystem, IModSaveData, IPartMaxFilter
 {
@@ -27,6 +28,9 @@ sealed class LimbSystem(ToughnessSettings settings) : ITickSystem, IModSaveData,
     const float FullWithin = 1, Nudge = 1e-4f;
 
     readonly ConditionalWeakTable<HealthPart, StrongBox<float>> _baseline = new();
+
+    /// <summary>The factor last applied to each part: the maximum its health stands against once the engine has set the multiplier back.</summary>
+    readonly ConditionalWeakTable<HealthPart, StrongBox<float>> _applied = new();
 
     /// <summary>The ratios (multiplier / baseline) of each part as saved, by lasting id; each is used once, at the character's first apply.</summary>
     readonly Dictionary<LastingId, float[]> _saved = [];
@@ -56,7 +60,8 @@ sealed class LimbSystem(ToughnessSettings settings) : ITickSystem, IModSaveData,
 
             var id = table.IdOf(slot);
             float toughness = stats.ScaledToughness;
-            if (!sweep && _generation[slot] == id.Generation && _toughness[slot] == toughness) continue;
+            bool growing = cold.Animal is { AgePerSecond: > 0 } && stats.Scale < AnimalData.GrowUntil;
+            if (!sweep && !growing && _generation[slot] == id.Generation && _toughness[slot] == toughness) continue;
 
             _generation[slot] = id.Generation;
             _toughness[slot] = toughness;
@@ -133,25 +138,46 @@ sealed class LimbSystem(ToughnessSettings settings) : ITickSystem, IModSaveData,
     }
 
     /// <summary>
-    /// Sets the part's multiplier and rescales its health from the maximum before (with <paramref name="savedRatio"/>, the maximum the save was
-    /// written with; without one, a part loaded with health above its plain maximum is taken as saved with the bonus and only held to the new one).
+    /// Sets the part's multiplier to its baseline x <paramref name="factor"/> (the maximum a whole number) and rescales its health when that
+    /// maximum moved. The maximum before is the one the save was written with (<paramref name="savedRatio"/>), else the one the factor last
+    /// applied gives at today's baseline, else the stored one: an animal's ageing sets the multiplier back to its size every tick and keeps the
+    /// health, so undoing that alone changes no health.
     /// </summary>
     void Apply(HealthPart part, float baseline, float factor, float? savedRatio)
     {
         float unit = part.EffectiveBaseHp * part.BodyScale;
         if (unit <= 0 || baseline <= 0) return;
 
+        float? last = _applied.TryGetValue(part, out var box) ? box.Value : null;
+        _applied.AddOrUpdate(part, new StrongBox<float>(factor));
+
         float wanted = MathF.Floor(unit * baseline * factor + 0.5f) / unit;
         if (savedRatio is null && MathF.Abs(part.HpMultiplier - wanted) < 1e-6f) return;
 
-        float plain = unit * baseline - part.Wear;
-        float before = savedRatio is { } ratio ? unit * baseline * ratio - part.Wear : part.MaxHp;
-        bool savedRaised = savedRatio is null && part.Flesh > before + FullWithin;
-        if (!savedRaised && MathF.Abs(part.Flesh - plain) <= FullWithin && plain < before) part.Flesh = before;
-
+        float before = savedRatio is { } ratio ? unit * baseline * ratio - part.Wear
+            : last is { } lastFactor ? MathF.Floor(unit * baseline * lastFactor + 0.5f) - part.Wear
+            : part.StoredMaxHp;
         part.HpMultiplier = wanted;
-        if (savedRaised) part.Flesh = MathF.Min(part.Flesh, part.MaxHp);
-        else if (before > 0 && part.Flesh >= 0) part.Flesh = MathF.Min(MathF.Floor(part.Flesh * part.MaxHp / before + Nudge), part.MaxHp);
+        if (savedRatio is null && MathF.Abs(part.StoredMaxHp - before) < 1e-3f) return;
+
+        Rescale(part, unit * baseline - part.Wear, before, savedRatio is null);
+    }
+
+    /// <summary>
+    /// The part's health after its stored maximum moved from <paramref name="before"/>, floored as the original's. A part within 1 of its
+    /// <paramref name="plain"/> maximum while the old one is above it counts as full first. Without a saved ratio (<paramref name="unsaved"/>), a
+    /// part loaded with health above the old maximum is taken as saved with the bonus and only held to the new one.
+    /// </summary>
+    static void Rescale(HealthPart part, float plain, float before, bool unsaved)
+    {
+        if (unsaved && part.Flesh > before + FullWithin)
+        {
+            part.Flesh = MathF.Min(part.Flesh, part.MaxHp);
+            return;
+        }
+
+        if (MathF.Abs(part.Flesh - plain) <= FullWithin && plain < before) part.Flesh = before;
+        if (before > 0 && part.Flesh >= 0) part.Flesh = MathF.Min(MathF.Floor(part.Flesh * part.StoredMaxHp / before + Nudge), part.MaxHp);
     }
 
     #region Save

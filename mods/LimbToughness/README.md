@@ -16,10 +16,16 @@ Facts, **Verified** from the original DLL (decompiled; constants read from its d
 
 Port: the bonus is set on each living character's `HealthPart.HpMultiplier` (maximum = base x multiplier x scale - wear), toughness
 `CharacterStats.ScaledToughness` (the stat with modifiers x the stats multiplier), the tick a character is first seen (made, or loaded) and the tick
-its Toughness changes, and every 60th tick for the rest (an animal's growth). Modes 1 to 4 are alike here (the engine has no separate setup, init
+its Toughness changes, every tick for a growing animal and every 60th tick for the rest. Modes 1 to 4 are alike here (the engine has no separate setup, init
 and stats moments). Mode 0 is a part maximum filter (`IPartMaxFilter`): the stored multiplier stays at its baseline and every read of
-`HealthPart.MaxHp` (medical tick, hits, health panel) sees floor(`StoredMaxHp` x factor + 0.5); health is not rescaled, as in the original. The baseline multiplier is the one first seen, an animal's its size now (its growth resets
-the multiplier). Saved (`IModSaveData`, v1): each raised character's part ratios (multiplier / baseline) by lasting id, so a load rescales its
+`HealthPart.MaxHp` (medical tick, hits, health panel) sees floor(`StoredMaxHp` x factor + 0.5); health is not rescaled, as in the original. The baseline multiplier is the one first seen, an animal's its size now.
+- A growing animal's ageing sets its parts' multiplier back to its size every tick and keeps their health (engine `BodySystem.SetAnimalAge`), and its
+  scaled Toughness (x its age) moves every tick. So health is rescaled only when the raised maximum moves, from the maximum the factor last applied
+  gives at the current size. Rescaling from the reset (plain) maximum instead took about 1 HP off every limb each tick whenever the rounded bonus
+  maximum fell under the plain one (**Verified** with a scratch run of `Apply` under a per-tick reset; reported on the Workshop as squad animals
+  taking dozens of limb damage a second).
+
+Saved (`IModSaveData`, v1): each raised character's part ratios (multiplier / baseline) by lasting id, so a load rescales its
 saved health from the maximum it was saved with; ratios of NPCs not back yet are written again, dropped once their character is gone for good.
 A save from before (no ratios): health above the plain maximum is kept, not scaled again. Settings: the ini's keys on the Settings screen.
 
