@@ -5,10 +5,38 @@ The original's data (`Elemental Enchantment.mod`: Elemental Haven's town, raids,
 particles load when that mod is enabled beside this one.
 
 - **Model**: every character has one elemental level (experience 0 to 47600; level L needs (4 L + 76) L, so 80 for 1 and 47600 for 100), a
-  main element and from level 50 a secondary one, chosen in its **ENCHANTMENT** window (the ENCHANTMENT button under the stats window, the "Enchantment"
-  row of your character's menu, or the ENCHANTMENT line of the HUD's character panel; dragging its title moves it). The main element weighs 1; a secondary unlike it 0.25 at 50, then 0.35 / 0.45 / 0.55 / 0.65
-  by decade and 0.75 at 100. The stats window's *Elemental Enchantment* skill shows the level and the way to the next. Kept by lasting id in
-  the sidecar (version 2; a version 1 save's active element becomes the main one).
+  main element and from level 50 a secondary one, chosen in its **ENCHANTMENT** panel (see Window). Choosing None as the main element, or
+  the secondary's element, clears the secondary; the secondary needs a main element, and None clears it. The main element weighs 1; a
+  secondary unlike it 0.25 at 50, then 0.35 / 0.45 / 0.55 / 0.65 by decade and 0.75 at 100. The stats window's *Elemental Enchantment* skill
+  (this port's) shows the level and the way to the next. Kept by lasting id in the sidecar (version 2; a version 1 save's active element
+  becomes the main one).
+- **Window** (**Verified**, decompile of the current plugin: FUN_180010ea0 layout, FUN_1800120a0 texts, FUN_180012a80 effect lines,
+  FUN_1800134c0 radar, FUN_1800148f0 figure; **Observed**, a Workshop screenshot of the original in Japanese):
+  - The ENCHANTMENT button sits inside the stats window under the attributes, at (15, 260), 170 by 26 (shrunk in a stats window under 460
+    by 380, to 65 % at most). It shows for every player character and toggles the panel. The panel starts open, and its open state is
+    shared by all characters and not saved.
+  - The panel (no MyGUI window; skins `Kenshi_GenericWindowHeaderSkin`, `Kenshi_GenericWindowSkin`, `Kenshi_GenericTextBoxSkin`,
+    `Kenshi_Button1Skin`, the progress bar skins; font `Kenshi_PaintedTextFont_Medium`) is 530 by 494, 12 pixels right of the stats window
+    and 10 down, times *Enchantment panel scale*. Dragging its header moves it.
+  - Contents: the next three unlocks ("TRAIL LV20 > HIT GLOW LV40 > DUAL LV50", then SUB with its share per decade; ELEMENTAL MASTER at
+    100), "ELEMENTAL <level>" and the bar to the next level, the figure, the ward's element name, the aptitude pentagon with each vertex's
+    percentage, the resonance status, the MAIN and SUB tabs ("SUB 75%" from level 50) with a row of Fire, Lightning, Wind, Water, Ice and
+    None each, the summary ("MAIN Fire SUB Wind", Locked below 50), two effect lines, the resonance hint and up to three resonance bonus
+    lines.
+  - Effect lines show the slot the tabs view: MAIN counts the secondary at its share; SUB counts the secondary alone, times its share.
+    Strength = *Effect strength* (tenths, capped at 5). Fire blunt k1; Lightning armour penetration k1 and attack / bolt speed
+    (Wind k2 + Lightning k3); Wind attack / block speed k2; Water cutting (Ice k2 + Water k1); Ice bleed k4 and cutting as Water's.
+    Here k1..k4 are the Bonuses and Speed coefficients at the level.
+  - Pictures, each a 256 by 256 canvas:
+    - Figure: the original's `plugin/ee_silhouette.bgra` (1199 by 1312 BGRA, no header; its opaque box x 222 to 1073, y 11 to 1295, drawn
+      at 150 by 228). Coloured dots at the head (main) and chest (secondary) lead lines to an end dot, which is the average of the set
+      slots' colours (grey with fewer than two). A worn ward adds a lamp at the belt with its own line.
+    - Pentagon: radius 97, clockwise from the top Fire, Wind, Ice, Water, Lightning. The aptitudes are filled green over a brown ground,
+      with four grid rings and a dot per vertex (blue on the main element). Each vertex carries its icon from `plugin/ee_elements.bgra`
+      (2172 by 724, five 434-wide cells: Fire, Lightning, Wind, Water, Ice).
+  - Element colours: None #828282, Fire #C65F37, Lightning #6894BF, Wind #69A071, Water #4E97AC, Ice #97BCBF.
+  - Port: the pictures are drawn into PNG files in `%LOCALAPPDATA%\Meitou\mod-cache\<mod id>` (one per look), read from the installed
+    original. Without them, the figure is a plain grey stand-in and the pentagon has no icons.
 - **Bonuses** (`ICombatHitFilter`, melee and bolts), base = cut + blunt of the blow (at least 0), m = *Effect strength* (cap 5), w = weight:
   Fire blunt + m w (0.05 + 0.001 L) base; Water cut + m w (0.05 + 0.001 L) base; Ice cut + m w (0.02 + 0.0008 L) base and bleed multiplier
   + m w (0.1 + 0.004 L); Lightning armour penetration + m w (0.05 + 0.001 L).
@@ -90,8 +118,15 @@ particles load when that mod is enabled beside this one.
     `Elemental Enchantment.mod` it loads `plugin/raid-language/<game locale>.eepatch` (an FCS data file, v16; **Observed** read by
     `FcsReader`: 69 records each in 8 languages, 31 in en_GB) as one more data file. Port: the data phase (`IModDataPhase`) applies that
     file's records after the loaded data when `Elemental Enchantment.mod` is loaded (the original right after it).
-- **Differences**: the stats window button sits just below the window (the original's place is **Unknown**). The three plugin texts kept
-  in a table without locale codes (the recruit chance setting, its hint, "No elemental ability") stay English: that table's language
-  order lives only in its lookup code.
+- **Differences**:
+  - The panel moves left as far as it must to stay on the screen: Meitou centres the stats window, so the original's place would run off a
+    16:9 screen.
+  - The "Enchantment" row of your character's menu and the ENCHANTMENT line of the HUD's character panel (this port's) open the panel on
+    its own, centred, unless the stats window shows it for that character.
+  - The panel scale does not multiply by the game's own interface factor: the original reads two floats of KenshiLib's `gui`, whose
+    meaning is **Unknown**.
+  - A chosen button shows the skin's checked text colour; the original sets MyGUI's selected state.
+  - The three plugin texts kept in a table without locale codes (the recruit chance setting, its hint, "No elemental ability") stay
+    English: that table's language order lives only in its lookup code.
 - **Unknown**: whether the bolt's secondary system needs the secondary to count (level 50, as the port takes it) or only to be set;
   everything in play (window, bonuses, bosses, wards, effects) until tested in game.

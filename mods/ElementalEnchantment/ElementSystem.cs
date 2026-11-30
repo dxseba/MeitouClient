@@ -84,7 +84,8 @@ sealed class ElementSystem(EnchantSettings settings, ModSkill skill)
     }
 
     /// <summary>
-    /// A choice in the ENCHANTMENT window: the main element (any time) or the secondary (from level 50, unlike the main).
+    /// A choice in the ENCHANTMENT window: the main element any time (None, or the secondary's element, clears the secondary); the secondary
+    /// only with a main element, None clearing it, another element from level 50 and unlike the main.
     /// </summary>
     void Choose(World world, ChooseElementOrder order)
     {
@@ -94,11 +95,13 @@ sealed class ElementSystem(EnchantSettings settings, ModSkill skill)
         if (!order.Secondary)
         {
             profile.Main = element;
-            if (profile.Second == element) profile.Second = Element.None;
+            if (element == Element.None || profile.Second == element) profile.Second = Element.None;
             return;
         }
 
-        if (profile.Level < Elements.SecondaryLevel || element == profile.Main && element != Element.None) return;
+        if (profile.Main == Element.None) return;
+        if (element != Element.None && (profile.Level < Elements.SecondaryLevel || element == profile.Main)) return;
+
         profile.Second = element;
     }
 
