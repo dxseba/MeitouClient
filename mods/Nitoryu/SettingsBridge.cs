@@ -67,7 +67,8 @@ sealed class SettingsBridge(NitoryuSettings settings, NitoryuConfig config)
         if (!float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out float f)) return null;
 
         double clamped = Math.Clamp(f, setting.Min, setting.Max);
-        return type == typeof(int) ? (int)Math.Round(clamped) : (float)clamped;
+        // Boxed per branch: a conditional of int and float would make the int a float too.
+        return type == typeof(int) ? (object)(int)Math.Round(clamped) : (float)clamped;
     }
 
     /// <summary>The option whose ini value is <paramref name="text"/> (ignoring case); null for none.</summary>
