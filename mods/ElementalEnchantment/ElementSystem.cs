@@ -71,6 +71,8 @@ sealed class ElementSystem(EnchantSettings settings, ModSkill skill)
     public void SlowWorld(World world)
     {
         bool changed = _orders.Count > 0 || _trained.Count > 0;
+        if (world.Tick % 15 == 0) AdoptEdits(world);
+
         foreach (var order in _orders) Choose(world, order);
         _orders.Clear();
 
@@ -114,6 +116,37 @@ sealed class ElementSystem(EnchantSettings settings, ModSkill skill)
         if (!profile.Gain(settings.XpMultiplier, settings.FlatAptitude)) return;
 
         if (world.Characters.Cold(slot)?.Stats is { } stats) skill.Set(stats, Shown(profile));
+    }
+
+    /// <summary>
+    /// The stats window's line set from elsewhere (the debug menu's Edit characters window): its level becomes the profile's, the experience at
+    /// that point of the level. A character whose stats lack the line (a save from before it) gets it from the profile instead.
+    /// </summary>
+    void AdoptEdits(World world)
+    {
+        var table = world.Characters;
+        for (int slot = 0; slot < table.HighWater; slot++)
+        {
+            if (!table.Next[slot].Alive || table.Cold(slot) is not { IsPlayer: true, LastingId.IsNone: false, Stats: { } stats } cold) continue;
+            if (!_profiles.TryGetValue(cold.LastingId.Value, out var profile)) continue;
+
+            if (stats.ModSkills.Get(skill.Id) is { } line && MathF.Abs(line - Shown(profile)) > 0.01f)
+            {
+                profile.Xp = XpAt(line);
+                profile.Carry = 0;
+            }
+
+            skill.Set(stats, Shown(profile));
+        }
+    }
+
+    /// <summary>The experience at a level shown with its fraction (0 to 100): the level's start plus that fraction of the way to the next.</summary>
+    static int XpAt(float shown)
+    {
+        float level = Math.Clamp(shown, 0, Elements.MaxLevel);
+        int whole = (int)level;
+        int from = Elements.XpFor(whole), to = Elements.XpFor(Math.Min(whole + 1, Elements.MaxLevel));
+        return Math.Clamp(from + (int)((level - whole) * (to - from)), 0, Elements.MaxXp);
     }
 
     /// <summary>

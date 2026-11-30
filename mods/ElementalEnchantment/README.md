@@ -8,8 +8,9 @@ particles load when that mod is enabled beside this one.
   main element and from level 50 a secondary one, chosen in its **ENCHANTMENT** panel (see Window). Choosing None as the main element, or
   the secondary's element, clears the secondary; the secondary needs a main element, and None clears it. The main element weighs 1; a
   secondary unlike it 0.25 at 50, then 0.35 / 0.45 / 0.55 / 0.65 by decade and 0.75 at 100. The stats window's *Elemental Enchantment* skill
-  (this port's) shows the level and the way to the next. Kept by lasting id in the sidecar (version 2; a version 1 save's active element
-  becomes the main one).
+  (this port's) shows the level and the way to the next. When something else sets that line (the debug menu's Edit characters window),
+  the port takes its value as the level within 15 ticks. The debug menu's "every stat 100" leaves code-mod skills alone, so it does not
+  change the level. Kept by lasting id in the sidecar (version 2; a version 1 save's active element becomes the main one).
 - **Window** (**Verified**, decompile of the current plugin: FUN_180010ea0 layout, FUN_1800120a0 texts, FUN_180012a80 effect lines,
   FUN_1800134c0 radar, FUN_1800148f0 figure; **Observed**, a Workshop screenshot of the original in Japanese):
   - The ENCHANTMENT button sits inside the stats window under the attributes, at (15, 260), 170 by 26 (shrunk in a stats window under 460
