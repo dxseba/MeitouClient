@@ -13,7 +13,7 @@ required item: its `.mod` carries the clients, caravans, scientists, wanted grou
   - **Message delivery:** tell the destination's bartender "I have come to report a contract.".
 - **Negotiation** from guild level 2: demand -20 % to +25 %; the client's budget is hidden; two attempts, then the last offer stands.
 - **Guild progress:** Cats (scaled by the Contract rewards setting, 50-150 %), Guild XP, levels 0-10, prestige past level 10, reputation per
-  town; the Cats to XP exchange (10000 Cats: 120 XP). Guild window: J.
+  town; the Cats to XP exchange (10000 Cats: 120 XP). Guild window: Shift+J (the original's J is Meitou's Rescue key).
 - **Real estate:** select a town house for sale: **Rent this building** (weekly rent, first week at signing), **Buy out** (ten weeks), **End
   lease**; unpaid rent becomes debt and a week of debt ends the lease. Buying outright is the game's own house purchase.
 - **Guild Houses:** select a building you own: **Define guild building** (level 3: one; level 4: three; one per town). With a Client Chair and a
@@ -43,17 +43,45 @@ required item: its `.mod` carries the clients, caravans, scientists, wanted grou
   budget (up to +15 %), the flagged chance (town reputation / 4 %), reputation steps (+-5), the rent amount (the port uses a tenth of the
   game's sale price; the original reads its own per-material tables), research time (2 h), straight distances instead of roads.
 
+## Contract board
+
+**Verified** from the 30 Nov 2026 DLL (`FUN_180178710` builds the board, `FUN_1801533b0` lays it out with the `board.design.*` texts,
+`FUN_180145d40` the type table, `FUN_180446580`/`5c0`/`600` the colours) and `gui/gfx/MercenarieBoard77.xml`; **Observed**: the store screenshot.
+- Design units: a 1536 x 928 window, centred; every place and size x s, rounded (+0.5): s = min((screen height - 48) / 928, (screen width -
+  32) / 1536), and above 0.85 s becomes max(0.85 s, 0.85).
+- Skins: `Board77Frame` (the window), `Board77Panel`, `Board77Card`, `Board77Gold`: nine-slice parts and a tiled centre of
+  `MercenarieNegotiationPlate74.png`. Colours: cream text (0.88, 0.85, 0.79), gold (0.90, 0.71, 0.42), bronze rules (0.44, 0.37, 0.25).
+- Header: emblem (plate region 48, 52, 76 x 94) at (14, 5, 62 x 77); "T H E   M E R C E N A R I E" (92, 26) size 20; title (460, 7) size 44;
+  "COMMAND POST" (464, 61) size 17, gold; rule at y 89; close (1460, 14, 44 x 46).
+- Offers (8, 106, 442 wide): cards 418 x 106 from y 52; icon (18, 26, 52 x 52) from `ContractIconsV6.png` (96-pixel cells: escort 0, caravan
+  1, expedition 2, bounty 3, mail 4, long distance 5, danger 7); destination (90, 2) size 22; type (90, 39) size 14, gold; reward right-aligned
+  (206, 64, 198 wide) size 22, gold. Type colours: escort (55, 210, 54), caravan (205, 146, 65), expedition (57, 205, 235), bounty (206, 76, 83),
+  mail (210, 183, 98).
+- Map (460, 106, 688 x 740): `GuildEscortMap.png` (2048 x 2048) at (8, 42, 672 x 666), wheel zoom and drag; origin marker
+  `GuildEscortCityGreen.png`, destination `GuildEscortCityRed.png` (68 x 68) with `Board77Card` name tags (140 x 28); the route as 7 x 7 dots
+  (1, 0.78, 0.18); "ITINERARY" and the distance above, two hints at y 710. Map points: the game map's projection (`MapScreen::worldToMapCoords`).
+- Details (1156, 106, 372 wide): info cards (12, y, 348 wide) at y 48 / 130 / 218 / 304, 82 / 88 / 80 / 80 tall (type, route, danger, group),
+  icon (6, 14, 48), text (68, 4); danger marks 5 x 23 at (152 + 34 i, 43), lit (0.84, 0.16, 0.25), unlit (0.30, 0.29, 0.26). "ESTIMATED REWARD",
+  then reward cards at y 433 / 519 / 587 / 653 (reward, Guild XP, reputation, bonuses), icons from `GuildMenuIcons.png` (cells 434 x 454 at
+  x 434 i, y 135: house, scroll, building, group, coins).
+- "Select this contract" (`Board77Gold`, 464, 862, 678 wide; 334 beside a second button at 808), dark text (0.09, 0.08, 0.04).
+- The original ships its own serif fonts (`Basic76Serif*`); a Meitou mod cannot load MyGUI fonts.
+
 ## Port
 
-- Guild window: 940 wide (narrowed to the screen), centred, as tall as its content; each offer and accepted contract is a card: kind and
-  route; distance (each way for round trips), danger, group, days left; reward and the Guild XP it brings without losses (and the stage), with
-  its button. The original's own window layout is not ported (player report: the one-line rows were cut).
-- Names: the original's records are written in French (**Verified**, `.mod` read: the guild armour, robotic arms, vendor and the Guild Armour
-  research in `Holy Nation Mercenary Plastron.mod`) and its DLL holds the French texts as source strings with `Localization/en.json`,
-  `fr.json`, `pl.json`, `ru.json` keyed alike (**Observed**). The port shows a record text of the original's `.mod` files (gear blueprints
-  `<id>.TECH.1` included) that matches a `fr.json` value (accents, case and spacing aside) as that key's value in the game's language, else
-  English (`AddText`, display only); 19 record names match. **Unknown**: the long item descriptions of the `.mod` have no catalog entry and
-  stay French; whether the DLL replaces them.
+- Guild window: the contract board above, drawn from the installed original's files (nothing shipped; plain panels without them), on the
+  popup layer. Texts in the game's standard font (the brand and title in its painted capitals), labels from the original's `Localization`
+  catalog in the game's language. The port's differences: the tier label is the distance tier; the second button opens the port's
+  negotiation strip (from level 2); the route is drawn straight; the fourth reward card (bonuses and tips), the category filter, the reroll
+  button and the pager are left out (not ported). Contracts, History and Guild are the port's own pages in the same frame (the original's
+  guild management window is not ported).
+- Names: the original's records are written in French (**Verified**, `.mod` read). It ships record catalogs `locale/<code>/gamedata.po`
+  (de_DE, en_GB, es_ES, fr_FR, pl_PL, ru_RU; Kenshi's game-data catalog format: `#:` the record's string id, a `:n` suffix for its further
+  texts, `msgctxt` "TYPE,name,field", one record per entry; **Verified** by reading all six). None of its DLLs names them (**Verified**, strings).
+  The port shows each listed text by record id and field in the game's language (its folder, else one of the same language, else en_GB;
+  `AddText`, display only): 351 texts in English, among them the 14 guild armour pieces and their descriptions. A record text the catalog does
+  not list and that matches a `Localization/fr.json` value (accents, case and spacing aside) is shown as that key's value in the game's
+  language, else English (the Guild Armour research of `Holy Nation Mercenary Plastron.mod`).
 - Groups: `PopulationSystem.SpawnPlatoon` tagged with `Platoon.ModTags`; clients, caravans and scientists follow you on `StartContract` with
   the vanilla Bodyguard package (`5090-gamedata.base`), ended with `EndContract`.
 - Real estate through `FixtureRegistry` internals by reflection: the lease uses the purchase's take-over (`FixtureRegistry.TakeOver`) without
@@ -67,4 +95,6 @@ required item: its `.mod` carries the clients, caravans, scientists, wanted grou
 
 - Removing the mod during a lease leaves the house the player's (the lease record is the mod's); not avoidable without an engine hook.
 - Not ported (rules not in the decompile in a usable form): bonus requests, delegation, tax collectors and raids, payroll, the original's own
-  escort AI (pause lines, pace) and road routes, blacksmith orders, guild gear, the localisation of the port's own texts. **Unknown**: not checked in game.
+  escort AI (pause lines, pace) and road routes, blacksmith orders, guild gear, the guild management window, the localisation of the port's
+  own texts. **Observed** (screenshots of a new game in The Hub, 1600 x 900 and 1920 x 1080): the board, the negotiation strip and the Guild
+  page draw as above. **Unknown**: the board's clicks, zoom and drag, and contracts played through, not checked in game.

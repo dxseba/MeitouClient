@@ -8,7 +8,7 @@ namespace Meitou.Mercenarie;
 /// <summary>
 /// Port of The Mercenarie (Workshop 3798671709, its plugin GuildEscortContracts.dll): bartenders and Guild House clients offer the guild's
 /// contracts (escorts, caravans, scientific expeditions, bounty hunts, message deliveries), priced and rewarded by the original's tables, paid in
-/// Cats, Guild XP (levels 0 to 10, then prestige) and town reputation, tracked in the guild window (J). The original's
+/// Cats, Guild XP (levels 0 to 10, then prestige) and town reputation, tracked in the guild window (Shift+J). The original's
 /// <c>Guild Escort Contracts.mod</c> (a required item) carries the clients, caravans, scientists, wanted groups and chairs. README "Facts".
 /// </summary>
 public sealed class MercenarieMod : IMod
@@ -19,7 +19,7 @@ public sealed class MercenarieMod : IMod
         context.AddSettings(settings);
         context.AddSystem("guild", build => new GuildSystem(context, settings, context.Population, build.Find<PopulationSystem>()), SystemAnchor.End);
         context.AddUi(new GuildWindow(context));
-        context.AddKeyAction("guild", "Open the Mercenarie guild window", _ => GuildWindow.Toggle(), Binding.Of(Key.J));
+        context.AddKeyAction("guild", "Open the Mercenarie guild window", _ => GuildWindow.Toggle(), Binding.Of(Key.J).With(KeyModifiers.Shift));
         if (context.Data.Find(GuildSystem.CaravanTemplate) is null)
             context.Log("the original's Guild Escort Contracts.mod is not enabled: contracts cannot place their groups");
 

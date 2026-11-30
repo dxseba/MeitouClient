@@ -1,3 +1,4 @@
+using System.Numerics;
 using Meitou.Data.Ui;
 using Meitou.Game.Ui;
 using Meitou.Modding;
@@ -6,46 +7,47 @@ using Meitou.Simulation;
 namespace Meitou.Mercenarie;
 
 /// <summary>
-/// The guild window (the original's contract board and guild management, J): Board (offers, negotiation, Accept), Contracts (accepted, Cancel),
-/// History and Guild (level, XP, prestige, reputation, Guild Houses, the Cats to XP exchange). Also the replies to bartenders and Guild House
-/// clients, and the building panel's "Define guild building". Interface thread only; the world changes through queued commands.
+/// The guild window (J, or "I am looking for a contract."), drawn as the original's contract board (README "Contract board"): its header, the
+/// offers, the itinerary map and the contract details in its design units and its own art; Contracts, History and Guild as further pages in the
+/// same frame. Also the replies to bartenders and Guild House clients, and the building panel's actions. Interface thread only; the world
+/// changes through queued commands.
 /// </summary>
-sealed class GuildWindow(ModContext context) : IUiExtension
+sealed partial class GuildWindow(ModContext context) : IUiExtension
 {
-    /// <summary>
-    /// The window's width (narrowed to the screen), a text line's height, the lines a list shows, and a contract card's height (three lines).
-    /// </summary>
-    const float Width = 940, Line = 20, Lines = 16, Card = 3 * Line + 10;
-    static readonly string[] Tabs = ["Board", "Contracts", "History", "Guild"];
+    /// <summary>The design's colours: cream text, gold accents, bronze rules, the gold button's dark text, and dimmed text.</summary>
+    static readonly Vector4 Cream = new(.88f, .85f, .79f, 1), Gold = new(.90f, .71f, .42f, 1), Bronze = new(.44f, .37f, .25f, 1),
+        Dark = new(.09f, .08f, .04f, 1), Dim = new(.62f, .58f, .52f, 1);
+
+    static readonly string[] Pages = ["Board", "Contracts", "History", "Guild"];
 
     static volatile bool s_open;
-    static volatile int s_tab;
+    static volatile int s_page;
+
     CharacterId _bartender, _player;
-    int _offer = -1, _percent;
+    int _selected, _percent;
+    bool _negotiating;
+    BoardArt? _art;
+    BoardTexts _texts = BoardTexts.Empty;
+    readonly BoardMap _map = new();
 
     public string Id => "dxseba.mercenarie.guild";
 
     public static void Toggle() => s_open = !s_open;
 
-    readonly record struct Styles(string Panel, string Text, string Card, string Head, string Button);
+    readonly record struct Styles(string Left, string Right, string Centre, string Block, string Title, string Press, string Rule, string RuleGold,
+        string Dot, string Plain);
 
-    readonly record struct Actions(string Tab, string Accept, string Cancel, string Close, string Pick, string Demand, string Propose,
-        string Exchange);
+    readonly record struct Actions(string Page, string Accept, string Cancel, string Close, string Pick, string Demand, string Propose,
+        string Exchange, string Negotiate, string Map);
 
     public void Register(UiRegistration registration)
     {
-        var styles = new Styles(
-            registration.RegisterStyle("panel", new() { Background = new(.09f, .08f, .07f, .95f), Text = new(.92f, .87f, .75f, 1) }),
-            registration.RegisterStyle("text", new() { Text = new(.92f, .87f, .75f, 1), TextPadding = new(6, 1, 6, 1) }),
-            registration.RegisterStyle("card", new() { Background = new(.15f, .12f, .09f, .95f) }),
-            registration.RegisterStyle("head", new() { Text = new(1f, .80f, .45f, 1), TextPadding = new(6, 1, 6, 1) }),
-            registration.RegisterStyle("button", new()
-            {
-                Background = new(.22f, .16f, .10f, .95f),
-                Hover = new(.34f, .24f, .15f, 1),
-                Disabled = new(.14f, .12f, .10f, .8f),
-                TextPadding = new(6, 2, 6, 2),
-            }));
+        string? original = GuildNames.OriginalFolder(context);
+        _art = BoardArt.Load(original);
+        _texts = BoardTexts.Load(original, context.Language);
+        if (_art is null) context.Log("the original's gui/gfx/MercenarieBoard77.xml was not found: the guild window is drawn plain");
+
+        var styles = RegisterStyles(registration);
         var actions = RegisterActions(registration);
         registration.Contribute(UiSlots.Overlay, frame => Build(frame, styles, actions), order: 61);
         registration.AddDialogueReplies(Replies);
@@ -53,17 +55,42 @@ sealed class GuildWindow(ModContext context) : IUiExtension
         if (GuildNames.Load(context) is { } names) registration.AddText(names.Text);
     }
 
+    static Styles RegisterStyles(UiRegistration r) => new(
+        r.RegisterStyle("left", Ink("Left VCenter")),
+        r.RegisterStyle("right", Ink("Right VCenter")),
+        r.RegisterStyle("centre", Ink("Center")),
+        r.RegisterStyle("block", Ink("Left Top")),
+        r.RegisterStyle("title", Ink("Left VCenter") with { FontName = Design.Capitals }),
+        r.RegisterStyle("press", new() { Hover = new(1, 1, 1, .07f), Active = new(1, 1, 1, .12f), Disabled = new(0, 0, 0, .35f) }),
+        r.RegisterStyle("rule", new() { Background = Bronze }),
+        r.RegisterStyle("rule-gold", new() { Background = Gold }),
+        r.RegisterStyle("dot", new() { Background = new(1, .78f, .18f, 1) }),
+        r.RegisterStyle("plain", new() { Background = new(.09f, .08f, .07f, .95f) }));
+
+    static UiStyle Ink(string align) => new() { FontName = Design.Font, TextAlign = align, Text = Cream };
+
     Actions RegisterActions(UiRegistration r) => new(
-        r.RegisterAction("tab", a => s_tab = int.Parse(a.Argument)),
-        r.RegisterAction("accept", a => Send(new AcceptOffer(int.Parse(a.Argument), _bartender, _player) { Tick = context.Tick })),
+        r.RegisterAction("page", a => s_page = int.Parse(a.Argument)),
+        r.RegisterAction("accept", _ => Send(new AcceptOffer(_selected, _bartender, _player) { Tick = context.Tick })),
         r.RegisterAction("cancel", a => Send(new CancelContract(int.Parse(a.Argument)) { Tick = context.Tick })),
         r.RegisterAction("close", _ => s_open = false),
-        r.RegisterAction("pick", a => (_offer, _percent) = (int.Parse(a.Argument), 0)),
+        r.RegisterAction("pick", a => Pick(int.Parse(a.Argument))),
         r.RegisterAction("demand", a => _percent = Math.Clamp(_percent + int.Parse(a.Argument), -20, 25)),
-        r.RegisterAction("propose", _ => Send(new NegotiateOffer(_offer, _percent) { Tick = context.Tick })),
-        r.RegisterAction("exchange", _ => Send(new ExchangeCats(1) { Tick = context.Tick })));
+        r.RegisterAction("propose", _ => Send(new NegotiateOffer(_selected, _percent) { Tick = context.Tick })),
+        r.RegisterAction("exchange", _ => Send(new ExchangeCats(1) { Tick = context.Tick })),
+        r.RegisterAction("negotiate", _ => _negotiating = !_negotiating),
+        r.RegisterAction("map", _map.Input));
 
     void Send(SimCommand command) => context.Enqueue(command);
+
+    /// <summary>Selects offer <paramref name="index"/>: its details, its route on the map, the negotiation's target.</summary>
+    void Pick(int index)
+    {
+        if (index != _selected) _percent = 0;
+
+        _selected = index;
+        _map.Reset();
+    }
 
     #region Replies and the building panel
 
@@ -76,9 +103,10 @@ sealed class GuildWindow(ModContext context) : IUiExtension
         Action<SimCommand> enqueue = c.Enqueue;
         yield return new UiDialogueReply(context.Tr("I am looking for a contract."), () =>
         {
-            (_bartender, _player, _offer) = (giver, player, -1);
+            (_bartender, _player, _selected, _percent, _negotiating) = (giver, player, 0, 0, false);
+            _map.Reset();
             enqueue(new AskBoard(giver, player) { Tick = c.Tick });
-            (s_open, s_tab) = (true, 0);
+            (s_open, s_page) = (true, 0);
             c.Leave();
         });
 
@@ -117,233 +145,6 @@ sealed class GuildWindow(ModContext context) : IUiExtension
         yield return new UiBuildingAction(caption, house ? null : "Guild level 3: one Guild House, level 4: three; one per town.",
             () => enqueue(new DefineGuildHouse(key, Abandon: house) { Tick = b.Tick }));
     }
-
-    #endregion
-
-    #region The window
-
-    UiNode Build(UiFrameContext frame, Styles styles, Actions actions)
-    {
-        if (!s_open) return new UiNode("merc-hidden") { Visible = false };
-
-        var view = GuildSystem.Running?.View;
-        var content = new List<UiNode> { Label("merc-title", Title(view), styles.Head), TabRow(styles, actions) };
-        if (view is not null) AddTab(content, view, styles, actions);
-
-        content.Add(Button("merc-close", context.Tr("Close"), actions.Close, "", styles.Button, 120));
-        return Window(frame.Viewport, content, styles);
-    }
-
-    /// <summary>The panel holding <paramref name="content"/>, as tall as it, centred on the screen and kept on it.</summary>
-    static UiNode Window(UiRect screen, List<UiNode> content, Styles styles)
-    {
-        const float pad = 6, gap = 3;
-        float width = Math.Min(Width, screen.Width - 20);
-        float height = Math.Min(2 * pad + content.Sum(c => HeightOf(c) + gap), screen.Height - 20);
-        float left = screen.X + (screen.Width - width) / 2, top = screen.Y + Math.Max(10, (screen.Height - height) / 3);
-        var body = new UiNode("merc-guild")
-        {
-            Placement = new(width, height, Left: left, Top: top),
-            Style = styles.Panel,
-            Flow = UiFlow.Column,
-            Padding = pad,
-            Gap = gap,
-        };
-        body.Children.AddRange(content);
-        var root = new UiNode("merc-root") { Placement = UiPlacement.Fill, Pickable = false };
-        root.Children.Add(body);
-        return root;
-    }
-
-    static float HeightOf(UiNode node) =>
-        node.Id.StartsWith("merc-card", StringComparison.Ordinal) ? Card : node.Kind == UiNodeKind.Label ? Line : Line + 4;
-
-    string Title(GuildView? v)
-    {
-        if (v is null) return "THE MERCENARIE";
-
-        string next = v.Level < 10 ? $"{v.Xp} / {Pricing.XpFor(v.Level + 1)} XP" : $"{context.Tr("Prestige")}: {v.Prestige}";
-        return $"THE MERCENARIE  |  {context.Tr("GUILD LEVEL")} {v.Level}  |  {next}  |  {context.Tr("day")} {v.Day}";
-    }
-
-    void AddTab(List<UiNode> body, GuildView v, Styles styles, Actions actions)
-    {
-        switch (s_tab)
-        {
-            case 0: AddBoard(body, v, styles, actions); break;
-            case 1: AddActive(body, v, styles, actions); break;
-            case 2: AddLines(body, v.History.AsEnumerable().Reverse().Select(History), styles); break;
-            default: AddGuild(body, v, styles, actions); break;
-        }
-    }
-
-    void AddBoard(List<UiNode> body, GuildView v, Styles styles, Actions actions)
-    {
-        if (v.Board is not { Count: > 0 } board)
-        {
-            string none = context.Tr("No active contract. Visit a bartender or a Guild House to obtain a mission.");
-            body.Add(Label("merc-noboard", none, styles.Text));
-            return;
-        }
-
-        body.Add(Label("merc-boardtown", $"{context.Tr("CONTRACTS")} - {v.BoardTown}", styles.Head));
-        for (int i = 0; i < board.Count; i++)
-        {
-            int reward = v.Negotiation is { } n && n.Index == i ? n.Offered : board[i].Reward;
-            var accept = (context.Tr("ACCEPT THE CONTRACT"), actions.Accept, i);
-            body.Add(CardOf($"merc-card-offer{i}", $"#{i + 1}  ", board[i], v.Day, reward, "", accept, styles));
-        }
-
-        AddNegotiation(body, v, board, styles, actions);
-    }
-
-    void AddNegotiation(List<UiNode> body, GuildView v, IReadOnlyList<Contract> board, Styles styles, Actions actions)
-    {
-        if (v.Level < 2)
-        {
-            body.Add(Label("merc-neg-locked", context.Tr("Negotiation locked up to level 2."), styles.Text));
-            return;
-        }
-
-        var line = new UiNode("merc-neg") { Placement = new(UiLength.Fill, Line + 4), Flow = UiFlow.Row, Gap = 4 };
-        for (int i = 0; i < board.Count; i++)
-            line.Children.Add(Button($"merc-pick{i}", $"#{i + 1}", actions.Pick, i.ToString(), styles.Button, 40, i != _offer));
-
-        bool picked = (uint)_offer < (uint)board.Count;
-        line.Children.Add(Button("merc-minus", "-5%", actions.Demand, "-5", styles.Button, 60, picked));
-        line.Children.Add(Label("merc-demand", $"{_percent:+0;-0;0}%", styles.Text, 60));
-        line.Children.Add(Button("merc-plus", "+5%", actions.Demand, "5", styles.Button, 60, picked));
-        line.Children.Add(Button("merc-propose", context.Tr("Propose"), actions.Propose, "", styles.Button, 120, picked));
-        body.Add(line);
-
-        if (v.Negotiation is { } n)
-            body.Add(Label("merc-answer", $"{n.Answer}  ({context.Tr("Attempts used")}: {n.Attempts}/2)", styles.Text));
-    }
-
-    void AddActive(List<UiNode> body, GuildView v, Styles styles, Actions actions)
-    {
-        if (v.Active.Count == 0) body.Add(Label("merc-noactive", context.Tr("No active contract."), styles.Text));
-
-        for (int i = 0; i < v.Active.Count; i++)
-        {
-            var c = v.Active[i];
-            string stage = $"{context.Tr("Stage")}: {Stage(c)}";
-            body.Add(CardOf($"merc-card-active{i}", "", c, v.Day, c.Reward, stage, (context.Tr("CANCEL CONTRACT"), actions.Cancel, i), styles));
-        }
-    }
-
-    string Stage(Contract c) => context.Tr(c switch
-    {
-        { Kind: ContractKind.Mail } => "deliver the letter",
-        { Kind: ContractKind.Bounty, Stage: 3 } => "report to the bartender",
-        { Kind: ContractKind.Bounty } => "hunt them down",
-        { Squad: < 0 } => "the client is on the way",
-        { Stage: 1 } => "research at the ruin",
-        { Stage: 2 } => "return leg",
-        _ => "outbound",
-    });
-
-    void AddGuild(List<UiNode> body, GuildView v, Styles styles, Actions actions)
-    {
-        AddLines(body, Guild(v), styles);
-        body.Add(Button("merc-exchange", context.Tr("CATS > XP EXCHANGE (10,000 Cats: 120 XP)"), actions.Exchange, "", styles.Button, 360));
-    }
-
-    IEnumerable<string> Guild(GuildView v)
-    {
-        yield return $"{context.Tr("Guild XP")}: {v.Xp}    {context.Tr("Prestige")}: {v.Prestige}";
-        yield return context.Tr("YOUR GUILD HOUSES") + (v.Houses.Count == 0 ? ": " + context.Tr("No active Guild House.") : "");
-        foreach (var h in v.Houses) yield return $"  {h.Name}";
-
-        foreach (var l in v.Leases)
-        {
-            yield return $"  {context.Tr("Lease")}: {l.Weekly} Cats / {context.Tr("week")}, {context.Tr("next")} {context.Tr("day")} {l.NextDue}, "
-                + $"{context.Tr("debt")} {l.Debt}";
-        }
-
-        yield return context.Tr("AREAS AND REPUTATIONS");
-        foreach (var (town, rep) in v.Reputation.OrderByDescending(r => r.Rep).Take(8)) yield return $"  {town}: {rep:+0;-0;0}";
-    }
-
-    void AddLines(List<UiNode> body, IEnumerable<string> lines, Styles styles)
-    {
-        int i = 0;
-        foreach (string line in lines.Take((int)Lines)) body.Add(Label($"merc-line{i++}", line, styles.Text));
-    }
-
-    /// <summary>
-    /// A contract as a card: its kind and route; distance, danger, group and time left; the reward, the XP it brings without losses and
-    /// <paramref name="extra"/>; and its button on the right.
-    /// </summary>
-    UiNode CardOf(string id, string prefix, Contract c, int day, int reward, string extra, (string Caption, string Action, int Index) button,
-        Styles styles)
-    {
-        var card = new UiNode(id) { Placement = new(UiLength.Fill, Card), Style = styles.Card, Flow = UiFlow.Row, Padding = 4, Gap = 6 };
-        var text = new UiNode(id + "-lines") { Placement = new(UiLength.Fill, UiLength.Fill), Flow = UiFlow.Column };
-        text.Children.Add(Label(id + "-route", $"{prefix}{Kind(c.Kind)}: {c.FromName} > {c.ToName}", styles.Head));
-        text.Children.Add(Label(id + "-facts", Facts(c, day), styles.Text));
-        text.Children.Add(Label(id + "-pay", Pay(c, reward, extra), styles.Text));
-        card.Children.Add(text);
-        card.Children.Add(Button(id + "-b", button.Caption, button.Action, button.Index.ToString(), styles.Button, 190));
-        return card;
-    }
-
-    string Facts(Contract c, int day)
-    {
-        string km = c.RoundTrip ? $"{c.Km:0.0} km {context.Tr("each way")}" : $"{c.Km:0.0} km";
-        string time = $"{Math.Max(0, c.Deadline - day)} {context.Tr("day(s)")} {context.Tr("left")}";
-        return $"{km}   |   {context.Tr("danger")} {c.Danger}/5   |   {Group(c)}   |   {time}";
-    }
-
-    string Group(Contract c) => c.Kind switch
-    {
-        ContractKind.Mail => context.Tr("a letter"),
-        ContractKind.Bounty => $"{context.Tr("wanted")}: {c.Group}",
-        ContractKind.Caravan => $"{context.Tr("caravan")}: {c.Group}",
-        _ => $"{context.Tr("group")}: {Math.Max(1, c.Group)}",
-    };
-
-    string Pay(Contract c, int reward, string extra)
-    {
-        int xp = Pricing.Xp(c.Kind, c.RoundTrip ? 2 * c.Km : c.Km, c.Danger, noLosses: true);
-        string pay = $"{context.Tr("Reward")}: {reward} Cats   |   +{xp} {context.Tr("Guild XP")}";
-        return extra.Length == 0 ? pay : $"{pay}   |   {extra}";
-    }
-
-    string History(ClosedContract h)
-    {
-        string result = h.Success ? $"{context.Tr("Completed")}, {h.Reward} Cats, +{h.Xp} XP" : context.Tr("Failed");
-        return $"{context.Tr("day")} {h.Day}: {Kind(h.Kind)} {h.FromName} > {h.ToName} - {result}";
-    }
-
-    string Kind(ContractKind k) => GuildSystem.Running?.Name(k) ?? k.ToString();
-
-    UiNode TabRow(Styles styles, Actions actions)
-    {
-        var line = new UiNode("merc-tabs") { Placement = new(UiLength.Fill, Line + 4), Flow = UiFlow.Row, Gap = 4 };
-        for (int i = 0; i < Tabs.Length; i++)
-            line.Children.Add(Button($"merc-tab{i}", context.Tr(Tabs[i]), actions.Tab, i.ToString(), styles.Button, 150, i != s_tab));
-
-        return line;
-    }
-
-    static UiNode Label(string id, string text, string style, float width = 0) => new(id, UiNodeKind.Label)
-    {
-        Placement = width > 0 ? new(width, Line) : new(UiLength.Fill, Line),
-        Text = text,
-        Style = style,
-    };
-
-    static UiNode Button(string id, string text, string action, string argument, string style, float width, bool enabled = true) =>
-        new(id, UiNodeKind.Button)
-        {
-            Placement = new(width, Line + 4),
-            Text = text,
-            Action = action,
-            Argument = argument,
-            Style = style,
-            Enabled = enabled,
-        };
 
     #endregion
 }

@@ -30,10 +30,13 @@ public sealed record ExchangeCats(int Blocks) : SimCommand;
 /// <summary>A negotiation's state for the window: the offer, the demand, the client's answer and the attempts used (of two).</summary>
 sealed record NegotiationView(int Index, int Percent, int Offered, string Answer, int Attempts);
 
-/// <summary>What the window shows: the guild, the open board (null none), the accepted contracts, the houses and a negotiation.</summary>
+/// <summary>
+/// What the window shows: the guild, the open board (null none), the accepted contracts, the houses, a negotiation and the game hours (the
+/// board's next draw is the next day's).
+/// </summary>
 sealed record GuildView(int Day, int Level, int Xp, int Prestige, IReadOnlyList<Contract>? Board, string BoardTown, IReadOnlyList<Contract> Active,
     IReadOnlyList<ClosedContract> History, IReadOnlyList<(string Town, int Rep)> Reputation, IReadOnlyList<GuildHouse> Houses,
-    NegotiationView? Negotiation, IReadOnlySet<CharacterId> Clients, IReadOnlyList<Lease> Leases);
+    NegotiationView? Negotiation, IReadOnlySet<CharacterId> Clients, IReadOnlyList<Lease> Leases, double Hours);
 
 /// <summary>
 /// The guild (the original's contract board and guild progress): boards drawn per town and day, accepted contracts watched in the serial step,
@@ -95,7 +98,10 @@ sealed partial class GuildSystem(ModContext context, GuildSettings settings, Pop
 
     void Publish(World world) => View = new GuildView(_day, _state.Level, _state.Xp, _state.Prestige, _board is null ? null : [.. _board], _boardTown,
         [.. _state.Active], [.. _state.History], [.. _state.Reputation.Select(kv => (kv.Key, kv.Value))], [.. _state.Houses], _negotiation,
-        ClientIds(world), [.. _state.Leases]);
+        ClientIds(world), [.. _state.Leases], world.GameHours);
+
+    /// <summary>Site <paramref name="site"/>'s ground position (X, Z); the sites never change after the load, so any thread may ask.</summary>
+    internal Vector2 SiteXz(int site) => new(population.Sites[site].Position.X, population.Sites[site].Position.Z);
 
     #region Towns and bartenders
 
