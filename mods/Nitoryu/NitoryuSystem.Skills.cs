@@ -43,6 +43,10 @@ sealed partial class NitoryuSystem
         d.PressureStacks = Math.Min(config.PressureMaxStacks, stacks + 1);
         d.PressureBy = defence.Attacker;
         d.PressureTick = defence.Tick;
+
+        // The shout: on the block that brings the stacks to the shout number (at most the maximum; at the maximum each further block).
+        if (config.PressureShout && d.PressureStacks == Math.Min(config.PressureShoutStacks, config.PressureMaxStacks))
+            _speech.Queue(defence.Defender, "pressured", Speech.PressureCooldown);
     }
 
     /// <summary>A hit the pressured enemy lands on its dual fighter clears its pressure.</summary>
@@ -82,7 +86,7 @@ sealed partial class NitoryuSystem
     void TwinLanded(World world, in CombatHit hit)
     {
         ref var s = ref _state[hit.Attacker.Slot];
-        if (s.PickSeq != hit.Sequence || Moves.Of(s.PickTech) is not { DoubleHit: true }) return;
+        if (s.PickSeq != hit.Sequence || Moves.Of(s.PickTech) is not { BothBlades: true }) return;
 
         if (s.TwinSeq != hit.Sequence)
         {
@@ -96,7 +100,10 @@ sealed partial class NitoryuSystem
             var config = session.Config;
             bool chain = config.Mugen && s.Tier >= config.MugenMinTier
                 && Rng.Float(Roll(world, hit.Attacker, (ulong)(uint)hit.Sequence << 8 | 20)) < config.MugenChain.At(s.Path);
-            if (chain) s.ChainUntil = hit.Tick + (long)(config.MugenChainWindowMs / 1000f / world.TickSeconds);
+            if (!chain) return;
+
+            s.ChainUntil = hit.Tick + (long)(config.MugenChainWindowMs / 1000f / world.TickSeconds);
+            _speech.Queue(hit.Attacker, "mugen", Speech.SkillCooldown);
         }
     }
 
@@ -130,14 +137,17 @@ sealed partial class NitoryuSystem
 
         ref var s = ref _state[e.Source];
         int seq = (int)e.Amount;
-        if (s.Tier < config.SplitMinTier || s.PickSeq != seq || s.Off is null || Moves.Of(s.PickTech) is not { DoubleHit: true } move) return null;
+        if (s.Tier < config.SplitMinTier || s.PickSeq != seq || s.Off is null || Moves.Of(s.PickTech) is not { BothBlades: true } move) return null;
         if (move.Tech.LimbOf(e.Arg) != 0) return null;
 
         int flank = FlankOf(world, ref s, e.Source, e.Target);
         if (flank < 0) return null;
 
         float roll = Rng.Float(Roll(world, s.Id, (ulong)(uint)seq << 8 | (uint)(e.Arg & 0xff) | 0x20000000UL));
-        return roll < config.SplitChance.At(s.Path) ? flank : null;
+        if (roll >= config.SplitChance.At(s.Path)) return null;
+
+        _speech.Queue(s.Id, "split", Speech.SkillCooldown);
+        return flank;
     }
 
     int FlankOf(World world, ref DualFighter s, int me, int target)
@@ -190,7 +200,7 @@ sealed partial class NitoryuSystem
         float level = session.Skill.Level(cold.Stats!);
         var blade = fighter.BackWeapon ?? fighter.HipWeapon;
         bool able = config.LeftHand && session.Settings.Enabled && !fighter.IsAnimal && medical.ArmWorks(left: true) && !medical.ArmWorks(left: false)
-            && level >= config.LeftHandMinAmbidexterity && blade is not null && session.Pairs.Allowed(blade.Data);
+            && level >= config.LeftHandMinAmbidexterity && blade is not null && session.Pairs.Allowed(blade.Data) && RaceRig(cold) == 0;
         CombatPatches.MarkLeftHanded(fighter, able);
         s.LeftHand = able && fighter.Weapon is not null && MeleeDrawn(cold);
         float span = 100 - config.LeftHandMinAmbidexterity;
@@ -201,20 +211,24 @@ sealed partial class NitoryuSystem
     }
 
     /// <summary>
-    /// A Pair Training Dummy (BUILDING <c>nitoryu pair dummy</c>) trains Dual Wielding up to its <c>output rate</c> (10, 20, 30) for a character
-    /// carrying a pair (sheathed is enough), at the training dummies' rate. Runs in the trainee's own step.
+    /// A Pair Training Dummy (BUILDING <c>nitoryu pair dummy</c>) trains Dual Wielding in place of its stat (true: the game's step is skipped):
+    /// for a character carrying a pair (sheathed is enough) by the game's training rule (0.02 x dt x <c>exp gain multiplier</c> x 2 x the race's
+    /// factor of the building's stat) up to its <c>output rate</c> (10, 20, 30); without a pair nothing trains. Runs in the trainee's own step.
     /// </summary>
-    public void Train(CharacterCold cold, MachineData data, float dt)
+    public bool Train(CharacterCold cold, MachineData data, float dt)
     {
-        if (!session.Config.PairDummy || cold is not { Stats: { } stats, Fighter: { } fighter }) return;
+        if (!session.Config.PairDummy || cold is not { Stats: { } stats, Fighter: { } fighter, Race: { } race }) return false;
 
         _dummies ??= Pairs.Ticked(session.Data, Data.Fcs.FcsRecordType.Building, "nitoryu pair dummy");
-        if (!_dummies.Contains(data.Id) || !Carries(fighter)) return;
+        if (!_dummies.Contains(data.Id)) return false;
+        if (!Carries(fighter)) return true;
 
         float cap = data.OutputValue;
-        if (session.Skill.Level(stats) >= cap) return;
+        if (session.Skill.Level(stats) >= cap) return true;
 
-        stats.Gain(session.Skill.Stat, CombatPatches.TrainingPerSecond * dt, cap);
+        float raceFactor = race.StatMultiplier((Data.Gameplay.Bodies.StatsEnumerated)data.Stat);
+        stats.Gain(session.Skill.Stat, CombatPatches.TrainingPerSecond * dt * GameConstants.ExpGainMultiplier * raceFactor, cap);
+        return true;
     }
 
     bool Carries(Fighter fighter) =>

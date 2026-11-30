@@ -81,6 +81,15 @@ sealed partial class NitoryuSystem : ICombatHitFilter, ICombatDefenceFilter, ICo
     public void HitResolved(World world, in CombatHit hit)
     {
         Released(hit);
+        if (hit.Source == CombatHitSource.Melee)
+        {
+            ForeignBlow(world, hit.Attacker, hit.Sequence, hit.Tick);
+            Experience(world, hit.Attacker, hit.Victim, XpDeed.Hit, hit.Sequence, hit.Tick);
+            if (_state.IsActive(hit.Victim.Slot, hit.Victim)) Attacked(ref _state[hit.Victim.Slot], hit.Attacker, hit.Tick);
+            if (_state.IsDual(hit.Victim.Slot, hit.Victim)) _pose.HitTaken(world, hit.Victim);
+            Experience(world, hit.Victim, hit.Attacker, XpDeed.HitTaken, hit.Sequence, hit.Tick);
+        }
+
         if (_state.IsDual(hit.Attacker.Slot, hit.Attacker))
         {
             ref var attacker = ref _state[hit.Attacker.Slot];
@@ -95,9 +104,7 @@ sealed partial class NitoryuSystem : ICombatHitFilter, ICombatDefenceFilter, ICo
 
         if (hit.Source != CombatHitSource.Melee || !_state.IsDual(hit.Victim.Slot, hit.Victim)) return;
 
-        ref var victim = ref _state[hit.Victim.Slot];
-        Attacked(ref victim, hit.Attacker, hit.Tick);
-        Incoming(world, ref victim);
+        Incoming(world, ref _state[hit.Victim.Slot]);
     }
 
     #endregion
@@ -111,8 +118,10 @@ sealed partial class NitoryuSystem : ICombatHitFilter, ICombatDefenceFilter, ICo
     /// </summary>
     public int Defence(World world, in DefenceChoiceAsk ask)
     {
-        if (ask.Technique >= 0 || ask.Stumbling || !session.Settings.Guard || !session.Config.Guard || _combat is null) return ask.Technique;
         if (!_state.IsDual(ask.Defender.Slot, ask.Defender)) return ask.Technique;
+
+        _pose.Asked(world, ask);
+        if (ask.Technique >= 0 || ask.Stumbling || !session.Settings.Guard || !session.Config.Guard || _combat is null) return ask.Technique;
 
         ref var s = ref _state[ask.Defender.Slot];
         var config = session.Config;
@@ -201,36 +210,69 @@ sealed partial class NitoryuSystem : ICombatHitFilter, ICombatDefenceFilter, ICo
     public void Defended(World world, in CombatDefence defence)
     {
         Pressed(world, defence);
+        ForeignBlow(world, defence.Attacker, defence.Sequence, defence.Tick);
+        DefenceExperience(world, defence);
         if (!_state.IsDual(defence.Defender.Slot, defence.Defender)) return;
 
         ref var s = ref _state[defence.Defender.Slot];
-        Attacked(ref s, defence.Attacker, defence.Tick);
-        if (defence.Kind == CombatDefenceKind.Blocked && s.LastParry != s.ParryReported && Ms(world, defence.Tick - s.LastParry) <= 1500)
+        if (defence.Kind == CombatDefenceKind.Blocked && SecondBladeParry(world, ref s, defence.Tick) && s.LastParry != s.ParryReported)
         {
             s.ParryReported = s.LastParry;
             var (who, whom) = (defence.Defender, defence.Attacker);
             Addons.Raise(l => l.Parried(world, who, whom));
         }
-        if (defence.Kind == CombatDefenceKind.Blocked) s.LastBlock = defence.Tick;
+        if (defence.Kind == CombatDefenceKind.Blocked && !SecondBladeParry(world, ref s, defence.Tick))
+        {
+            // A main-blade block arms the riposte (rank 3+), taken by the next off-hand turn within the counter window.
+            s.LastBlock = defence.Tick;
+            if (session.Config.Counter && s.Tier >= session.Config.CounterMinTier) s.CounterAt = defence.Tick;
+        }
         Incoming(world, ref s);
     }
 
     /// <summary>
-    /// Flow (rank 4+): the third attack aimed at the fighter within 5 s (blocked, dodged or landed) starts 4 s of flow, then 5 s before attacks
+    /// The XP of a blow the defender met: blocked, the attacker's <see cref="XpDeed.WasBlocked"/> and the defender's <see cref="XpDeed.BlockedIt"/>
+    /// (a second-blade parry's deed); dodged, the attacker's <see cref="XpDeed.Missed"/> and nothing for the defender (the original's outcomes).
+    /// </summary>
+    void DefenceExperience(World world, in CombatDefence defence)
+    {
+        bool active = _state.IsActive(defence.Defender.Slot, defence.Defender);
+        if (active) Attacked(ref _state[defence.Defender.Slot], defence.Attacker, defence.Tick);
+        if (defence.Kind == CombatDefenceKind.Dodged)
+        {
+            Experience(world, defence.Attacker, defence.Defender, XpDeed.Missed, defence.Sequence, defence.Tick);
+            return;
+        }
+
+        Experience(world, defence.Attacker, defence.Defender, XpDeed.WasBlocked, defence.Sequence, defence.Tick);
+
+        bool parry = active && SecondBladeParry(world, ref _state[defence.Defender.Slot], defence.Tick);
+        if (parry) _state[defence.Defender.Slot].ParryXpTick = world.Tick;
+        Experience(world, defence.Defender, defence.Attacker, XpDeed.BlockedIt, defence.Sequence, defence.Tick, parry);
+    }
+
+    /// <summary>Whether the block at <paramref name="tick"/> is the second blade's parry (picked by <see cref="Defence"/> for this blow).</summary>
+    bool SecondBladeParry(World world, ref DualFighter s, long tick) => s.Dual && Ms(world, tick - s.LastParry) <= 1500;
+
+    /// <summary>
+    /// Flow (rank 4+): the <c>flow attacks</c>th attack (3 as shipped, 1 to 8) aimed at the fighter within 5 s (blocked, dodged or landed) starts 4 s of flow, then 5 s before attacks
     /// count again.
     /// </summary>
     void Incoming(World world, ref DualFighter s)
     {
         long now = world.Tick;
-        (s.Incoming0, s.Incoming1, s.Incoming2) = (s.Incoming1, s.Incoming2, now);
+        s.Incoming[s.IncomingNext] = now;
+        s.IncomingNext = (s.IncomingNext + 1) % IncomingTicks.Length;
         var config = session.Config;
         if (s.Tier < config.FlowMinTier || !config.Flow || now < s.FlowReadyAt) return;
 
-        long oldest = Math.Clamp(config.FlowAttacks, 1, 3) switch { 1 => s.Incoming2, 2 => s.Incoming1, _ => s.Incoming0 };
+        int attacks = Math.Clamp(config.FlowAttacks, 1, IncomingTicks.Length);
+        long oldest = s.Incoming[(s.IncomingNext - attacks + IncomingTicks.Length) % IncomingTicks.Length];
         if (Ms(world, now - oldest) > config.FlowWindowMs) return;
 
         s.FlowUntil = now + (long)(config.FlowDurationMs / 1000f / world.TickSeconds);
         s.FlowReadyAt = s.FlowUntil + (long)(config.FlowCooldownMs / 1000f / world.TickSeconds);
+        _speech.Queue(s.Id, "flow");
     }
 
     #endregion
@@ -238,58 +280,99 @@ sealed partial class NitoryuSystem : ICombatHitFilter, ICombatDefenceFilter, ICo
     #region Speed and experience
 
     /// <summary>
-    /// The dual speed factor on attack and block rates (README "Attack speed"): x0.85 at Path 0 up to x1 at Path 30, times 1 + 0.3 x the shares of
-    /// Dexterity and Path above 30 (both at 100 give x1.3), +0.04 in flow; the attack cap is 1.5 (1.8 in flow), blocks 4.
+    /// A dual fighter's attack and block rates (the original's <c>calculateAttackOrBlockSpeed</c> hook): the game's rate redone with Dexterity
+    /// x (1 + <c>dexterity bonus</c>) in the game's formula, then x the dual factor (<see cref="SpeedFactor"/>) and, for an attack in flow,
+    /// x (1 + <c>flow speed</c>); a rate raised past the step before stops at <c>attack speed cap</c> (+ <c>flow attack cap bonus</c> in flow)
+    /// or <c>block speed cap</c>. Left-handed: x the left-hand speed.
     /// </summary>
     public float Rate(World world, in CombatSpeedAsk ask)
     {
         if (ask.Kind is not (CombatSpeedKind.Attack or CombatSpeedKind.Block)) return ask.Rate;
         if (_state.IsLeftHanded(ask.Character.Slot, ask.Character)) return ask.Rate * _state[ask.Character.Slot].LeftSpeed;
         if (!_state.IsDual(ask.Character.Slot, ask.Character)) return ask.Rate;
-        if (world.Characters.Cold(ask.Character.Slot) is not { Stats: not null, Medical: not null } cold) return ask.Rate;
+        if (world.Characters.Cold(ask.Character.Slot) is not { Stats: not null, Medical: not null, Fighter.Weapon: { } main } cold) return ask.Rate;
 
         ref var s = ref _state[ask.Character.Slot];
         var config = session.Config;
-        float factor = SpeedFactor(ref s, CombatAccess.Eff(cold, StatsEnumerated.Dexterity));
-        bool flow = InFlow(world, ref s);
-        if (flow) factor += config.FlowSpeed;
+        bool attack = ask.Kind == CombatSpeedKind.Attack;
+        float dex = CombatAccess.Eff(cold, StatsEnumerated.Dexterity);
+        float rate = DexterityRate(PairWeightRate(ask.Rate, cold, main, s.Off, attack), CombatAccess.Eff(cold, main.Skill), dex, attack);
+        bool flow = attack && InFlow(world, ref s);
+        float m = SpeedFactor(ref s, dex) * (flow ? 1 + config.FlowSpeed : 1);
+        if (m <= 1) return rate * m;
 
-        float cap = ask.Kind == CombatSpeedKind.Attack ? config.AttackSpeedCap + (flow ? config.FlowCapBonus : 0) : config.BlockSpeedCap;
-        float rate = ask.Rate * factor;
-        return rate > ask.Rate ? MathF.Min(rate, MathF.Max(cap, ask.Rate)) : rate;
-    }
-
-    float SpeedFactor(ref DualFighter s, float dexterity)
-    {
-        var config = session.Config;
-        float learner = s.Path >= config.SpeedFullPath || config.SpeedFullPath <= 0
-            ? 1
-            : config.SpeedAtZero + (1 - config.SpeedAtZero) * s.Path / config.SpeedFullPath;
-        float span = 100 - config.SpeedBonusFrom;
-        float d = span > 0 ? Math.Clamp((dexterity - config.SpeedBonusFrom) / span, 0, 1) : 1;
-        float p = span > 0 ? Math.Clamp((s.Path - config.SpeedBonusFrom) / span, 0, 1) : 1;
-        return learner * (1 + config.SpeedBonus * d * p);
+        float cap = attack ? MathF.Max(config.AttackSpeedCap, 0.1f) + (flow ? config.FlowCapBonus : 0) : MathF.Max(config.BlockSpeedCap, 0.1f);
+        return MathF.Min(rate * m, MathF.Max(rate, cap));
     }
 
     /// <summary>
-    /// Dual Wielding learns half the weapon experience of a dual fighter's combat (<c>nitoryu ambidexterity xp share</c> x 0.5); the experience of
-    /// a second-blade blow goes to the second weapon's skill when that differs from the main one's.
+    /// The game's rate with the pair's weight in its weapon-weight rule instead of the main weapon's (the original's
+    /// <c>_calculateWeaponWeightSpeedMultiplier</c> hook): (both weapons' weight) x <c>pair weight mult</c> (1.25); the game's term is
+    /// 0.5 + 0.5 x min(1, encumbrance + 0.5) x (1 - the weight factor), so the rate is rescaled by the two terms' ratio, never past its clamp.
+    /// </summary>
+    float PairWeightRate(float rate, CharacterCold cold, WeaponInstance main, WeaponInstance? off, bool attack)
+    {
+        if (_xp is null || off is null) return rate;
+
+        var fighter = cold.Fighter!;
+        float strength = cold.Stats![StatsEnumerated.Strength], injury = cold.Medical!.StatMultiplier(StatsEnumerated.Strength);
+        float load = MathF.Min(1, fighter.EncumbranceFactor + 0.5f);
+        float Term(float weight) => 0.5f + 0.5f * load * (1 - Math.Clamp(_xp.WeaponWeightStrengthFactor(weight, strength, injury), 0, 1));
+
+        float single = Term(main.Stats.Weight);
+        float pair = Term(PairWeight(main, off));
+        return single > 0 ? MathF.Min(rate * pair / single, attack ? 1.2f : 4f) : rate;
+    }
+
+    /// <summary>The pair's weight in the weight and speed rules: both weapons' x <c>pair weight mult</c>.</summary>
+    float PairWeight(WeaponInstance main, WeaponInstance off) => (main.Stats.Weight + off.Stats.Weight) * session.Config.PairWeightMult;
+
+    /// <summary>
+    /// The game's rate <paramref name="rate"/> with Dexterity counted x (1 + <c>dexterity bonus</c>, 0 to 1): the game's formula
+    /// clamp((skill x 0.4 + Dexterity x 0.6) / 100) to 0.8 .. 1.2 for an attack, 0.6 .. 4 for a block, rescaled, never past the clamp's top.
+    /// </summary>
+    float DexterityRate(float rate, float skill, float dex, bool attack)
+    {
+        float d = Math.Clamp(session.Config.DexterityBonus, 0, 1);
+        if (d <= 0) return rate;
+
+        float lo = attack ? 0.8f : 0.6f, hi = attack ? 1.2f : 4f;
+        float plain = Math.Clamp((skill * 0.4f + dex * 0.6f) * 0.01f, lo, hi);
+        float strong = Math.Clamp((skill * 0.4f + dex * (1 + d) * 0.6f) * 0.01f, lo, hi);
+        return strong > plain ? MathF.Min(rate * strong / plain, MathF.Max(rate, hi)) : rate;
+    }
+
+    /// <summary>
+    /// The dual speed factor: below <c>speed full dp</c> (30) a beginner's <c>speed at dp 0</c> (0.85) rising to 1; from there 1 + <c>speed
+    /// bonus</c> (0.3) x the shares of Dexterity and Path above <c>speed bonus from</c> (30), both clamped 0 to 100.
+    /// </summary>
+    float SpeedFactor(ref DualFighter s, float dexterity) => SpeedFactor(s.Path, dexterity);
+
+    float SpeedFactor(float pathNow, float dexterity)
+    {
+        var config = session.Config;
+        float path = Math.Clamp(pathNow, 0, 100), dex = Math.Clamp(dexterity, 0, 100);
+        if (path < config.SpeedFullPath) return config.SpeedAtZero + (1 - config.SpeedAtZero) * path / config.SpeedFullPath;
+
+        float b = MathF.Max(config.SpeedBonus, 0);
+        float span = 100 - config.SpeedBonusFrom;
+        if (span <= 0) return 1 + b;
+
+        return 1 + b * Math.Clamp((dex - config.SpeedBonusFrom) / span, 0, 1) * Math.Clamp((path - config.SpeedBonusFrom) / span, 0, 1);
+    }
+
+    /// <summary>
+    /// The game's weapon experience of a dual fighter whose two weapons are of different kinds: an off-hand blow's, and a second-blade parry's,
+    /// goes to the second weapon's skill (the original's <c>xpMelee</c> hook). Dual Wielding's own experience is <see cref="Experience"/>'s.
     /// </summary>
     public float Gain(World world, in ExperienceGain gain)
     {
-        if (gain.Source != ExperienceSource.Combat || !_state.IsActive(gain.Character.Slot, gain.Character)) return gain.Amount;
+        if (gain.Source != ExperienceSource.Combat || !_state.IsDual(gain.Character.Slot, gain.Character)) return gain.Amount;
         if (world.Characters.Cold(gain.Character.Slot) is not { Fighter.Weapon: { } main }) return gain.Amount;
 
         ref var s = ref _state[gain.Character.Slot];
-        if (gain.Skill != main.Skill && gain.Skill != s.Off?.Skill) return gain.Amount;
-        if (s.LeftHand)
-        {
-            s.PendingXp += gain.Amount * 0.5f * session.Config.XpShare;
-            return gain.Amount;
-        }
-
-        s.PendingXp += gain.Amount * 0.5f * session.Config.XpShare;
-        if (!s.OffBlowXp || gain.Skill != main.Skill || s.Off is null) return gain.Amount;
+        if (s.Off is null || gain.Skill != main.Skill || s.Off.Skill == main.Skill) return gain.Amount;
+        if (!s.OffBlowXp && s.ParryXpTick != world.Tick) return gain.Amount;
 
         s.PendingOffXp += gain.Amount;
         return 0;

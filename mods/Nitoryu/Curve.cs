@@ -39,6 +39,22 @@ sealed class Curve
         return [.. list.OrderBy(p => p.Item1)];
     }
 
+    /// <summary>This curve with every value clamped to <paramref name="min"/> .. <paramref name="max"/>; whether any was outside.</summary>
+    public (Curve Curve, bool Clamped) Clamp(float? min, float? max)
+    {
+        bool clamped = false;
+        var points = new (float X, float Y)[_points.Length];
+        for (int i = 0; i < points.Length; i++)
+        {
+            var (x, y) = _points[i];
+            float c = Math.Min(Math.Max(y, min ?? y), max ?? y);
+            clamped |= c != y;
+            points[i] = (x, c);
+        }
+
+        return (new Curve(points), clamped);
+    }
+
     /// <summary>The value at <paramref name="x"/>; 0 for an empty curve.</summary>
     public float At(float x)
     {

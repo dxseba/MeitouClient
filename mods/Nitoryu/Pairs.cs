@@ -89,6 +89,13 @@ sealed class Pairs
     /// <summary>The WEAPON's <c>nitoryu off hand damage</c> (1 when unset).</summary>
     public float OffHandFactor(WeaponData weapon) => _db.Find(weapon.StringId)?.GetFloat("nitoryu off hand damage", 1) ?? 1;
 
+    /// <summary>The WEAPON's <c>nitoryu dual wielding xp</c>: 1 when unset, out of range or negative (0 is a value).</summary>
+    public float XpFactor(WeaponData weapon)
+    {
+        float f = _db.Find(weapon.StringId)?.GetFloat("nitoryu dual wielding xp", 1) ?? 1;
+        return f is >= 0 and < 1e6f ? f : 1;
+    }
+
     /// <summary>
     /// The second blade of a fighter: the hip weapon while the back one is in hand, else the back one; null when the two do not pair or the second
     /// has no left-hand mesh.
@@ -104,6 +111,22 @@ sealed class Pairs
         if (rule == false || rule is null && (!Allowed(main.Data, any) || !Allowed(off.Data, any))) return null;
 
         return (off, ReferenceEquals(off, back));
+    }
+
+    /// <summary>
+    /// The pair a fighter carries, drawn or not: the weapon in hand (else the back one) and the other of its back and hip weapons, when they
+    /// pair as <see cref="SecondBlade"/> asks; null otherwise.
+    /// </summary>
+    public (WeaponInstance Main, WeaponInstance Off)? Carried(Fighter fighter, bool any)
+    {
+        if (fighter.IsAnimal || fighter.BackWeapon is not { } back || fighter.HipWeapon is not { } hip) return null;
+
+        var main = ReferenceEquals(fighter.Weapon, hip) ? hip : back;
+        var off = ReferenceEquals(main, back) ? hip : back;
+        if (!HasBlade(off.Data)) return null;
+
+        bool? rule = Addons.Rule(main.Data, off.Data);
+        return rule == false || rule is null && (!Allowed(main.Data, any) || !Allowed(off.Data, any)) ? null : (main, off);
     }
 
     /// <summary>Why a fighter with a back and a hip weapon has no second blade, for the log; null when it has one.</summary>

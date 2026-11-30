@@ -28,6 +28,13 @@ static class Ranks
 
     public static string Name(int tier) => (uint)tier < (uint)Names.Length ? Names[tier] : "";
 
+    /// <summary>The name the player reads: <c>stats.rankN</c> of the original's texts (English when the files lack it); "" below 1.</summary>
+    public static string Shown(NitoryuText text, int tier) => tier is >= 1 and <= 5 ? text["stats.rank" + tier, Names[tier]] : "";
+
+    /// <summary>A rank's name, else (an emptied <c>stats.rankN</c>) its number: "3".</summary>
+    public static string NameOrNumber(NitoryuText text, int tier) =>
+        Shown(text, tier) is { Length: > 0 } name ? name : tier.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
     /// <summary>The stance track of a rank (<c>nitoryu stance deshi</c> ...); null below rank 1.</summary>
     public static string? StanceTrack(int tier) => tier is >= 1 and <= 5 ? NitoryuData.ClipPrefix + "stance " + Names[tier].ToLowerInvariant() : null;
 }

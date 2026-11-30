@@ -11,7 +11,8 @@ namespace Meitou.Nitoryu;
 /// <item>the original's ANIMATION_FILE <c>Nitoryu animations</c> gets the two skeletons as its <c>male animation</c> / <c>female animation</c>
 /// and is linked to every RACE (<c>animation files</c>), so the tracks join each rig's clips;</item>
 /// <item>each track gets an ANIMATION record of category 3 (played by name only: no selector of the game picks it), named as the track, whole
-/// body for strikes, blocks, draws and specials, upper body and looping for stances and runs.</item>
+/// body for strikes, blocks, draws and specials, upper body and looping for stances and runs; the records give the tracks' lengths to the
+/// game side (<see cref="PoseDriver"/>), and the pose engine (<see cref="ArmsPose"/>) samples the tracks from the rig itself.</item>
 /// </list>
 /// Nothing is changed without the original's data (its ANIMATION_FILE) and skeletons.
 /// </summary>
@@ -31,6 +32,7 @@ static class NitoryuData
 
     public static void Edit(ModDataContext context)
     {
+        DummyTexts(context);
         if (context.Data.Find(AnimationFileId) is not { Type: FcsRecordType.AnimationFile })
         {
             context.Log("the original's data (Nitoryu.mod) is not enabled: its moves and animations are missing");
@@ -48,9 +50,55 @@ static class NitoryuData
         var clips = ClipNames(male, context.Log);
         LinkFile(context);
         AddClips(context, clips);
-        AddMirrors(context);
         context.Log($"{clips.Count} of the original's tracks linked to {context.Data.OfType(FcsRecordType.Race).Count()} races");
     }
+
+    #region The Pair Training Dummies' texts
+
+    /// <summary>
+    /// The pair dummies' and their researches' texts in the player's language, as the original writes them over the records when a game loads
+    /// (<c>dummy.*</c> of its <c>lang</c> files): the BUILDINGs <c>19</c>, <c>18</c>, <c>17-Nitoryu.mod</c> (mkI to mkIII) get <c>dummy.nameN</c>,
+    /// <c>Description</c> <c>dummy.descN</c> and <c>building group</c> <c>dummy.group</c>; the researches <c>20</c> to <c>22-Nitoryu.mod</c>
+    /// <c>dummy.researchN</c>, <c>description</c> <c>dummy.research_descN</c> and <c>category</c> <c>dummy.research_category</c>. A record not
+    /// loaded, or a text the files lack, is left as it is.
+    /// </summary>
+    static void DummyTexts(ModDataContext context)
+    {
+        string? ini = OriginalFiles.Find(context.Folder, "Nitoryu.ini", context.Log);
+        string? english = OriginalFiles.Find(context.Folder, Path.Combine("lang", "en.ini"), context.Log);
+        if (english is null) return;
+
+        var config = NitoryuConfig.Load(context.Data, ini, _ => { });
+        var text = NitoryuText.Load(Path.GetDirectoryName(english), config.Language, Localisation.Loc.Language.Code, _ => { });
+        for (int n = 1; n <= 3; n++)
+        {
+            string tier = n.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            Retext(context, text, (20 - n) + "-Nitoryu.mod", "dummy.name" + tier, ("Description", "dummy.desc" + tier),
+                ("building group", "dummy.group"));
+            Retext(context, text, (19 + n) + "-Nitoryu.mod", "dummy.research" + tier, ("description", "dummy.research_desc" + tier),
+                ("category", "dummy.research_category"));
+        }
+    }
+
+    /// <summary>Gives the record <paramref name="id"/> the name <paramref name="nameKey"/> and each field its text, those the files have.</summary>
+    static void Retext(ModDataContext context, NitoryuText text, string id, string nameKey, params (string Field, string Key)[] fields)
+    {
+        if (context.Data.Find(id) is null) return;
+
+        var edit = context.Edit(id);
+        if (text.Has(nameKey))
+        {
+            edit.Name = text[nameKey, edit.Name];
+            edit.Flags |= 2;
+        }
+
+        foreach (var (field, key) in fields)
+        {
+            if (text.Has(key)) edit.Strings[field] = text[key, ""];
+        }
+    }
+
+    #endregion
 
     /// <summary>The <c>nitoryu ...</c> track names of a skeleton file, in file order.</summary>
     static List<string> ClipNames(string path, Action<string> log)
@@ -90,25 +138,6 @@ static class NitoryuData
             record.Strings["layer"] = held || IsUpper(clip) ? "upper" : "all";
             record.Ints["category"] = ByNameOnly;
             record.Bools["loop"] = held;
-            record.Floats["play speed"] = 1;
-        }
-    }
-
-    /// <summary>
-    /// A mirrored copy (<see cref="Mirror"/>) of each vanilla clip a pool move without a track of its own plays: an ANIMATION record
-    /// <c>nitoryu mirror &lt;clip&gt;</c> of category 3 over that clip, whole body.
-    /// </summary>
-    static void AddMirrors(ModDataContext context)
-    {
-        var clips = context.Data.OfType(FcsRecordType.CombatTechnique)
-            .Where(r => r.GetInt("nitoryu move") is >= 1 and <= 4 && r.GetString("nitoryu clip").Length == 0)
-            .Select(r => r.GetString("anim name")).Where(c => c.Length > 0).Distinct().ToList();
-        for (int i = 0; i < clips.Count; i++)
-        {
-            var record = context.Add($"{i + 1}-nitoryu-port-mirror", FcsRecordType.Animation, Mirror.Prefix + clips[i]);
-            record.Strings["anim name"] = clips[i];
-            record.Strings["layer"] = "all";
-            record.Ints["category"] = ByNameOnly;
             record.Floats["play speed"] = 1;
         }
     }
