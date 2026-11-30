@@ -23,8 +23,8 @@ Port of *挣扎/Struggle* v1.3.1 (Workshop 3810561672), from its DLL (`Struggle.
 - Meitou: current stats are stored x scale x the injuries' multiplier; the slap is blunt damage on the head part; the release is
   `CarrySystem.LetGo`; the knock-out `MedicalState.KnockOut`; the personality `Personality.Of` (the dialogue's tag).
 - **Unknown**: when an NPC's first try comes (the port: as soon as it is carried and able); what PlayerOnly limits (the port: the menu row to
-  your own characters; off, any carried character); the message panel's place and look (the port: a line at 14 % of the height). Not run in
-  game.
+  your own characters; off, any carried character); the message panel's place and look (the port: a line at 14 % of the height, a label over a
+  `Kenshi_FloatingPanelThinSkin` panel, since that skin has no text sub-skin in the game's `kenshi_skins.xml`). Not run in game.
 
 ## Harmony
 

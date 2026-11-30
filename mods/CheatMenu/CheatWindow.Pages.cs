@@ -32,7 +32,7 @@ internal sealed partial class CheatWindow
     UiNode Title()
     {
         var row = Kit.Row("cheat-title");
-        row.Children.Add(Kit.Label("cheat-title-text", Tr("Cheat Menu (F8)"), _styles.Head));
+        row.Children.Add(Kit.Label("cheat-title-text", Tr("Cheat Menu (F8)").Replace("F8", KeyName(), StringComparison.Ordinal), _styles.Head));
         row.Children.Add(Kit.Button("cheat-close", "X", _styles.Button, _actions.Close, width: Kit.Line));
         return row;
     }
@@ -83,9 +83,11 @@ internal sealed partial class CheatWindow
     {
         if (_rebinding) return Tr("Press a key (Esc cancels)");
 
-        string key = MenuKey?.Keys is { Count: > 0 } keys ? keys[0].ToString() : "-";
-        return $"{Tr("Menu key")}: {key}";
+        return $"{Tr("Menu key")}: {KeyName()}";
     }
+
+    /// <summary>The menu key as bound now (the title's "F8" in every language shows it): its first binding, "-" for none.</summary>
+    string KeyName() => MenuKey?.Keys is { Count: > 0 } keys ? keys[0].ToString() : "-";
 
     IEnumerable<UiNode> SquadPage()
     {

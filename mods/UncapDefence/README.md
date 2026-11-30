@@ -20,7 +20,8 @@ and description.
   Threshold 30, Ceiling 0.99, Floor 0.01 (held to [0, 0.5]), Lang 0 (Chinese), Hidden 0; `[Hotkeys]` TogglePanel empty, which reads as K.
 - Cards 340 x 36 with a gap of 4, times min(w / 1920, h / 1080) held to [1, 3], at 0.6 % of the width and 0.4 % of the height; card texts as the
   DLL's in both languages. A click on the scale card in Threshold mode cycles the full gap (**Observed**: the caption shows it; the click
-  handler was not traced).
+  handler was not traced). The card skin `Kenshi_FloatingPanelThinSkin` has no text sub-skin in the game's `kenshi_skins.xml` (**Verified**:
+  read from the file), so each caption is a label laid over its card.
 - Meitou: the game's chance is `DefenceChoiceAsk.BlockChance` / `DodgeChance`; the port picks the defence again with the game's chooser
   (`TechniqueChooser.ChooseReaction`) and the game's own chance and pick rolls (`CombatRolls`, as `CombatSystem.ChooseDefence` draws them),
   so the change acts exactly through the chance. A stumbling defender's break-out dodge and a pick another filter changed are kept.

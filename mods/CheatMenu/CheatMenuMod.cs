@@ -5,7 +5,7 @@ using Meitou.Simulation;
 namespace Meitou.CheatMenu;
 
 /// <summary>
-/// Port of Kenshi Cheat Menu 1.11.2 (Kandro78, Workshop 3833747223): a window opened with F8 (rebindable, also from the window) holding the
+/// Port of Kenshi Cheat Menu 1.11.2 (Kandro78, Workshop 3833747223): a window opened with Alt+F8 (F8 in the original; rebindable, also from the window) holding the
 /// original's cheats by category. Toggles and multipliers are the cheat system's (<see cref="CheatSystem"/>), most one-shot buttons the game's
 /// own debug commands; the original's engine hooks are filters of the mod API or Harmony patches (<see cref="Patches"/>, <see cref="Clock"/>).
 /// Texts in the game's language come from the installed original (<see cref="OriginalTexts"/>).
@@ -23,7 +23,7 @@ public sealed class CheatMenuMod : IMod
         context.AddSystem("cheats", _ => NewSystem(context, rules), SystemAnchor.End);
 
         var window = new CheatWindow(context);
-        window.MenuKey = context.AddKeyAction("menu", "Cheat menu", _ => window.Toggle(), Binding.Of(Key.F8));
+        window.MenuKey = context.AddKeyAction("menu", "Cheat menu", _ => window.Toggle(), Binding.Of(Key.F8).With(KeyModifiers.Alt));
         context.AddUi(window);
         context.AddFrame(window.Frame);
         Patches.Install(context);

@@ -9,14 +9,14 @@ namespace Meitou.DesolationSystem;
 /// <summary>
 /// The original's control bar and monitor (<c>DivineGraceUI.dll</c>): cards stacked at the top centre, 300 by 36 pixels with 4 between, scaled with
 /// the screen as the Speed Cap tuner's (scope, attack speed cap, Supreme Realms switch, the inspected character's Ryu style, language), and below
-/// them the active perks of the HUD's character with each one's codex text. F8 shows and hides both. Clicks change the settings
+/// them the active perks of the HUD's character with each one's codex text. Shift+F8 shows and hides both. Clicks change the settings
 /// (<see cref="ModSetting.Set"/>, so they are kept) or queue a <see cref="SetStyle"/>.
 /// </summary>
 sealed class DesoCards(ModContext context, ModSettingsGroup group) : IUiExtension
 {
     const float CardWidth = 300, CardHeight = 36, CardGap = 4, TopMargin = 0.004f, PanelWidth = 520, Line = 20;
 
-    string _card = "", _panel = "", _text = "", _scope = "", _cap = "", _realms = "", _style = "", _language = "";
+    string _card = "", _caption = "", _panel = "", _text = "", _scope = "", _cap = "", _realms = "", _style = "", _language = "";
     string _verdict = "", _config = "", _codex = "", _toggle = "", _button = "";
 
     /// <summary>What the panel under the cards shows: the monitor, the config window or the codex.</summary>
@@ -37,6 +37,7 @@ sealed class DesoCards(ModContext context, ModSettingsGroup group) : IUiExtensio
     public void Register(UiRegistration registration)
     {
         _card = registration.RegisterStyle("card", new UiStyle { Skin = "Kenshi_FloatingPanelThinSkin", TextAlign = "Center" });
+        _caption = registration.RegisterStyle("caption", new UiStyle { Text = new(.91f, .86f, .74f, 1), TextAlign = "Center" });
         _panel = registration.RegisterStyle("panel", new UiStyle { Background = new(.08f, .07f, .06f, .9f) });
         _text = registration.RegisterStyle("text", new UiStyle { Text = new(.91f, .86f, .74f, 1), TextPadding = new(6, 1, 6, 1) });
         _scope = registration.RegisterAction("scope", _ => CycleScope());
@@ -113,11 +114,7 @@ sealed class DesoCards(ModContext context, ModSettingsGroup group) : IUiExtensio
         string[] actions = [_scope, _cap, _realms, _style, _verdict, _config, _codex, _language];
         for (int i = 0; i < texts.Length; i++)
         {
-            root.Children.Add(new UiNode("deso-card" + i, UiNodeKind.Button)
-            {
-                Placement = new(width, height, Left: left, Top: top + i * (height + gap)), Text = texts[i], Action = actions[i], Style = _card,
-                TextScale = scale,
-            });
+            root.Children.Add(Card(i, new(width, height, Left: left, Top: top + i * (height + gap)), texts[i], actions[i], scale));
         }
 
         var panel = Window(top + texts.Length * (height + gap), view.Width);
@@ -137,6 +134,20 @@ sealed class DesoCards(ModContext context, ModSettingsGroup group) : IUiExtensio
 
         root.Children.Add(panel);
         return root;
+    }
+
+    /// <summary>
+    /// One card: the skinned button takes the click, and a label over it carries the caption, since the skin has no text area (the game's
+    /// <c>kenshi_skins.xml</c> gives <c>Kenshi_FloatingPanelThinSkin</c> no text sub-skin, so a caption set on the button itself is not drawn).
+    /// </summary>
+    UiNode Card(int index, UiPlacement placement, string text, string action, float scale)
+    {
+        var card = new UiNode("deso-card" + index, UiNodeKind.Button) { Placement = placement, Action = action, Style = _card };
+        card.Children.Add(new UiNode("deso-card-text" + index, UiNodeKind.Label)
+        {
+            Placement = UiPlacement.Fill, Text = text, Style = _caption, TextScale = scale,
+        });
+        return card;
     }
 
     UiNode Window(float top, float screenWidth) => new("deso-panel", UiNodeKind.ScrollView)

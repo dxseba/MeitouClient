@@ -22,7 +22,7 @@ public sealed class SentientSandsMod : IMod
         context.AddUi(chat);
         context.AddUi(hub);
         context.AddFrame(chat.Frame);
-        context.AddKeyAction("hub", "Open the SSR hub", _ => hub.Toggle(), Binding.Of(Key.F8));
+        context.AddKeyAction("hub", "Open the SSR hub", _ => hub.Toggle(), Binding.Of(Key.F8).With(KeyModifiers.Ctrl | KeyModifiers.Shift));
         context.AddKeyAction("chat", "Chat (hovered character, else nearest NPC)", chat.Toggle, Binding.Of(Key.Backslash));
         context.Log("Sentient Sands: start the original's server yourself; this side talks to " + settings.ServerUrl);
     }

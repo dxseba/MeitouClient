@@ -48,7 +48,7 @@ sealed class StruggleUi(ModContext context) : IUiExtension
 
     long _toastUntil;
 
-    string _panel = "";
+    string _panel = "", _caption = "";
 
     /// <summary>Whether the player has a selection (a menu row needs one), from the last frame.</summary>
     internal volatile bool HasSelection;
@@ -58,6 +58,7 @@ sealed class StruggleUi(ModContext context) : IUiExtension
     public void Register(UiRegistration registration)
     {
         _panel = registration.RegisterStyle("toast", new UiStyle { Skin = "Kenshi_FloatingPanelThinSkin", TextAlign = "Center" });
+        _caption = registration.RegisterStyle("caption", new UiStyle { TextAlign = "Center" });
         registration.AddCharacterMenuVerbs(CarrierRows);
         if (ChineseFont() is { } font) registration.AddFallbackFont(font);
         registration.Contribute(UiSlots.Overlay, Build, order: 45);
@@ -112,11 +113,16 @@ sealed class StruggleUi(ModContext context) : IUiExtension
         var view = frame.Viewport;
         float scale = Math.Clamp(Math.Min(view.Width / 1920f, view.Height / 1080f), 1, 3);
         float width = ToastWidth * scale, height = ToastHeight * scale;
-        root.Children.Add(new UiNode("struggle-toast-line", UiNodeKind.Label)
+        // The skin has no text area (no text sub-skin in the game's kenshi_skins.xml), so the line is a label over the skinned panel.
+        var panel = new UiNode("struggle-toast-panel")
         {
-            Placement = new(width, height, Left: (int)((view.Width - width) / 2), Top: (int)(view.Height * ToastTop)), Text = _toast, Style = _panel,
-            TextScale = scale, Pickable = false,
+            Placement = new(width, height, Left: (int)((view.Width - width) / 2), Top: (int)(view.Height * ToastTop)), Style = _panel, Pickable = false,
+        };
+        panel.Children.Add(new UiNode("struggle-toast-line", UiNodeKind.Label)
+        {
+            Placement = UiPlacement.Fill, Text = _toast, Style = _caption, TextScale = scale,
         });
+        root.Children.Add(panel);
         return root;
     }
 

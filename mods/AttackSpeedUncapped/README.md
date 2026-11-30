@@ -21,7 +21,8 @@ Port of *Attack & Block Speed Uncapped* (攻速解锁, Workshop 3798599010), fro
 - Because the recalculated rate is an attack rate (about 1.2 to 1.6 for strong fighters), a block rate over its cap of 4 rarely changes.
 - Tiers: attack 1.2, 2.4, 4.8, 9.6, 99 ("UNLIMITED"); block 4, 8, 12, 99. Ini `[SpeedCapTuner]` AttackCap 4.8, BlockCap 4.0, Lang 0 (Chinese), Hidden
   0; `[Hotkeys]` TogglePanel J. Cards 300 x 36 with a gap of 4, times min(w / 1920, h / 1080) held to [1, 3], from 0.4 % of the height, centred,
-  skin `Kenshi_FloatingPanelThinSkin`; card texts as the DLL's in both languages.
+  skin `Kenshi_FloatingPanelThinSkin`; card texts as the DLL's in both languages. The skin has no text sub-skin in the game's
+  `kenshi_skins.xml` (**Verified**: read from the file), so each caption is a label laid over its card.
 - The original warns when Desolation System is loaded (both hook the same function).
 - **Unknown**: not run in game.
 

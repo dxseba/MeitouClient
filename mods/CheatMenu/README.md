@@ -4,7 +4,7 @@ Port of *Kenshi Cheat Menu (9 Languages)* 1.11.2 (Kandro78, Workshop 3833747223)
 its `.data` tables read with a script), its README and Workshop description. The original is a required Workshop item: the port reads its
 translations from it at start. Its plugin is never loaded.
 
-- **F8** (key action "Cheat menu", rebind on the Controls page or with the window's Menu key button; Esc cancels) opens a window in the game's
+- **Alt+F8** (key action "Cheat menu", rebind on the Controls page or with the window's Menu key button; Esc cancels) opens a window in the game's
   skins (`Kenshi_WindowCX`, `Kenshi_Button1`). The main page holds Quick cheats, the category buttons and the menu key; each category is a page
   with a Back button. Esc closes a page, then the window.
 - **Quick cheats:** God mode (squad), No hunger, No encumbrance, Heal squad, +10,000 cats, Set cats to the amount typed.
@@ -36,7 +36,8 @@ in the original.
 
 - Texts: one table of rows of nine string pointers in `.data`, English then `de_DE`, `es_ES`, `fr_FR`, `ja_JP`, `ko_KR`, `pt_BR`, `ru_RU`,
   `zh_CN` (the locale table just before it); the language is the game's `settings.cfg` `language=`. A text not in the table shows in English.
-- Menu key: default VK 0x77 (F8), saved as `menu_key=<vk>` in `Kenshi\CheatMenu_key.cfg`. The port keeps the key with the game's bindings.
+- Menu key: default VK 0x77 (F8), saved as `menu_key=<vk>` in `Kenshi\CheatMenu_key.cfg`. The port keeps the key with the game's bindings and
+  defaults to Alt+F8, since Meitou takes F8 for screenshots (a plain F8 default is left out); the window title's "F8" shows the key bound.
 - Multipliers (caption `%s: x%g`, "off" at the first value): Construction, Production, Research speed, Skill XP and Damage 1, 2, 5, 10, 50, 100;
   Move speed 1, 2, 5, 10; Game speed 1, 5, 10, 20 (`GameWorld::setGameSpeed`).
 - Game rules ("normal" at the first value), each a factor on fields of the game's constants: Bleeding 1, 0.5, 0.25, 0.1, 0 (offset 4); Blood

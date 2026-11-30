@@ -23,13 +23,14 @@ sealed class UncapCards(ModSettingsGroup group) : IUiExtension
 
     volatile bool _rebinding;
 
-    string _card = "", _mode = "", _scale = "", _ceiling = "", _rebind = "", _language = "";
+    string _card = "", _caption = "", _mode = "", _scale = "", _ceiling = "", _rebind = "", _language = "";
 
     public string Id => "dxseba.uncapdefence.cards";
 
     public void Register(UiRegistration registration)
     {
         _card = registration.RegisterStyle("card", new UiStyle { Skin = "Kenshi_FloatingPanelThinSkin", TextAlign = "Center" });
+        _caption = registration.RegisterStyle("caption", new UiStyle { TextAlign = "Center" });
         _mode = registration.RegisterAction("mode", _ => Click(() => Cycle(nameof(UncapSettings.Mode), UncapSettings.Modes)));
         _scale = registration.RegisterAction("scale", _ => Click(CycleScale));
         _ceiling = registration.RegisterAction("ceiling", _ => Click(() => Cycle(nameof(UncapSettings.Ceiling), UncapSettings.Ceilings)));
@@ -95,14 +96,29 @@ sealed class UncapCards(ModSettingsGroup group) : IUiExtension
         string[] actions = [_mode, _scale, _ceiling, _rebind, _language, ""];
         for (int i = 0; i < texts.Length; i++)
         {
-            root.Children.Add(new UiNode("uncap-card" + i, actions[i].Length > 0 ? UiNodeKind.Button : UiNodeKind.Label)
-            {
-                Placement = new(width, height, Left: left, Top: top + i * (height + gap)), Text = texts[i], Action = actions[i], Style = _card,
-                TextScale = scale,
-            });
+            root.Children.Add(Card(i, new(width, height, Left: left, Top: top + i * (height + gap)), texts[i], actions[i], scale));
         }
 
         return root;
+    }
+
+    /// <summary>
+    /// One card (a button, or a plain panel for the readout, which has no action), with a label over it for the caption: the skin has no text
+    /// area (the game's <c>kenshi_skins.xml</c> gives <c>Kenshi_FloatingPanelThinSkin</c> no text sub-skin, so a caption set on the card is not
+    /// drawn).
+    /// </summary>
+    UiNode Card(int index, UiPlacement placement, string text, string action, float scale)
+    {
+        bool button = action.Length > 0;
+        var card = new UiNode("uncap-card" + index, button ? UiNodeKind.Button : UiNodeKind.Panel)
+        {
+            Placement = placement, Action = action, Style = _card, Pickable = button,
+        };
+        card.Children.Add(new UiNode("uncap-card-text" + index, UiNodeKind.Label)
+        {
+            Placement = UiPlacement.Fill, Text = text, Style = _caption, TextScale = scale,
+        });
+        return card;
     }
 
     static string ModeText(UncapSettings s)

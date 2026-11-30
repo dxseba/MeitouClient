@@ -16,7 +16,7 @@ then does anything answer.
 - **Actions** of the replies and deals: `JOIN_PARTY` (with its fee), `RELEASE_PRISONER`, `HIRE`, `END_HIRE`, `EXPIRE_HIRE`, `GIVE_CATS`,
   `TAKE_CATS`, `ADD_CATS`, `GIVE_ITEM`, `SELL_ITEM`, `TAKE_ITEM`, `BUY_ITEM`, `SPAWN_ITEM`, `RAISE_RELATION`, `ATTACK`, `FIRST_AID`,
   `TRAVEL_TO_TARGET_TOWN(_FAST)`, `RAID_TOWN`.
-- **SSR hub** (F8): Characters (the Dialogue Library: profile, conversation log, favourites, bio), Journal (pages, search, new, edit, save,
+- **SSR hub** (Ctrl+Shift+F8; the original's F8 takes screenshots in Meitou): Characters (the Dialogue Library: profile, conversation log, favourites, bio), Journal (pages, search, new, edit, save,
   delete), Quests (open and done jobs, abandon), Events (event text, rumour editor: edit, generate, keep, delete; add and delete events) and
   Server (the dashboard's address).
 - **Radiant talks**: every 10 minutes of unpaused play your characters near the lead and the NPCs near them are sent to `/radiant`; the server

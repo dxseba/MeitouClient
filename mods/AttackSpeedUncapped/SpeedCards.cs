@@ -22,13 +22,14 @@ sealed class SpeedCards(ModSettingsGroup group) : IUiExtension
     /// <summary>Waiting for the toggle key's new key.</summary>
     volatile bool _rebinding;
 
-    string _card = "", _attack = "", _block = "", _language = "", _rebind = "";
+    string _card = "", _caption = "", _attack = "", _block = "", _language = "", _rebind = "";
 
     public string Id => "dxseba.attackspeeduncapped.cards";
 
     public void Register(UiRegistration registration)
     {
         _card = registration.RegisterStyle("card", new UiStyle { Skin = "Kenshi_FloatingPanelThinSkin", TextAlign = "Center" });
+        _caption = registration.RegisterStyle("caption", new UiStyle { TextAlign = "Center" });
         _attack = registration.RegisterAction("attack", _ => Click(() => Cycle(nameof(SpeedCapSettings.AttackCap), SpeedCapSettings.AttackTiers)));
         _block = registration.RegisterAction("block", _ => Click(() => Cycle(nameof(SpeedCapSettings.BlockCap), SpeedCapSettings.BlockTiers)));
         _language = registration.RegisterAction("language", _ => Click(SwitchLanguage));
@@ -93,14 +94,24 @@ sealed class SpeedCards(ModSettingsGroup group) : IUiExtension
         string[] actions = [_attack, _block, _language, _rebind];
         for (int i = 0; i < texts.Length; i++)
         {
-            root.Children.Add(new UiNode("speedcap-card" + i, UiNodeKind.Button)
-            {
-                Placement = new(width, height, Left: left, Top: top + i * (height + gap)), Text = texts[i], Action = actions[i], Style = _card,
-                TextScale = scale,
-            });
+            root.Children.Add(Card(i, new(width, height, Left: left, Top: top + i * (height + gap)), texts[i], actions[i], scale));
         }
 
         return root;
+    }
+
+    /// <summary>
+    /// One card: the skinned button takes the click, and a label over it carries the caption, since the skin has no text area (the game's
+    /// <c>kenshi_skins.xml</c> gives <c>Kenshi_FloatingPanelThinSkin</c> no text sub-skin, so a caption set on the button itself is not drawn).
+    /// </summary>
+    UiNode Card(int index, UiPlacement placement, string text, string action, float scale)
+    {
+        var card = new UiNode("speedcap-card" + index, UiNodeKind.Button) { Placement = placement, Action = action, Style = _card };
+        card.Children.Add(new UiNode("speedcap-card-text" + index, UiNodeKind.Label)
+        {
+            Placement = UiPlacement.Fill, Text = text, Style = _caption, TextScale = scale,
+        });
+        return card;
     }
 
     static string AttackText(SpeedCapSettings s)

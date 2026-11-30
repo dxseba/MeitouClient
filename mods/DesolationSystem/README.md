@@ -22,8 +22,10 @@ Port of *Desolation System - Skills & Combat Overhaul* (xuw377, Workshop 3796024
   penalty).
 - **Cards, monitor, config and codex** (HUD overlay): scope, speed cap, realms switch, Ryu style, Assassinate mode, Perk Config, Perk Codex and
   language cards at the top centre; under them the inspected character's active perks with the original's codex text, or the config window
-  (every perk switch, a click flips it) or the codex (every perk, marked when the character has it). F8 shows and hides them; Ctrl+F8 cycles
-  the scope; V pickpockets; "Switch the Supreme Realms" is unbound (Controls page).
+  (every perk switch, a click flips it) or the codex (every perk, marked when the character has it). Shift+F8 or "Hide the cards" (Mod
+  settings) shows and hides them; Ctrl+F8 cycles the scope; V pickpockets; "Switch the Supreme Realms" is unbound (Controls page). Each
+  card's caption is a label over the skinned card: `Kenshi_FloatingPanelThinSkin` has no text sub-skin in the game's `kenshi_skins.xml`
+  (**Verified**: read from the file), so a caption set on the card itself is not drawn.
 - **Settings**: every ini value the port uses, each perk switch naming its ini key, and the global effect scale, under Mod settings.
 
 ## Facts (Verified: decompile of `DesolationSystem.dll`, unless marked)
@@ -90,7 +92,8 @@ Port of *Desolation System - Skills & Combat Overhaul* (xuw377, Workshop 3796024
 - Heavenly Artifice's copies go to the bench's output, not the smith's inventory; its build reach (x30) is not ported (see Missing).
 - Grand Fletcher raises the held crossbow's bolt bundles' charges (from the item's own base, so it never compounds); bundles keep the raised
   maximum after the perk is lost.
-- Keys: F6 cannot be a mod's default, so the scope is Ctrl+F8; "9 + 0" is not a chord Meitou binds, so the realms key is unbound.
+- Keys: Meitou binds every F key itself (F8 takes screenshots, F6 is its own), so the panel is Shift+F8 and the scope Ctrl+F8; "9 + 0" is not
+  a chord Meitou binds, so the realms key is unbound. **Verified** in the 0.24.3 log: a mod default of plain F8 is left out as Screenshot's.
 - Incompatible with the Attack & Block Speed Uncapped port (`incompatible` in `meitou.json`), as the originals warn about each other.
 
 ## Harmony
