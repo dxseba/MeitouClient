@@ -27,7 +27,8 @@ public sealed class NitoryuMod : IMod, IModDataPhase, INitoryuApi, IModDependent
 
         var skill = context.AddSkill(Skill(text, config));
         CombatAccess.Bind(context.Log);
-        var session = new NitoryuSession(config, new Pairs(context.Data, config), new NpcRules(context.Data, config), skill, context.RngPurpose,
+        var pairs = new Pairs(context.Data, context.Population.Combat, config);
+        var session = new NitoryuSession(config, pairs, new NpcRules(context.Data, config), skill, context.RngPurpose,
             context.Population, context.Data, Settings, context.Log, context.Tr, text, bridge);
         context.AddSystem("nitoryu", _ => new NitoryuSystem(session), SystemAnchor.End);
         AddHotkey(context, config);

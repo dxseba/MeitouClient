@@ -23,6 +23,9 @@ static class OffHandLook
     /// <summary>The attachment point the port adds for the left hand.</summary>
     const string LeftPoint = "nitoryu left hand";
 
+    /// <summary>The engine's point for the back section's second weapon.</summary>
+    const string Back2Point = "back2";
+
     /// <summary>What a made look shows: the second blade on the fixed grip or on <c>Bip01 Prop1</c>, or the main blade in the hand.</summary>
     enum LookKind
     {
@@ -31,10 +34,18 @@ static class OffHandLook
         MainInHand,
     }
 
+    /// <summary>Where the blade is worn: the hip, the back (the back section's first weapon) or <c>back2</c> (its second).</summary>
+    enum BladeAt
+    {
+        Hip,
+        Back,
+        Back2,
+    }
+
     /// <summary>The fixed grip (<see cref="OffHandGrip"/>); set at start from the original's ini.</summary>
     public static OffHandGrip Grip { get; set; } = OffHandGrip.Default;
 
-    static readonly ConditionalWeakTable<CharacterAppearance, Dictionary<(string Weapon, bool Back, LookKind Kind), CharacterAppearance>> Looks = [];
+    static readonly ConditionalWeakTable<CharacterAppearance, Dictionary<(string Weapon, BladeAt At, LookKind Kind), CharacterAppearance>> Looks = [];
     static readonly MethodInfo? Clone = typeof(object).GetMethod("MemberwiseClone", BindingFlags.Instance | BindingFlags.NonPublic);
     static FieldInfo? s_parts, s_points, s_host;
     static MethodInfo? s_prepared, s_warm, s_fetched;
@@ -116,14 +127,21 @@ static class OffHandLook
     /// The look the character wants: drawn, its second blade in the hand once it got there (on <c>Bip01 Prop1</c> when the pose engine holds
     /// it); sheathed, its main blade in the hand while the sheathe clip plays; else none.
     /// </summary>
-    static (string Weapon, bool Back, LookKind Kind)? Wanted(CharacterSnapshot c)
+    static (string Weapon, BladeAt At, LookKind Kind)? Wanted(CharacterSnapshot c)
     {
-        if (!c.WeaponDrawn) return PoseDriver.Sheathing.TryGetValue(c.Id, out var main) ? (main.Weapon, main.Back, LookKind.MainInHand) : null;
+        if (!c.WeaponDrawn)
+        {
+            if (!PoseDriver.Sheathing.TryGetValue(c.Id, out var main)) return null;
+
+            return (main.Weapon, main.Back ? BladeAt.Back : BladeAt.Hip, LookKind.MainInHand);
+        }
+
         if (!NitoryuMod.Settings.ShowBlade || !NitoryuSystem.Drawn.TryGetValue(c.Id, out var second)) return null;
         if (NitoryuSystem.Latest is { } system && system.LastTick < second.InHandAt) return null;
 
         bool prop = second.OnProp && !ArmsHook.Refused.ContainsKey(c.Id);
-        return (second.Weapon, second.Back, prop ? LookKind.Prop : LookKind.Fixed);
+        var at = second.Back2 ? BladeAt.Back2 : second.Back ? BladeAt.Back : BladeAt.Hip;
+        return (second.Weapon, at, prop ? LookKind.Prop : LookKind.Fixed);
     }
 
     /// <summary>
@@ -148,16 +166,17 @@ static class OffHandLook
     /// <summary>
     /// The look with the weapon's blade in the hand, made once per look, weapon and kind; the look itself when it has no such parts.
     /// </summary>
-    static CharacterAppearance MadeLook(CharacterAppearance look, (string Weapon, bool Back, LookKind Kind) wanted)
+    static CharacterAppearance MadeLook(CharacterAppearance look, (string Weapon, BladeAt At, LookKind Kind) wanted)
     {
         var made = Looks.GetValue(look, static _ => []);
         lock (made)
         {
             if (made.TryGetValue(wanted, out var dual)) return dual;
 
-            var built = Make(look, wanted.Weapon, wanted.Back, wanted.Kind);
+            var built = wanted.At == BladeAt.Back2 ? MakeBack2(look, wanted.Weapon, wanted.Kind)
+                : Make(look, wanted.Weapon, wanted.At == BladeAt.Back, wanted.Kind);
             if (built is null) LogParts(look, wanted.Weapon);
-            else s_context?.Log($"second blade look made for '{wanted.Weapon}' ({(wanted.Back ? "back" : "hip")}, {wanted.Kind})");
+            else s_context?.Log($"second blade look made for '{wanted.Weapon}' ({wanted.At}, {wanted.Kind})");
 
             dual = built ?? look;
             made[wanted] = dual;
@@ -199,8 +218,41 @@ static class OffHandLook
             }
         }
 
-        if (!blade) return null;
+        return blade ? Copy(look, parts, kind) : null;
+    }
 
+    /// <summary>
+    /// The look with the back section's second weapon drawn: the engine hangs it at <c>back2</c> as its one sheathed mesh (no drawn set), so that
+    /// mesh gives way to the weapon's bare blade on the left-hand point and its sheath, when it has one, left at <c>back2</c>.
+    /// </summary>
+    static CharacterAppearance? MakeBack2(CharacterAppearance look, string weapon, LookKind kind)
+    {
+        var parts = new List<CharacterPart>();
+        bool blade = false;
+        foreach (var part in look.Parts)
+        {
+            if (part.Record.StringId != weapon || part.Slot != AttachSlot.Weapon || part.Point != Back2Point)
+            {
+                parts.Add(part);
+                continue;
+            }
+
+            if (part.Record.GetPath("bare sword") is { Length: > 0 } bare)
+            {
+                parts.Add(part with { Mesh = bare, Field = "bare sword", Point = LeftPoint, Shown = WeaponShown.Always });
+                blade = true;
+            }
+
+            if (part.Record.GetPath("sheath") is { Length: > 0 } sheath)
+                parts.Add(part with { Mesh = sheath, Field = "sheath", Shown = WeaponShown.Always });
+        }
+
+        return blade ? Copy(look, parts, kind) : null;
+    }
+
+    /// <summary>A copy of <paramref name="look"/> with <paramref name="parts"/> and the left-hand point for <paramref name="kind"/>'s grip.</summary>
+    static CharacterAppearance Copy(CharacterAppearance look, List<CharacterPart> parts, LookKind kind)
+    {
         var copy = (CharacterAppearance)Clone!.Invoke(look, null)!;
         var grip = kind == LookKind.Prop ? OffHandGrip.Prop : Grip;
         var points = new Dictionary<string, AttachmentPoint>(look.AttachmentPoints, StringComparer.Ordinal)

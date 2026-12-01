@@ -221,7 +221,7 @@ sealed partial class NitoryuSystem
 
         _dummies ??= Pairs.Ticked(session.Data, Data.Fcs.FcsRecordType.Building, "nitoryu pair dummy");
         if (!_dummies.Contains(data.Id)) return false;
-        if (!Carries(fighter)) return true;
+        if (!Carries(cold)) return true;
 
         float cap = data.OutputValue;
         if (session.Skill.Level(stats) >= cap) return true;
@@ -231,9 +231,9 @@ sealed partial class NitoryuSystem
         return true;
     }
 
-    bool Carries(Fighter fighter) =>
-        fighter.BackWeapon is { } back && fighter.HipWeapon is { } hip && session.Pairs.Allowed(back.Data) && session.Pairs.Allowed(hip.Data)
-        && (session.Pairs.HasBlade(back.Data) || session.Pairs.HasBlade(hip.Data));
+    bool Carries(CharacterCold cold) =>
+        session.Pairs.Worn(cold) is var (first, second, _) && session.Pairs.Allowed(first.Data) && session.Pairs.Allowed(second.Data)
+        && (session.Pairs.HasBlade(first.Data) || session.Pairs.HasBlade(second.Data));
 
     #endregion
 }

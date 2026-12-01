@@ -19,6 +19,7 @@ struct DualFighter
     public int Tier;
     public WeaponInstance? Off;
     public bool OffIsBack;
+    public bool OffIsBack2;
     public PairTraits Traits;
     public float Clumsy;
     public float Divided;

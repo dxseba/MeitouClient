@@ -8,7 +8,7 @@ records, 139 `nitoryu ...` settings on GLOBAL CONSTANTS, the Pair Training Dummi
 - **Settings**: all 139 `nitoryu ...` GLOBAL CONSTANTS fields and the ini-only keys of the original (`SettingsTable.cs`, from its
   `FCS-settings.md`): the shipped default, the data's field, then an uncommented `Nitoryu.ini` key; a value out of range is clamped and
   logged once.
-- **Pairs**: a fighter with a weapon on the back and one on the hip, both allowed (`nitoryu weapon categories`, katanas and sabres as
+- **Pairs**: a fighter with two weapons on the back, or one on the back and one on the hip, both allowed (`nitoryu weapon categories`, katanas and sabres as
   shipped; WEAPON `nitoryu dual wield`; the two vendor lists; `[Weapons] allow / refuse`; never heavy weapons, polearms or bows) and the second
   with a `bare sword` mesh, both arms working, draws both: the one in hand is the main blade, the other the second blade. RACE `nitoryu rig`
   1: the fixed grip, no left-hand fighting; 2: no Nitoryu for the race.
@@ -115,6 +115,10 @@ records, 139 `nitoryu ...` settings on GLOBAL CONSTANTS, the Pair Training Dummi
 
 ## Facts (Verified: decompile of `Nitoryu.dll` and the bytes of the Workshop build, unless marked)
 
+- The pair (`FUN_18002b820`, `FUN_18002b920`, `FUN_18002b390`, `FUN_180026ef0`): up to two weapons from the `back` section and one from
+  `hip`; the first back weapon and, when the back holds two, the second back weapon, else the hip one. Two on the back win over the hip one.
+  **Verified** for the port with a scratch run of its `Pairs` on the base game's katanas (back + hip, two on the back, two on the back + hip,
+  one alone).
 - The moves are the `.mod`'s COMBAT_TECHNIQUE records with `nitoryu move` 1 (strike), 2 (twin), 3 (finisher), 4 (opener), all weapon flags off
   and `animal` ATTACK_NULL (21), so the game never picks them; the X cut (`nitoryu clip` x_cut) is the plugin's built-in finisher. The
   specials' registry holds at most 12, by `chance` descending, ties by `max gap`. Built-in defaults: the Cross 3000 ms, roll 0.6; the Dash
@@ -168,6 +172,9 @@ records, 139 `nitoryu ...` settings on GLOBAL CONSTANTS, the Pair Training Dummi
 
 ## Port choices
 
+- The engine's fighter keeps only the back section's first weapon; the port builds the second as the engine builds the first (level x 0.01,
+  maker, material). The engine hangs it at `back2` as its one sheathed mesh, with no drawn set, so the second blade's look swaps that mesh
+  for its bare blade in the left hand and its sheath, when it has one, at `back2`. **Unknown**: that look not seen in game.
 - Rolls come from the fighter, its attack number and the mod's purpose (the original draws `rand()` per thread), so a fight replays the same.
 - The even pick's shared play counts are taken in the serial update, so a pick reads them as of the last tick.
 - Cooldowns, flow, pressure and the last block are not saved (they start fresh after a load).

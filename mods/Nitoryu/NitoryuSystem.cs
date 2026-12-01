@@ -275,7 +275,7 @@ sealed partial class NitoryuSystem(NitoryuSession session) : IWorldReady
         var fighter = cold.Fighter!;
         s.Npc = !cold.IsPlayer;
         bool may = session.Settings.Enabled && !_off.Contains(id) && MeleeDrawn(cold) && RaceRig(cold) != 2;
-        var pair = may ? session.Pairs.SecondBlade(fighter, _any.Contains(id)) : null;
+        var pair = may ? session.Pairs.SecondBlade(cold, _any.Contains(id)) : null;
         bool allowed = pair is not null && cold.Medical!.ArmWorks(left: true) && cold.Medical.ArmWorks(left: false) && NpcFights(cold, pair.Value.Off);
         s.Dual = allowed;
         if (!allowed)
@@ -287,6 +287,7 @@ sealed partial class NitoryuSystem(NitoryuSession session) : IWorldReady
 
         s.Off = pair!.Value.Off;
         s.OffIsBack = pair.Value.OffIsBack;
+        s.OffIsBack2 = pair.Value.Back2;
         s.Traits = session.Pairs.Traits(fighter.Weapon!.Data, s.Off.Data);
         Rank(ref s, cold);
         LogDual(ref s, id, cold);
@@ -306,19 +307,19 @@ sealed partial class NitoryuSystem(NitoryuSession session) : IWorldReady
     }
 
     /// <summary>
-    /// Logs once per change why a player character carrying a back and a hip weapon does not fight with both (display and support only).
+    /// Logs once per change why a player character wearing a pair (two weapons on the back, or one on the back and one on the hip) does not fight
+    /// with both (display and support only).
     /// </summary>
     void LogWhyNot(CharacterId id, CharacterCold cold, bool paired)
     {
-        var fighter = cold.Fighter!;
-        if (!cold.IsPlayer || fighter.BackWeapon is null || fighter.HipWeapon is null) return;
+        if (!cold.IsPlayer || session.Pairs.Worn(cold) is null) return;
 
         string why = !session.Settings.Enabled ? "dual wielding is off in Mod settings"
             : _off.Contains(id) ? "its dual stance is toggled off"
             : RaceRig(cold) == 2 ? "its race refuses Nitoryu (nitoryu rig 2)"
             : !MeleeDrawn(cold) ? "no melee weapon drawn"
             : paired ? "an arm does not work"
-            : session.Pairs.WhyNot(fighter, _any.Contains(id)) ?? "unknown";
+            : session.Pairs.WhyNot(cold, _any.Contains(id)) ?? "unknown";
         if (_whyLogged.TryGetValue(id, out var last) && last == why) return;
 
         _whyLogged[id] = why;
@@ -477,11 +478,10 @@ sealed partial class NitoryuSystem(NitoryuSession session) : IWorldReady
     /// </summary>
     void Buttons(CharacterId id, CharacterCold cold)
     {
-        var fighter = cold.Fighter!;
         bool any = _any.Contains(id), off = _off.Contains(id);
-        bool pair = fighter.BackWeapon is { } back && fighter.HipWeapon is { } hip && session.Pairs.Allowed(back.Data, any)
-            && session.Pairs.Allowed(hip.Data, any) && (session.Pairs.HasBlade(back.Data) || session.Pairs.HasBlade(hip.Data));
-        bool candidate = session.Pairs.AnyButton(fighter);
+        bool pair = session.Pairs.Worn(cold) is var (first, second, _) && session.Pairs.Allowed(first.Data, any)
+            && session.Pairs.Allowed(second.Data, any) && (session.Pairs.HasBlade(first.Data) || session.Pairs.HasBlade(second.Data));
+        bool candidate = session.Pairs.AnyButton(cold);
         if (pair || candidate || off || any) InventoryButtons.States[id] = new ButtonState(pair, !off, candidate, any);
         else InventoryButtons.States.TryRemove(id, out _);
     }
@@ -496,7 +496,7 @@ sealed partial class NitoryuSystem(NitoryuSession session) : IWorldReady
         float armour = ArmourFactor(cold);
         var (overload, share) = Overloaded(cold);
         float effective = level * armour * overload;
-        var carried = session.Pairs.Carried(cold.Fighter!, _any.Contains(id));
+        var carried = session.Pairs.Carried(cold, _any.Contains(id));
         var (path, tier) = s.Dual ? (s.Path, s.Tier)
             : carried is { } pair ? PathAndRank(ref s, cold, pair.Main.Skill, pair.Off.Skill, effective)
             : (0f, 0);
@@ -529,7 +529,7 @@ sealed partial class NitoryuSystem(NitoryuSession session) : IWorldReady
     void Sheaths(World world, ref DualFighter s, CharacterId id, CharacterCold cold)
     {
         if (cold.InCombat) s.LastFightTick = world.Tick;
-        bool carries = session.Pairs.SecondBlade(cold.Fighter!) is not null || s.Dual;
+        bool carries = session.Pairs.SecondBlade(cold) is not null || s.Dual;
         bool now = s.Dual;
         bool engine = Engine(cold);
         if (now && !s.PairOut)
@@ -553,7 +553,7 @@ sealed partial class NitoryuSystem(NitoryuSession session) : IWorldReady
     /// <summary>The second blade the host draws in the left hand, and the original's save key.</summary>
     void Publish(ref DualFighter s, CharacterId id, CharacterCold cold, bool was)
     {
-        if (s.Dual) Drawn[id] = new SecondBlade(s.Off!.Data.StringId, s.OffIsBack, Engine(cold), s.InHandAt);
+        if (s.Dual) Drawn[id] = new SecondBlade(s.Off!.Data.StringId, s.OffIsBack, s.OffIsBack2, Engine(cold), s.InHandAt);
         else if (was) Drawn.TryRemove(id, out _);
     }
 
@@ -608,4 +608,4 @@ public sealed record ToggleDualOrder(IReadOnlyList<CharacterId> Characters) : Si
 /// A dual fighter's second blade as the host draws it: the weapon record, whether it is worn on the back, whether the pose engine holds it on
 /// <c>Bip01 Prop1</c> (else the fixed grip), and the tick it reaches the hand (<c>dual_draw_hold</c>).
 /// </summary>
-readonly record struct SecondBlade(string Weapon, bool Back, bool OnProp, long InHandAt);
+readonly record struct SecondBlade(string Weapon, bool Back, bool Back2, bool OnProp, long InHandAt);
