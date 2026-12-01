@@ -18,19 +18,20 @@ sealed partial class StartWindow
 
     Geometry _geo;
 
-    /// <summary>The window's controls, built each time the start window is arranged; null while the list is off.</summary>
+    /// <summary>The window's controls inside the moved panel, built each time the start window is arranged; null while the list is off.</summary>
     UiNode? Build(UiScreenContext context)
     {
         try
         {
             if (!Active) return null;
 
+            var frame = context.Frame;
             _anchor = context.Anchor;
-            _scale = Math.Max(.6f, context.Frame.Viewport.Height / 1080f);
-            _ink = DarkText(context) ? DarkInk : LightInk;
+            _scale = Math.Max(.6f, frame.Viewport.Height / 1080f);
+            _ink = DarkText(frame) ? DarkInk : LightInk;
             TouchOpen();
             _geo = Measure(_anchor.Width, _anchor.Height, _scale);
-            return Window(context);
+            return Window(frame);
         }
         catch (Exception)
         {
@@ -55,15 +56,15 @@ sealed partial class StartWindow
         return new(s, w, h, tools1, tools2, narrow, new(pad, detailsTop, w - 2 * pad, top + height - detailsTop), bottom);
     }
 
-    UiNode Window(UiScreenContext context)
+    UiNode Window(UiFrameContext frame)
     {
         var root = new UiNode("qss") { Placement = UiPlacement.Fill, Style = _panel };
         root.Children.Add(Text("qss-title", tr("Choose your beginning"), _geo.Pad, _geo.Pad, _geo.Width - 2 * _geo.Pad, 30 * _scale, "Center",
             1.2f));
         AddTools(root);
-        AddList(root, context);
+        AddList(root, frame);
         if (_showOptions || settings.Wide) AddOptions(root);
-        if (!_showOptions || settings.Wide) AddDetails(root, context);
+        if (!_showOptions || settings.Wide) AddDetails(root, frame);
         AddBottom(root);
         AddPopup(root);
         return root;
@@ -89,6 +90,7 @@ sealed partial class StartWindow
         y = _geo.Tools2;
         root.Children.Add(Text("qss-search", tr("Search:"), x, y, 70 * s, h));
         float count = 90 * s, clear = h, box = Math.Max(60 * s, _geo.Width - 2 * _geo.Pad - 76 * s - clear - count - 12 * s);
+        root.Children.Add(new UiNode("qss-query-bg") { Placement = new(box, h, Left: x + 76 * s, Top: y), Style = _flat, Pickable = false });
         root.Children.Add(new UiNode("qss-query", UiNodeKind.TextBox)
         {
             Placement = new(box, h, Left: x + 76 * s, Top: y), Text = _query, Action = _act, Argument = "query", MaxLength = 64,
@@ -111,13 +113,13 @@ sealed partial class StartWindow
     int ListRows() => Math.Max(1, (int)(_geo.List.Height / _geo.Row));
 
     /// <summary>The list: one row per shown start from the scroll offset (the name, the difficulty in its colour at the right), then the bar.</summary>
-    void AddList(UiNode root, UiScreenContext context)
+    void AddList(UiNode root, UiFrameContext frame)
     {
         var list = _geo.List;
         root.Children.Add(new UiNode("qss-list") { Placement = Place(list), Style = _flat, Pickable = false });
         int rows = ListRows();
         _offset = Math.Clamp(_offset, 0, Math.Max(0, _view.Count - rows));
-        bool dark = DarkText(context);
+        bool dark = DarkText(frame);
         float width = list.Width - 22 * _scale;
         for (int i = 0; i < rows && _offset + i < _view.Count; i++)
         {
@@ -200,7 +202,7 @@ sealed partial class StartWindow
     UiNode Button(string id, string text, float x, float y, float w, float h, string argument, bool enabled = true) =>
         new(id, UiNodeKind.Button)
         {
-            Placement = new(w, h, Left: x, Top: y), Text = text, Action = _act, Argument = argument, Enabled = enabled,
+            Placement = new(w, h, Left: x, Top: y), Text = text, Action = _act, Argument = argument, Enabled = enabled, Style = _button,
         };
 
     #endregion

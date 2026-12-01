@@ -17,16 +17,15 @@ enum Popup
 }
 
 /// <summary>
-/// The list window in place of the game's "Choose your beginning" window: the game's own widgets are hidden (screen overrides on
-/// <c>new-game</c>) and the window's controls are laid out in the start name box, moved over the whole window's rectangle (a share of the screen).
-/// Begin and Cancel press the game's own buttons once the start is chosen in its window, so everything the game does on a start stays its own.
+/// The list window in place of the game's "Choose your beginning" window: the window's own panel (the layout's <c>Root</c>) is moved over a
+/// share of the screen, its widgets are hidden (screen overrides on <c>new-game</c>) and the window's controls are laid out inside it. A moved
+/// widget stays clipped to its parent, so the host is the panel itself (its parent is the screen), not one of its children; mod overlays are not
+/// drawn on the title (no HUD), so the window is not one. Begin and Cancel press the game's own buttons once the start is chosen in its window,
+/// so everything the game does on a start stays its own.
 /// </summary>
 sealed partial class StartWindow(QssSettings settings, ModSettingsGroup group, IReadOnlyList<StartInfo> starts, Func<string, string> tr)
     : IUiExtension
 {
-    /// <summary>The game widget the window is laid out in (moved and emptied).</summary>
-    const string Host = "TitleTextBox";
-
     /// <summary>A gap of this long without the window arranged means it was closed; the next arrange opens it afresh.</summary>
     static readonly long ReopenTicks = Stopwatch.Frequency / 2;
 
@@ -44,7 +43,10 @@ sealed partial class StartWindow(QssSettings settings, ModSettingsGroup group, I
     float _scale = 1;
     List<StartInfo> _view = [];
 
-    string _act = "", _row = "", _chosen = "", _panel = "", _flat = "";
+    string _act = "", _row = "", _chosen = "", _panel = "", _flat = "", _button = "";
+
+    /// <summary>The game widget the window is laid out in: the start window's own panel, moved over the window's rectangle.</summary>
+    const string Host = "Root";
 
     public string Id => "dxseba.quickstartselect.ui";
 
@@ -53,6 +55,7 @@ sealed partial class StartWindow(QssSettings settings, ModSettingsGroup group, I
         _panel = registration.RegisterStyle("panel", new() { Skin = "Kenshi_GenericTextBoxSkin" });
         _flat = registration.RegisterStyle("flat", new() { Skin = "Kenshi_GenericTextBoxFlatSkin" });
         _row = registration.RegisterStyle("row", new() { TextPadding = new UiInsets(6, 0, 4, 0) });
+        _button = registration.RegisterStyle("button", new() { Skin = "Kenshi_Button1Skin", TextAlign = "Center", Text = new(.4f, .38f, .357f, 1) });
         _chosen = registration.RegisterStyle("chosen", new() { Background = new(1, 1, 1, .18f), TextPadding = new UiInsets(6, 0, 4, 0) });
         foreach (string align in new[] { "Left VCenter", "Center", "Right VCenter" })
             _alignStyles[align] = registration.RegisterStyle("text-" + align.Split(' ')[0].ToLowerInvariant(), new() { TextAlign = align });
@@ -67,21 +70,14 @@ sealed partial class StartWindow(QssSettings settings, ModSettingsGroup group, I
 
     #region Game window
 
-    /// <summary>The game's widgets are hidden; the start name box is moved over the window's rectangle and emptied.</summary>
+    /// <summary>The panel is moved over the window's rectangle; every other widget of the start window is hidden.</summary>
     UiWidgetOverride? Override(UiScreenContext context)
     {
-        try
-        {
-            if (!Active) return null;
+        if (!Active) return null;
 
-            return context.AnchorWidget == Host
-                ? new UiWidgetOverride { Bounds = WindowRect(context.Frame.Viewport), Caption = "" }
-                : new UiWidgetOverride { Visible = false };
-        }
-        catch (Exception)
-        {
-            return null;
-        }
+        return context.AnchorWidget == Host
+            ? new UiWidgetOverride { Bounds = WindowRect(context.Frame.Viewport) }
+            : new UiWidgetOverride { Visible = false };
     }
 
     /// <summary>The window: the layout's share of the screen width, the height's share, centred.</summary>
@@ -281,13 +277,18 @@ sealed partial class StartWindow(QssSettings settings, ModSettingsGroup group, I
 
     #region Colours
 
-    /// <summary>Dark text on the vanilla parchment (the Faithful look), light on Meitou's dark windows, unless the setting picks one.</summary>
-    bool DarkText(UiScreenContext context) => settings.TextColour switch
+    /// <summary>
+    /// Dark or light text as the setting picks; "auto" follows the interface palette's text colour (<c>MyGuiColours.Ink</c>: dark ink on the
+    /// game's parchment, light under an interface mod whose palette darkens it), as the original reads an interface mod's palette.
+    /// </summary>
+    bool DarkText(UiFrameContext frame) => settings.TextColour switch
     {
         "dark" => true,
         "light" => false,
-        _ => context.Frame.Mode == UiMode.Faithful,
+        _ => Luminance(MyGuiColours.Ink) < .5f,
     };
+
+    static float Luminance(Vector4 c) => .299f * c.X + .587f * c.Y + .114f * c.Z;
 
     Vector4 _ink;
 

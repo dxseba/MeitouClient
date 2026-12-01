@@ -20,7 +20,7 @@ sealed partial class StartWindow
     /// Name, difficulty (in its colour), cash, play style, town (a button when the start has several), characters, relations (a button when it
     /// sets any), then the description; in the wide layout the top half of the details area, the options under it.
     /// </summary>
-    void AddDetails(UiNode root, UiScreenContext context)
+    void AddDetails(UiNode root, UiFrameContext frame)
     {
         if (Selected is not { } start) return;
 
@@ -29,13 +29,13 @@ sealed partial class StartWindow
         float s = _scale, x = area.X, y = area.Y, row = 24 * s, label = Math.Min(140 * s, area.Width * .35f), value = area.Width - label;
         root.Children.Add(Text("qss-name", start.Name, x, y, area.Width, 30 * s, scale: 1.15f));
         y += 32 * s;
-        AddLine(root, "diff", tr("Difficulty:"), start.DifficultyText, x, ref y, label, value, Difficulty.Colour(start.Rank, DarkText(context)));
+        AddLine(root, "diff", tr("Difficulty:"), start.DifficultyText, x, ref y, label, value, Difficulty.Colour(start.Rank, DarkText(frame)));
         AddLine(root, "cash", tr("Cash:"), "c." + start.Start.Money.ToString(CultureInfo.InvariantCulture), x, ref y, label, value);
         AddLine(root, "style", tr("Play Style:"), start.Style, x, ref y, label, value);
         AddTownLine(root, start, x, ref y, label, value, row);
         AddLine(root, "chars", tr("Characters:"), start.Characters, x, ref y, label, value);
         AddRelationsLine(root, start, x, ref y, label, value, row);
-        AddDescription(root, context, start.Description, new UiRect(x, y + 4 * s, area.Width, area.Y + height - y - 4 * s));
+        AddDescription(root, frame, start.Description, new UiRect(x, y + 4 * s, area.Width, area.Y + height - y - 4 * s));
     }
 
     void AddLine(UiNode root, string id, string label, string value, float x, ref float y, float labelWidth, float valueWidth,
@@ -76,12 +76,12 @@ sealed partial class StartWindow
     }
 
     /// <summary>The description wrapped to the area, from its scroll offset, with up and down buttons while it does not fit.</summary>
-    void AddDescription(UiNode root, UiScreenContext context, string text, UiRect area)
+    void AddDescription(UiNode root, UiFrameContext frame, string text, UiRect area)
     {
         _descArea = area;
         float line = 22 * _scale;
         int fits = Math.Max(1, (int)(area.Height / line));
-        var lines = Wrap(context, text, area.Width - 24 * _scale);
+        var lines = Wrap(frame, text, area.Width - 24 * _scale);
         _descOffset = Math.Clamp(_descOffset, 0, Math.Max(0, lines.Count - fits));
         AddLines(root, "qss-desc", lines, _descOffset, Math.Min(fits, MostLines), area, line);
         if (lines.Count <= fits) return;
@@ -98,18 +98,18 @@ sealed partial class StartWindow
     }
 
     /// <summary>The text's lines at <paramref name="width"/> pixels, words kept whole (cached by text and width).</summary>
-    List<string> Wrap(UiScreenContext context, string text, float width)
+    List<string> Wrap(UiFrameContext frame, string text, float width)
     {
         var key = (text, (int)width);
         if (_wrapped.TryGetValue(key, out var cached)) return cached;
 
         string plain = text.Replace("\r", "", StringComparison.Ordinal);
         List<string> lines;
-        if (context.Frame.Measure("M").X <= 0) lines = WrapPlain(plain, width);
+        if (frame.Measure("M").X <= 0) lines = WrapPlain(plain, width);
         else
         {
             lines = [];
-            foreach (string paragraph in plain.Split('\n')) WrapParagraph(context, paragraph, width, lines);
+            foreach (string paragraph in plain.Split('\n')) WrapParagraph(frame, paragraph, width, lines);
         }
 
         if (_wrapped.Count > 64) _wrapped.Clear();
@@ -117,13 +117,13 @@ sealed partial class StartWindow
         return lines;
     }
 
-    static void WrapParagraph(UiScreenContext context, string paragraph, float width, List<string> lines)
+    static void WrapParagraph(UiFrameContext frame, string paragraph, float width, List<string> lines)
     {
         string current = "";
         foreach (string word in paragraph.Split(' ', StringSplitOptions.RemoveEmptyEntries))
         {
             string next = current.Length == 0 ? word : current + " " + word;
-            float measured = context.Frame.Measure(next, "Kenshi_StandardFont_Medium", 1).X;
+            float measured = frame.Measure(next, "Kenshi_StandardFont_Medium", 1).X;
             if (measured > width && current.Length > 0)
             {
                 lines.Add(current);

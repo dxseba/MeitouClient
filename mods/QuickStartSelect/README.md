@@ -4,9 +4,9 @@ Port of *Quick Start Select* (Workshop 3813761725, Nexus 2201), from the origina
 `QuickStartSelect.defaults.ini`, README and catalogues. The original is a required item: its `locale/*/quick_start_select.mo` are read at
 runtime from its Workshop folder beside this mod (`AddTranslations`).
 
-- **The list window** replaces "Choose your beginning" (the game's `new-game` window, on the title and from the in-game menu). The game's
-  widgets are hidden (screen overrides) and the list is drawn in their place, centred, sized as a share of the screen (wide 74 %, compact 32 %,
-  height 86 % by default). Wide: the list on the left, details and options on the right. Compact: a narrow window, details under the list,
+- **The list window** replaces "Choose your beginning" (the game's `new-game` window, on the title and from the in-game menu). The window's
+  own panel is moved over a share of the screen, centred (wide 74 %, compact 32 %, height 86 % by default), its widgets are hidden (screen
+  overrides) and the list is drawn inside it. Wide: the list on the left, details and options on the right. Compact: a narrow window, details under the list,
   and an "Advanced options" / "Description" button that swaps them.
 - **Sorting:** A-Z / Z-A by name, EASY-HARD / HARD-EASY by difficulty. Pressing the active button reverses it. The choice is kept as a setting.
 - **Search** by name, ignoring case and ё/е. X clears the search and the race filter. "n / m" shows how many starts are listed.
@@ -50,7 +50,8 @@ runtime from its Workshop folder beside this mod (`AddTranslations`).
 - **Observed** (original README): the list opens at the top with the first start chosen; the chosen town is the start's only town for that
   start, and the old list returns at the next opening; Random start never repeats the current start and changes only the start.
 - **Unknown**: the original's exact control sizes and fonts, and how it detects a dark interface palette (it reads
-  `gui/colours/kenshi_colours.xml` of an interface mod). The port's "auto" is dark text in the Faithful look and light text in Meitou's.
+  `gui/colours/kenshi_colours.xml` of an interface mod). The port's "auto" reads the same palette through the engine (`MyGuiColours.Ink`,
+  the text colour on the game's parchment): dark text when it is dark.
 
 ## Harmony
 
@@ -65,6 +66,11 @@ runtime from its Workshop folder beside this mod (`AddTranslations`).
 
 ## Port choices
 
+- The window's host is the start window's own panel (`Kenshi_NewGamePanel.layout`'s `Root`), moved by a `Bounds` override: a moved widget
+  stays clipped to its parent, so a child of the panel (the first port's `TitleTextBox`) showed only the panel's small area, the list over the
+  game's own and no Begin. A mod overlay is not drawn on the title (overlays are laid out only with the HUD), so the window is not one. The
+  layout's one unnamed widget (its description frame) cannot be matched by name; the window's panel covers it.
+
 - The list also has a bar (arrows, a press or drag on the track) beside the wheel.
 - A CHARACTER entry in a start's squad list, which Meitou starts as that many characters, counts in Characters and Races too.
 - The rows are the options Meitou's panel has: 7 sliders and 2 ticks. The DLL also holds the labels "Difficult healing", "Animals eat" and
@@ -72,4 +78,6 @@ runtime from its Workshop folder beside this mod (`AddTranslations`).
 
 ## Missing
 
-- **Unknown**: not checked in game.
+- **Observed** (screenshots of the title's new-game window, Meitou 0.23.1 and 0.24.5 nightly, 1600 x 900): before, the window was cut to the
+  game's panel, its list over the game's and no Begin; now title, tools, search, list, details, options and Cancel / Random start / Begin show.
+  **Unknown**: the buttons, popups and the compact layout not clicked through in game.
