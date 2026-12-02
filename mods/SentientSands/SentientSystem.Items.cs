@@ -7,8 +7,9 @@ namespace Meitou.SentientSands;
 
 /// <summary>
 /// The item actions of a deal (server <c>chat/offers.py</c> <c>_acts</c>): <c>GIVE_ITEM: name: count</c> (the NPC hands over what it carries),
-/// <c>SELL_ITEM</c> (from its shop's stock), <c>SPAWN_ITEM: name</c> (a charity item, made), <c>TAKE_ITEM: name: count</c> (from the player's
-/// speaker, or the squad mate after <c>&gt;</c>, to the NPC) and <c>BUY_ITEM</c> (into the shop's stock). Items are found by their shown name.
+/// <c>SELL_ITEM</c> (from its shop's goods, <see cref="ShopGoods"/>), <c>SPAWN_ITEM: name</c> (a charity item, made), <c>TAKE_ITEM: name: count</c>
+/// (from the player's speaker, or the squad mate after <c>&gt;</c>, to the NPC) and <c>BUY_ITEM</c> (into the shop's goods). Items are found by
+/// their shown name; a deal that moves fewer than it names is posted and logged.
 /// </summary>
 sealed partial class SentientSystem
 {
@@ -18,60 +19,98 @@ sealed partial class SentientSystem
     {
         var (name, count) = ItemArgs(a.Args);
         var player = Inventory(world, a.Holder.IsNone ? a.Player : a.Holder);
-        var shop = TradeSystem.ShopOf(world, npc)?.Stock;
-        switch (a.Name)
+        List<Inventory?> carried = [npc.Inventory], speaker = [Inventory(world, a.Player)];
+        IReadOnlyList<Inventory?> shop = TradeSystem.ShopOf(world, npc) is { } s ? (IReadOnlyList<Inventory?>)ShopGoods.Boxes(world, s) : carried;
+        int moved = a.Name switch
         {
-            case "GIVE_ITEM": Move(npc.Inventory, Inventory(world, a.Player), name, count); return true;
-            case "SELL_ITEM": Move(shop ?? npc.Inventory, Inventory(world, a.Player), name, count); return true;
-            case "TAKE_ITEM": Move(player, npc.Inventory, name, count); return true;
-            case "BUY_ITEM": Move(player, shop ?? npc.Inventory, name, count); return true;
-            case "SPAWN_ITEM": Spawn(Inventory(world, a.Player), name, Math.Max(1, count)); return true;
-            default: return false;
-        }
+            "GIVE_ITEM" => Move(carried, speaker, name, count),
+            "SELL_ITEM" => Move(shop, speaker, name, count),
+            "TAKE_ITEM" => Move([player], carried, name, count),
+            "BUY_ITEM" => Move([player], shop, name, count),
+            "SPAWN_ITEM" => Spawn(speaker[0], name, count = Math.Max(1, count)),
+            _ => -1,
+        };
+        if (moved < 0) return false;
+
+        if (moved < count) Short(world, a.Name, name, moved, count);
+        return true;
     }
 
+    void Short(World world, string action, string name, int moved, int count)
+    {
+        world.Post($"The deal moved {moved} of {count} {name}.");
+        log($"{action} {name}: moved {moved} of {count} (not held under that name, or no room)");
+    }
+
+    /// <summary>
+    /// <c>name: count</c>, the count after the last colon, because a name can hold colons ("The Pacifier: Guidance For A Troublemaker",
+    /// "WANTED: Tinfist"); without a number there the whole is the name and the count 1.
+    /// </summary>
     static (string Name, int Count) ItemArgs(string args)
     {
-        var parts = args.Split(':');
-        int count = parts.Length > 1 && int.TryParse(parts[1].Trim(), out int c) ? c : 1;
-        return (parts[0].Trim(), count);
+        int colon = args.LastIndexOf(':');
+        if (colon >= 0 && int.TryParse(args[(colon + 1)..].Trim(), out int count)) return (args[..colon].Trim(), count);
+
+        return (args.Trim(), 1);
     }
 
     static Inventory? Inventory(World world, CharacterId id) =>
         world.Characters.TryResolveNext(id, out int s) ? world.Characters.Cold(s)?.Inventory : null;
 
-    /// <summary>Moves up to <paramref name="count"/> units of the item named <paramref name="name"/>; a unit with no room goes back.</summary>
-    static void Move(Inventory? from, Inventory? into, string name, int count)
+    /// <summary>
+    /// Moves up to <paramref name="count"/> units of the item named <paramref name="name"/> from the first of <paramref name="from"/> that holds
+    /// it into the first of <paramref name="into"/> with room; returns the units moved (a unit no box has room for goes back).
+    /// </summary>
+    static int Move(IReadOnlyList<Inventory?> from, IReadOnlyList<Inventory?> into, string name, int count)
     {
-        if (from is null || into is null) return;
-
-        while (count > 0 && from.All().FirstOrDefault(i => Named(i, name)) is { } item)
+        int moved = 0;
+        while (moved < count && Find(from, name) is ({ } box, { } item))
         {
-            int n = Math.Min(count, item.Quantity);
-            var moved = n == item.Quantity ? item : item.WithQuantity(n);
-            if (ReferenceEquals(moved, item)) from.Remove(item);
-            else item.Quantity -= n;
+            int n = Math.Min(count - moved, item.Quantity);
+            if (!Put(box, item, n, into)) break;
 
-            if (!into.Add(moved))
-            {
-                if (ReferenceEquals(moved, item)) from.Add(item);
-                else item.Quantity += n;
-                return;
-            }
-
-            count -= n;
+            moved += n;
         }
+
+        return moved;
+    }
+
+    static (Inventory Box, ItemInstance Item)? Find(IReadOnlyList<Inventory?> boxes, string name)
+    {
+        foreach (var box in boxes)
+        {
+            if (box?.All().FirstOrDefault(i => Named(i, name)) is { } item) return (box, item);
+        }
+
+        return null;
+    }
+
+    /// <summary>Takes <paramref name="n"/> units of <paramref name="item"/> out of <paramref name="box"/> into the first of <paramref name="into"/>
+    /// that takes them; false (they stay) when none does.</summary>
+    static bool Put(Inventory box, ItemInstance item, int n, IReadOnlyList<Inventory?> into)
+    {
+        var moved = n == item.Quantity ? item : item.WithQuantity(n);
+        if (ReferenceEquals(moved, item)) box.Remove(item);
+        else item.Quantity -= n;
+
+        if (into.Any(target => target?.Add(moved) == true)) return true;
+
+        if (ReferenceEquals(moved, item)) box.Add(item);
+        else item.Quantity += n;
+        return false;
     }
 
     static bool Named(ItemInstance item, string name) =>
         string.Equals(item.ShownName(), name, StringComparison.OrdinalIgnoreCase)
             || string.Equals(item.Name, name, StringComparison.OrdinalIgnoreCase);
 
-    void Spawn(Inventory? into, string name, int count)
+    /// <summary>Makes <paramref name="count"/> of the record named <paramref name="name"/> in <paramref name="into"/>; returns the units
+    /// made.</summary>
+    int Spawn(Inventory? into, string name, int count)
     {
-        if (into is null || RecordNamed(name) is not { } record || population.Items.Create(record, count) is not { } item) return;
+        if (into is null || RecordNamed(name) is not { } record || population.Items.Create(record, count) is not { } item) return 0;
 
-        into.Add(item);
+        return into.Add(item) ? count : 0;
     }
 
     string? RecordNamed(string name)

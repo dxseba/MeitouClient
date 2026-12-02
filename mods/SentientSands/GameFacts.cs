@@ -9,20 +9,30 @@ sealed record CarriedItem(string Name, string Record, int Count, int Price, stri
 
 /// <summary>
 /// What the requests tell the server about one character (the plugin's context: <c>npc_id</c>, name, race, gender, faction, trader, squad,
-/// money, health, inventory, town), read in the serial step.
+/// money, health, inventory, the goods of its squad's shop as <c>stock</c>, town), read in the serial step.
 /// </summary>
 sealed record CharacterFacts(CharacterId Id, string Key, string Name, string Race, bool Female, string Faction, string FactionId, int Squad, bool IsTrader,
-    bool IsPlayer, long Money, string Health, IReadOnlyList<CarriedItem> Inventory, string Town, Vector3 Position, bool Down)
+    bool IsPlayer, long Money, string Health, IReadOnlyList<CarriedItem> Inventory, IReadOnlyList<CarriedItem>? Stock, string Town, Vector3 Position,
+    bool Down)
 {
-    public Dictionary<string, object?> Context(int day, int hour, int minute) => new()
+    public Dictionary<string, object?> Context(int day, int hour, int minute)
     {
-        ["npc_id"] = "h:" + Key, ["id"] = Key, ["name"] = Name, ["race"] = Race,
+        var context = new Dictionary<string, object?>
+        {
+            ["npc_id"] = "h:" + Key, ["id"] = Key, ["name"] = Name, ["race"] = Race,
             ["gender"] = Female ? "female" : "male",
-        ["faction"] = Faction, ["factionID"] = FactionId, ["is_trader"] = IsTrader, ["in_player_faction"] = IsPlayer,
-        ["squad"] = Squad.ToString(System.Globalization.CultureInfo.InvariantCulture), ["money"] = Money, ["health"] = Health,
-        ["is_unconscious"] = Down, ["inventory"] = Inventory.Select(Item).ToList(), ["in_town"] = Town.Length > 0,
-        ["environment"] = new Dictionary<string, object?> { ["town_name"] = Town }, ["day"] = day, ["hour"] = hour, ["minute"] = minute,
-    };
+            ["faction"] = Faction, ["factionID"] = FactionId, ["is_trader"] = IsTrader, ["in_player_faction"] = IsPlayer,
+            ["squad"] = Squad.ToString(System.Globalization.CultureInfo.InvariantCulture), ["money"] = Money, ["health"] = Health,
+            ["is_unconscious"] = Down, ["inventory"] = Inventory.Select(Item).ToList(), ["in_town"] = Town.Length > 0,
+            ["environment"] = new Dictionary<string, object?> { ["town_name"] = Town }, ["day"] = day, ["hour"] = hour, ["minute"] = minute,
+        };
+        if (Stock is not null) context["stock"] = Stock.Select(Item).ToList();
+
+        return context;
+    }
+
+    /// <summary>What the NPC trades: its shop's goods, else what it carries (server <c>chat/offers.py</c> <c>goods</c>).</summary>
+    public IReadOnlyList<CarriedItem> Goods => Stock ?? Inventory;
 
     static Dictionary<string, object?> Item(CarriedItem i) => new() { ["name"] = i.Name, ["count"] = i.Count, ["price"] = i.Price,
         ["kind"] = i.Kind };
@@ -64,9 +74,12 @@ static class FactsReader
 
         var at = table.Next[l].Position;
         var facts = new Dictionary<CharacterId, CharacterFacts>();
+        var stocks = new Dictionary<int, IReadOnlyList<CarriedItem>>();
         for (int i = 0; i < table.Next.Length; i++)
         {
-            if (table.Cold(i) is { } c && Vector3.Distance(table.Next[i].Position, at) <= Radius) facts[table.IdOf(i)] = Of(world, population, i, c);
+            if (table.Cold(i) is not { } c || Vector3.Distance(table.Next[i].Position, at) > Radius) continue;
+
+            facts[table.IdOf(i)] = Of(world, population, i, c, stocks);
         }
 
         int minutes = (int)Math.Floor(world.GameHours * 60);
@@ -109,7 +122,7 @@ static class FactsReader
         return CharacterId.None;
     }
 
-    static CharacterFacts Of(World world, PopulationData population, int i, CharacterCold c)
+    static CharacterFacts Of(World world, PopulationData population, int i, CharacterCold c, Dictionary<int, IReadOnlyList<CarriedItem>> stocks)
     {
         var relations = population.Relations;
         var faction = relations.Contains(c.Faction) ? relations.Factions[c.Faction] : null;
@@ -118,17 +131,28 @@ static class FactsReader
         string health = c.Medical switch { { Dead: true } => "Dead", { Unconscious: true } => "Unconscious", _ => "Healthy" };
         var id = world.Characters.IdOf(i);
         string key = ServerMessage.LastingKey(world.LastingIds.GetOrGive(id));
+        var stock = Stock(world, population, c, stocks);
         return new CharacterFacts(id, key, c.Name, race, c.Appearance?.Female ?? false, FactionName(world, population, c.Faction), faction?.Id ?? "",
-            c.SquadId, Simulation.Trading.TradeSystem.ShopOf(world, c) is not null, c.IsPlayer, money, health, Items(population, c),
-            TownName(population, world.Characters.Next[i].Position), world.Characters.Next[i].Position, c.Medical is { Incapacitated: true });
+            c.SquadId, Simulation.Trading.TradeSystem.ShopOf(world, c) is not null, c.IsPlayer, money, health,
+            c.Inventory is { } carried ? Listed(population, carried.All()) : [], stock, TownName(population, world.Characters.Next[i].Position),
+            world.Characters.Next[i].Position, c.Medical is { Incapacitated: true });
     }
 
-    static IReadOnlyList<CarriedItem> Items(PopulationData population, CharacterCold c)
+    /// <summary>
+    /// The goods of an NPC's shop (one list a squad for this read), null for a player character or a squad without a shop: the original's context
+    /// writes them as <c>stock</c> for an NPC of a shop.
+    /// </summary>
+    static IReadOnlyList<CarriedItem>? Stock(World world, PopulationData population, CharacterCold c,
+        Dictionary<int, IReadOnlyList<CarriedItem>> stocks)
     {
-        if (c.Inventory is not { } inv) return [];
+        if (c.IsPlayer || Simulation.Trading.TradeSystem.ShopOf(world, c) is not { } shop) return null;
+        if (stocks.TryGetValue(c.SquadId, out var known)) return known;
 
-        return [.. inv.All().GroupBy(i => i.Record).Select(g => Carried(population, g.First(), g.Sum(i => i.Quantity)))];
+        return stocks[c.SquadId] = Listed(population, ShopGoods.Items(world, shop));
     }
+
+    static IReadOnlyList<CarriedItem> Listed(PopulationData population, IEnumerable<Simulation.Items.ItemInstance> items) =>
+        [.. items.GroupBy(i => i.Record).Select(g => Carried(population, g.First(), g.Sum(i => i.Quantity)))];
 
     static CarriedItem Carried(PopulationData population, Simulation.Items.ItemInstance item, int count)
     {

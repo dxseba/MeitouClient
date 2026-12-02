@@ -72,7 +72,7 @@ sealed partial class ChatWindow(ModContext context, ServerBridge bridge, Sentien
 
     #region Each frame
 
-    /// <summary>Each frame: the server's messages, the answers to requests, renames, and the radiant clock.</summary>
+    /// <summary>Each frame: the server's messages, the answers to requests, renames, a due offer popup, and the radiant clock.</summary>
     public void Frame(ModFrame frame)
     {
         _hovered = frame.Hovered;
@@ -84,11 +84,13 @@ sealed partial class ChatWindow(ModContext context, ServerBridge bridge, Sentien
             if (SentientSystem.Facts.Context(renamed) is { } ctx) bridge.Post("/squad_rename", System.Text.Json.JsonSerializer.Serialize(ctx));
         }
 
+        AwaitOffer();
         Radiant(context.Interface.Paused);
     }
 
     void Take(string message, long tick)
     {
+        _heardMs = _clock.ElapsedMilliseconds;
         if (Command(message)) return;
 
         if (ServerMessage.Parse(message, _player) is { } command) context.Enqueue(command with { Tick = tick });
@@ -99,7 +101,7 @@ sealed partial class ChatWindow(ModContext context, ServerBridge bridge, Sentien
     bool Command(string message)
     {
         if (message.StartsWith("CMD: OFFER: ", StringComparison.Ordinal)) Offer(message[12..]);
-        else if (message.StartsWith("CMD: OFFER_GONE", StringComparison.Ordinal)) _offer = null;
+        else if (message.StartsWith("CMD: OFFER_GONE", StringComparison.Ordinal)) OfferGone();
         else if (message.StartsWith("CMD: BARTER_TURN:", StringComparison.Ordinal)) BarterTurn(message[17..]);
         else if (message.StartsWith("SET_CONFIG: ", StringComparison.Ordinal)) Config(message[12..]);
         else if (message.StartsWith("REPORT:", StringComparison.Ordinal)) Report("/report");
@@ -140,11 +142,40 @@ sealed partial class ChatWindow(ModContext context, ServerBridge bridge, Sentien
 
     void Report(string path) => bridge.Request(path, Report([], "player"), null);
 
+    /// <summary>
+    /// Posts the line to <c>/chat</c>. While a popup the last answer announced has not come, the line is kept and the popup asked for instead, as
+    /// the original does (decompile: <c>{"answer": "show"}</c> to <c>/offer</c> on a send).
+    /// </summary>
     void Send()
     {
-        string text = _text.Trim();
+        string text = Outgoing();
         if (text.Length == 0 || _npc.IsNone) return;
 
+        if (OfferMissing)
+        {
+            _offerDue = false;
+            ShowOffer();
+            return;
+        }
+
+        bridge.Request("/chat", ChatBody(text), Answered);
+        _text = "";
+    }
+
+    /// <summary>
+    /// The line to send. At the barter table every line is a trade line: the original's barter box sends <c>!b </c> and its text, or
+    /// "How about this deal?" when it is empty (decompile); a line already marked with <c>!</c> goes as it is.
+    /// </summary>
+    string Outgoing()
+    {
+        string text = _text.Trim();
+        if (!_barter || text.StartsWith('!')) return text;
+
+        return "!b " + (text.Length == 0 ? context.Tr("How about this deal?") : text);
+    }
+
+    Dictionary<string, object?> ChatBody(string text)
+    {
         var facts = SentientSystem.Facts;
         string npcLabel = $"{_npcName}|{ServerMessage.Key(_npc)}";
         var body = new Dictionary<string, object?>
@@ -157,8 +188,7 @@ sealed partial class ChatWindow(ModContext context, ServerBridge bridge, Sentien
         body["speaker"] = facts.Context(_player);
         if (_barter) body["barter"] = BarterWindow(facts);
 
-        bridge.Request("/chat", body, null);
-        _text = "";
+        return body;
     }
 
     /// <summary>The 12 characters nearest the speaker besides the two talking (the server's overhearers).</summary>

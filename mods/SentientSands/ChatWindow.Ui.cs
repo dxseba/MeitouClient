@@ -75,7 +75,7 @@ sealed partial class ChatWindow
         var facts = SentientSystem.Facts;
         var table = new UiNode("ss-table") { Placement = new(UiLength.Fill, (Goods + 3) * (Line + 2)), Flow = UiFlow.Column, Gap = 2 };
         var columns = new UiNode("ss-cols") { Placement = new(UiLength.Fill, Goods * (Line + 2)), Flow = UiFlow.Row, Gap = 6 };
-        columns.Children.Add(GoodsColumn("ss-npc", facts.Of(_npc)?.Inventory ?? [], actions.Give, styles));
+        columns.Children.Add(GoodsColumn("ss-npc", facts.Of(_npc)?.Goods ?? [], actions.Give, styles));
         columns.Children.Add(GoodsColumn("ss-mine", facts.Of(_player)?.Inventory ?? [], actions.Take, styles));
         table.Children.Add(columns);
 
@@ -92,12 +92,16 @@ sealed partial class ChatWindow
         return table;
     }
 
+    /// <summary>One side's goods (a trader's whole shop stock), in a scroll view.</summary>
     UiNode GoodsColumn(string id, IReadOnlyList<CarriedItem> items, string action, Styles styles)
     {
-        var column = new UiNode(id) { Placement = new((Width - 20) / 2, UiLength.Fill), Flow = UiFlow.Column, Gap = 1 };
-        foreach (var (item, i) in items.Take((int)Goods).Select((x, i) => (x, i)))
-            column.Children.Add(Button($"{id}{i}", $"{item.Name} x{item.Count} ({item.Price} c.)", action, item.Name, styles.Button,
-                (Width - 20) / 2));
+        const float wide = (Width - 20) / 2, bar = 16;
+        var column = new UiNode(id, UiNodeKind.ScrollView) { Placement = new(wide, UiLength.Fill), Flow = UiFlow.Column, Gap = 1 };
+        foreach (var (item, i) in items.Select((x, i) => (x, i)))
+        {
+            string text = $"{item.Name} x{item.Count} ({item.Price} c.)";
+            column.Children.Add(Button($"{id}{i}", text, action, item.Name, styles.Button, wide - bar));
+        }
 
         return column;
     }

@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 namespace Meitou.SentientSands;
 
 /// <summary>
@@ -5,13 +7,54 @@ namespace Meitou.SentientSands;
 /// speaker's keys, the NPC's name, the popup's text, the <c>CHECK:</c> lines (<c>CATS side n</c>, <c>ITEM holder count name</c>,
 /// <c>ROOM holder count name</c>), <c>RESTOCK:</c> and the <c>BOX:</c> lines of a trade (<c>BOX: side text</c>). Accept checks that each side still
 /// holds its part and answers <c>/offer</c> with <c>accept</c> (or <c>failed</c>); Decline answers <c>decline</c>; <c>CMD: OFFER_GONE</c> closes it.
+/// The <c>/chat</c> answer's <c>offer</c> says a popup is due; the pipe drops a message no pipe instance takes in time, so a popup that does not
+/// come is asked for again with <c>/offer</c> <c>show</c> (the server resends it, or <c>OFFER_GONE</c>).
 /// </summary>
 sealed partial class ChatWindow
 {
+    /// <summary>How long the server stays quiet, after the answer or its last message, before a due popup is asked for again.</summary>
+    const long QuietMs = 10_000;
+
     sealed record OfferView(string Id, string Npc, string Text, IReadOnlyList<string> Checks, IReadOnlyList<string> PlayerBox,
         IReadOnlyList<string> NpcBox);
 
     OfferView? _offer;
+
+    /// <summary>A popup the last <c>/chat</c> answer announced, until it is answered or gone; whether it was asked for again; the time of the
+    /// server's last word (<see cref="_clock"/>).</summary>
+    bool _offerDue, _offerAsked;
+    long _heardMs;
+
+    /// <summary>The <c>/chat</c> answer: <c>"offer": true</c> when the reply holds an offer, whose popup comes through the pipe after its
+    /// lines.</summary>
+    void Answered(JsonElement? answer)
+    {
+        _heardMs = _clock.ElapsedMilliseconds;
+        if (answer is { ValueKind: JsonValueKind.Object } a && a.TryGetProperty("offer", out var offer) && offer.ValueKind == JsonValueKind.True)
+        {
+            (_offerDue, _offerAsked) = (true, false);
+        }
+    }
+
+    bool OfferMissing => _offerDue && _offer is null;
+
+    /// <summary>Each frame: a due popup that has not come once the server has been quiet for <see cref="QuietMs"/> is asked for again,
+    /// once.</summary>
+    void AwaitOffer()
+    {
+        if (!OfferMissing || _offerAsked || _clock.ElapsedMilliseconds - _heardMs < QuietMs) return;
+
+        _offerAsked = true;
+        ShowOffer();
+    }
+
+    void ShowOffer() => bridge.Request("/offer", new { answer = "show" }, null);
+
+    void OfferGone()
+    {
+        _offer = null;
+        _offerDue = false;
+    }
 
     void Offer(string rest)
     {
@@ -35,7 +78,7 @@ sealed partial class ChatWindow
         bridge.Request("/offer", new { id = offer.Id, answer, npc = offer.Npc, day = f.Day, hour = f.Hour, minute = f.Minute }, null);
         if (answer == "failed") Add(context.Tr("The deal fell through: a side no longer holds its part."));
 
-        _offer = null;
+        OfferGone();
     }
 
     /// <summary>Whether every CHECK line still holds (the player's cats; the items each holder carries; a trader's stock is not checked).</summary>

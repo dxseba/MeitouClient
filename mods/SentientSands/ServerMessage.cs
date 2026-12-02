@@ -86,9 +86,10 @@ static class ServerMessage
     /// <summary><c>[ACTION: NAME: args]</c> as its name and arguments.</summary>
     static (string Name, string Args)? Action(string text)
     {
+        // The last bracket: an item name can hold brackets of its own ("Armoured Rags (colored) [alt]", server chat/offers.py)
         int start = text.IndexOf("[ACTION:", StringComparison.Ordinal);
-        int end = start < 0 ? -1 : text.IndexOf(']', start);
-        if (end < 0) return null;
+        int end = start < 0 ? -1 : text.LastIndexOf(']');
+        if (end < start + 8) return null;
 
         string inner = text[(start + 8)..end].Trim();
         int colon = inner.IndexOf(':');

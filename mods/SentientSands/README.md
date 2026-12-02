@@ -10,8 +10,11 @@ then does anything answer.
   a follow order on your speaker (row 31, the player's Follow), which wins over its AI; closing the chat replaces it with a move to where it
   stands, unless an action has given it another order. Squad mates are not held. The order is saved with the NPC: a save made mid-chat
   keeps it following after a load until it is ordered otherwise.
-- **Barter table** (Barter in the window): click the NPC's goods and yours onto the table, set cats both ways; every line then carries the
-  table, and an agreed deal opens the **offer popup** (Accept checks each side still holds its part, Decline keeps talking).
+- **Deals**: a line marked `!` starts the server's action dialogue (`!b` barter, `!t` threaten, `!h` heal, `!l` liberate, `!r` recruit,
+  `!f` follow, `!d` dismiss, `!q` quest, `! text` lets the server pick, `!e` ends it); its replies show `[BARTER]` and the like.
+- **Barter table** (Barter in the window): click the NPC's goods (a trader's whole shop stock, scrolled) and yours onto the table, set cats
+  both ways; every line then carries the table and goes as a `!b` line ("How about this deal?" when empty), and an agreed deal opens the
+  **offer popup** (Accept checks each side still holds its part, Decline keeps talking).
 - **Trade** opens the game's trade window with the NPC.
 - **Actions** of the replies and deals: `JOIN_PARTY` (with its fee), `RELEASE_PRISONER`, `HIRE`, `END_HIRE`, `EXPIRE_HIRE`, `GIVE_CATS`,
   `TAKE_CATS`, `ADD_CATS`, `GIVE_ITEM`, `SELL_ITEM`, `TAKE_ITEM`, `BUY_ITEM`, `SPAWN_ITEM`, `RAISE_RELATION`, `ATTACK`, `FIRST_AID`,
@@ -44,6 +47,18 @@ then does anything answer.
   load or a respawn changes (player report: several bios of one character). Profiles made under the old keys stay in the campaign.
 - **Verified** (server `core/game.py` `is_player_faction`, `chat/prompts.py`): the server takes the player's faction from the lead's
   `faction` and matches squad members by that name or `factionID`. The port sends the player's rename there (the data's name is Nameless).
+- **Verified** (server `chat/offers.py` `goods`, `sells_stock`, `_acts`; decompile: the context writes `stock` with the item writer of
+  `inventory`): an NPC whose context has `stock` and that trades sells and buys only that stock (`SELL_ITEM` / `BUY_ITEM`), else what it
+  carries (`GIVE_ITEM` / `TAKE_ITEM`); a deal tag naming goods the NPC lacks is dropped ("made an offer it can't keep"). The port sends the
+  goods of an NPC's squad shop as `stock`; the first port sent none, so a shopkeeper offered only what it carried (player report: `[BARTER]`
+  replies with no deal).
+- **Verified** (server `core/pipe.py`, `chat/routes.py` `answer_offer`; decompile: `{"answer": "show"}` to `/offer` on a send): the server
+  drops a pipe message no pipe instance takes within 0.25 s; the `/chat` answer's `offer` says a popup is due, and `/offer` `show` sends it
+  again (or `CMD: OFFER_GONE`). The original asks when the player sends a line while the popup is missing.
+- **Verified** (decompile; server `chat/routes.py`): the barter window sends `!b ` and its text, "How about this deal?" when empty; an
+  unmarked line is plain chat, and the server makes a deal of the table only for a `BARTER` line.
+- **Observed** (a shop at The Hub): item names hold colons and brackets (`The Pacifier: Guidance For A Troublemaker`,
+  `Bolts [Regulars]`), so an action's count is after its last colon and the action ends at its last `]`.
 - **Unknown**: the original's `npc_id` scheme (`u:` uniques, `h:` others); the port sends `h:` with its own key, so uniques get no canon
   profile unless the server's `adopt_canon` maps a `template_id`. The `squad_jobs` of a context (the AI tasks of the squad's package) are not sent, so the server cannot tell a bar crowd and NPC-only
   radiant talks rarely start. `unique_states` is sent as none.
@@ -56,11 +71,15 @@ then does anything answer.
   there (`PopulationSystem.HoldPlatoon`, `SendPlatoon`) and the NPC walks there. First aid: `FirstAidOrder` on the player's character. Hire:
   `StartContract` (the hire package setting, Bodyguard by default). Release: the cage unlocks (`FixtureRegistry.SetLocked`), `GetOutOrder`,
   `FixtureRegistry.FreeSlave`.
-- Items move between inventories by shown name (a shop's stock for `SELL_ITEM` / `BUY_ITEM`); `SPAWN_ITEM` makes the record of that name.
+- Items move between inventories by shown name; a shop's goods (a building shop's stock containers, a squad shop's stock grid, without money
+  items) for `SELL_ITEM` / `BUY_ITEM`; a deal that moves fewer than it names says so on screen. `SPAWN_ITEM` makes the record of that name.
+- A due popup is also asked for (`show`) on its own after 10 s without a server message (port's choice).
 - Events come from `ICharacterDeathObserver`, `ICombatHitObserver` (one attack per pair and game hour) and a look every second at the
   characters near the lead; nothing they keep enters the world's state.
 
 ## Missing
 
 Nothing that needs an engine change. Not ported: the hub's settings page (the server's own dashboard does it), the cheat window, and the
-original's UI translation (`APPLY_TRANSLATION`; the port's texts go through the game's lookup). **Unknown**: not checked in game.
+original's UI translation (`APPLY_TRANSLATION`; the port's texts go through the game's lookup). **Observed** (a stand-in server sending the
+server's messages, the popup held back): a `!b` line from the table at a shop at The Hub carried its 28 goods as `stock`, the popup came
+on the `show` ask, and Accept took the cats and moved the goods out of the shop's containers. **Unknown**: not checked with the real server.
