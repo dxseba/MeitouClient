@@ -10,10 +10,13 @@ Port of *Kenshi Job Management (MCM fork)* (workshop 3818460323), a fork of Siri
   speeds back unless the player chose one meanwhile. Built from `UiNode`s in `UiSlots.Overlay`; steps run once a frame on the shown snapshot
   (`AddFrame`); the running world's `JobBoardSystem` (told by `IWorldReady`) marks a new world, which closes the window and drops its steps. No
   Harmony or reflection.
-- **JM button**: a HUD screen control just above the time panel (`TimeMoneyPanel`) at its right end, 0.6 of the panel's height tall and
-  40:26 wide, the original's `kjm-hud-icon.png` on it, so it follows the HUD's place and scale. Without that widget (an interface mod's
-  layout) there is none; the key still opens the window. **Observed** (new game on the 0.25.1 nightly, 1600 x 900 and 2560 x 1440): above
-  the Money / Day panel's right end at both sizes; a click opens the window. The original (**Verified**, decompile FUN_18005e910 /
+- **JM button**: a HUD screen control just above the speed buttons (`SpeedButtonsPanel`) at their left end, half the panel's height tall
+  and 40:26 wide, the original's `kjm-hud-icon.png` on it, so it follows the HUD's place and scale. Without that widget (an interface mod's
+  layout) there is none; the key still opens the window. **Verified** (`Kenshi_MainPanel.layout`, screen fractions): the outpost panel
+  (`TownPanel`, shown at an outpost or a town where the player rents) spans x 0.844–1, y 0.491–0.676, and the time panel starts at y 0.693,
+  so a button above the time panel was half under it (player report); the speed panel's left end (x 0.748) is clear of it. **Observed**
+  (new game on the 0.25.1 nightly, 1600 x 900, an outpost made where the squad stood): the panel at x 1350–1600, y 441–605, the button at
+  x 1198–1250, y 575–609, fully shown. The original (**Verified**, decompile FUN_18005e910 /
   FUN_18005eb70) adds `KJM_HudJobManagerButton` (skin `Kenshi_Button1`, caption "JM", the `KJM_ToolTip` tooltip) beside a HUD widget it
   reaches through KenshiLib's `gui` (+0x10, +400, +0x70): a square as tall as that widget at its right end, the widget narrowed by that height
   + 2 (only while 40 pixels of it stay). **Unknown**: which HUD widget that is.
