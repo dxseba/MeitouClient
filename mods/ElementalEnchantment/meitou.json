@@ -3,5 +3,5 @@
   "apiVersion": 2,
   "assemblies": ["ElementalEnchantment.dll"],
   "entry": "Meitou.ElementalEnchantment.ElementalEnchantmentMod",
-  "gameVersion": ">=0.22.2"
+  "gameVersion": ">=0.25.0"
 }

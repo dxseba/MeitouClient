@@ -22,11 +22,11 @@ sealed record EnchantView(bool Player, bool Able, Element Main, Element Second, 
 }
 
 /// <summary>
-/// The enchantments of the world: each player character's profile (keyed by lasting id, saved), the bosses' fixed ones (by CHARACTER record, from the optional bosses.json),
+/// The enchantments of the world: each player character's profile (keyed by lasting id, saved in the sidecar and on its STATS record), the bosses' fixed ones (by CHARACTER record, from the optional bosses.json),
 /// the blows' bonuses and the ward's protection (<see cref="ICombatHitFilter"/>), the speed bonuses (<see cref="ICombatSpeedFilter"/>, a pure
 /// read on any thread) and the experience of landed hits (<see cref="ICombatHitObserver"/>, applied in the serial slow step).
 /// </summary>
-sealed class ElementSystem(EnchantSettings settings, ModSkill skill)
+sealed partial class ElementSystem(EnchantSettings settings, ModSkill skill)
     : ICombatHitFilter, ICombatHitObserver, ICombatSpeedFilter, IModSaveData
 {
     #region State
@@ -78,6 +78,7 @@ sealed class ElementSystem(EnchantSettings settings, ModSkill skill)
 
         foreach (var id in _trained) Train(world, id);
         _trained.Clear();
+        StoreFields(world);
 
         if (world.Tick % 15 != 0 && !changed) return;
 
@@ -162,7 +163,8 @@ sealed class ElementSystem(EnchantSettings settings, ModSkill skill)
     }
 
     /// <summary>
-    /// Every player character without a profile gets one (its lasting id given), rolled as the original rolls a recruit's.
+    /// Every player character without a profile gets one (its lasting id given): the one its STATS record holds (an import, or a save without
+    /// the sidecar's entry), else rolled as the original rolls a recruit's.
     /// </summary>
     void GiveProfiles(World world)
     {
@@ -172,8 +174,9 @@ sealed class ElementSystem(EnchantSettings settings, ModSkill skill)
             if (!table.Next[slot].Alive || table.Cold(slot) is not { IsPlayer: true } cold) continue;
             if (!cold.LastingId.IsNone && _profiles.ContainsKey(cold.LastingId.Value)) continue;
 
-            ulong lasting = world.LastingIds.GetOrGive(table.IdOf(slot)).Value;
-            var profile = Profile.Roll(lasting, settings.RecruitChance);
+            var id = table.IdOf(slot);
+            ulong lasting = world.LastingIds.GetOrGive(id).Value;
+            var profile = Saved(world, id) ?? Profile.Roll(lasting, settings.RecruitChance);
             _profiles[lasting] = profile;
             if (cold.Stats is { } stats) skill.Set(stats, Shown(profile));
         }
@@ -358,6 +361,7 @@ sealed class ElementSystem(EnchantSettings settings, ModSkill skill)
         if (version is not (1 or 2)) return;
 
         _profiles.Clear();
+        _written.Clear();
         for (int i = reader.ReadInt32(); i > 0; i--)
         {
             ulong id = reader.ReadUInt64();

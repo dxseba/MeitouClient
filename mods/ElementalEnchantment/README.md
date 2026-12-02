@@ -10,7 +10,12 @@ particles load when that mod is enabled beside this one.
   secondary unlike it 0.25 at 50, then 0.35 / 0.45 / 0.55 / 0.65 by decade and 0.75 at 100. The stats window's *Elemental Enchantment* skill
   (this port's) shows the level and the way to the next. When something else sets that line (the debug menu's Edit characters window),
   the port takes its value as the level within 15 ticks. The debug menu's "every stat 100" leaves code-mod skills alone, so it does not
-  change the level. Kept by lasting id in the sidecar (version 2; a version 1 save's active element becomes the main one).
+  change the level. Kept by lasting id in the sidecar (version 2; a version 1 save's active element becomes the main one), and each player
+  character's also on its STATS record in the save (`World.SaveFields`: `ee profile` = 1, `ee xp`, `ee carry`, `ee main`, `ee second`,
+  `ee favoured`, `ee flags`), which an import keeps when it drops the sidecar and the lasting ids: a character met without a profile takes
+  its record's before any roll (**Verified**: a new game's character saved, then imported, kept its experience and favoured element). A save
+  made before these fields must be loaded and saved once before it is imported. The original keeps its state in the save as well
+  (**Observed**, decompile FUN_18000f880 / FUN_18000f8f0: a `SB_Affinity` block with one `SB_Data` entry of three 32-bit values).
 - **Window** (**Verified**, decompile of the current plugin: FUN_180010ea0 layout, FUN_1800120a0 texts, FUN_180012a80 effect lines,
   FUN_1800134c0 radar, FUN_1800148f0 figure; **Observed**, a Workshop screenshot of the original in Japanese):
   - The ENCHANTMENT button sits inside the stats window under the attributes, at (15, 260), 170 by 26 (shrunk in a stats window under 460
