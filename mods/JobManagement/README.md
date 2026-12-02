@@ -6,10 +6,17 @@ Port of *Kenshi Job Management (MCM fork)* (workshop 3818460323), a fork of Siri
 - **Window**: the window key (a key action, *Job Management window* on the Controls page; its default is the fork's `Hotkey`, a free-text
   setting read at start: a key name with optional `CTRL+`, `ALT+`, `SHIFT+`, default `CTRL+J`, `NONE` for none, as a chord, which fires before
   the game's own binding of the key, e.g. the Rescue key's second binding J; a key the page keeps, such as F6 or Escape, falls back to Ctrl+J) or the **JM** button
-  under the time panel (overlay, left 486, top 44). Opening holds the pause (`context.Interface.HoldPause()`); Close releases it, which puts the
+  (see the next item). Opening holds the pause (`context.Interface.HoldPause()`); Close releases it, which puts the
   speeds back unless the player chose one meanwhile. Built from `UiNode`s in `UiSlots.Overlay`; steps run once a frame on the shown snapshot
   (`AddFrame`); the running world's `JobBoardSystem` (told by `IWorldReady`) marks a new world, which closes the window and drops its steps. No
   Harmony or reflection.
+- **JM button**: a HUD screen control just above the time panel (`TimeMoneyPanel`) at its right end, 0.6 of the panel's height tall and
+  40:26 wide, the original's `kjm-hud-icon.png` on it, so it follows the HUD's place and scale. Without that widget (an interface mod's
+  layout) there is none; the key still opens the window. **Observed** (new game on the 0.25.1 nightly, 1600 x 900 and 2560 x 1440): above
+  the Money / Day panel's right end at both sizes; a click opens the window. The original (**Verified**, decompile FUN_18005e910 /
+  FUN_18005eb70) adds `KJM_HudJobManagerButton` (skin `Kenshi_Button1`, caption "JM", the `KJM_ToolTip` tooltip) beside a HUD widget it
+  reaches through KenshiLib's `gui` (+0x10, +400, +0x70): a square as tall as that widget at its right end, the widget narrowed by that height
+  + 2 (only while 40 pixels of it stay). **Unknown**: which HUD widget that is.
 - **Squad Jobs**: every player squad as a group, the original's header "[-]  {squad}  |  Members: {n}" ([+] while closed; a click opens or
   closes it); the game's current squad is marked CURRENT SQUAD and is the one open when the window opens (the others closed; toggles kept until
   it closes). An open group lists each member's jobs in priority order. A job and the companion the engine added after it (152+124, 148+106,

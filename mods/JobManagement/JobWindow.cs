@@ -63,6 +63,7 @@ public sealed partial class JobWindow(JobSettings settings, Func<long> tick, Act
         _dragAction = registration.RegisterAction("drag", Drag);
         _wheelAction = registration.RegisterAction("wheel", Wheel);
         registration.Contribute(UiSlots.Overlay, Build, order: 60);
+        RegisterHudButton(registration);
         registration.AddKeyInput(KeyInput);
     }
 
@@ -124,9 +125,13 @@ public sealed partial class JobWindow(JobSettings settings, Func<long> tick, Act
         _board = board;
     }
 
+    /// <summary>The JM button's click (<see cref="HudButton"/>), outside the overlay's per-frame clicks.</summary>
+    const string ToggleKey = "toggle";
+
     void Click(string key)
     {
-        if (_clicks.TryGetValue(key, out var action)) action();
+        if (key == ToggleKey) Toggle();
+        else if (_clicks.TryGetValue(key, out var action)) action();
     }
 
     /// <summary>A button: its click runs <paramref name="onClick"/> (looked up by <paramref name="key"/> when clicked).</summary>

@@ -85,7 +85,7 @@ public sealed partial class JobWindow
         _waitFrames = 0;
     }
 
-    /// <summary>The overlay: the JM button and, while open, the window.</summary>
+    /// <summary>The overlay: the window while open (the JM button is on the HUD, <see cref="HudButton"/>).</summary>
     UiNode Build(UiFrameContext frame)
     {
         _clicks.Clear();
@@ -97,23 +97,6 @@ public sealed partial class JobWindow
         }
 
         var root = new UiNode("jm") { Placement = UiPlacement.Fill, Pickable = false };
-        if (settings.ShowButton)
-        {
-            _clicks["toggle"] = Toggle;
-            var toggle = new UiNode("jm-toggle", UiNodeKind.Button)
-            {
-                Placement = new(40, 26, Left: 486, Top: 44), Text = icons.Hud is null ? "JM" : "",
-                Style = _open ? _styles!.Selected : _styles!.Button, Action = _clickAction, Argument = "toggle",
-            };
-            if (icons.Hud is { } hud)
-            {
-                var picture = new UiNode("jm-toggleicon", UiNodeKind.Image) { Placement = new(22, 22, Left: 9, Top: 2), Image = hud, Pickable = false };
-                toggle.Children.Add(picture);
-            }
-
-            root.Children.Add(toggle);
-        }
-
         if (_open && _snapshot is { } snapshot) root.Children.Add(Window(frame.Viewport, snapshot));
         return root;
     }
