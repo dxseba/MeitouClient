@@ -165,12 +165,18 @@ records, 139 `nitoryu ...` settings on GLOBAL CONSTANTS, the Pair Training Dummi
 - `Meitou.Game.Rendering.Characters.CharacterContent.AddSway` (prefix): the held blade stays out of the optional gear sway.
 - `Meitou.Simulation.Bodies.HudTips.Lines` (postfix): `panel_pair_bonus=0`.
 - By reflection, not patched: `CombatSystem.Eff`, `CombatTuning.Gap`, `XpService.ContinuousRate`.
-- Registration surface: the data phase, `AddSkill`, `AddSystem` (`ICombatHitFilter`, `ICombatDefenceFilter`, `ICombatSpeedFilter`,
-  `IExperienceFilter`, `ICombatDefenceObserver`, `ICombatHitObserver`, `IWorldReady`), stat modifiers, character save fields, `AddKeyAction`,
+- Registration surface: the data phase, `AddSkill`, `AddSystem` (`nitoryu` at the end: `ICombatDefenceFilter`, `ICombatSpeedFilter`,
+  `IExperienceFilter`, `ICombatDefenceObserver`, `ICombatHitObserver`, `IWorldReady`; `nitoryu-blows` after the combat systems:
+  `ICombatHitFilter`), stat modifiers, character save fields, `AddKeyAction`,
   `AddSettings`, `AddFrame` and `AddUi` (screen controls and overrides on the stats window, the HUD's portraits and item cells; overlay
   images; `UiNode.Tooltip`), `AddTranslations`, `DialogueSystem.Say`, `world.Post`, `IModDependents`.
 
 ## Port choices
+
+- The blow filter is a system of its own after the combat systems, so it runs before every other mod's system at the end: a second-blade
+  blow takes the second weapon's packet whole, and another mod's additions to the blow (the Elemental Enchantment port's element bonus and
+  ward) must come after it, whatever the order in `mods.cfg`. **Observed** (sandbox, Elemental listed first): its Fire bonus was added to
+  every second-blade blow. With that port, the second blade also gives off the element's systems and trail (its README "Second blade").
 
 - The engine's fighter keeps only the back section's first weapon; the port builds the second as the engine builds the first (level x 0.01,
   maker, material). The engine hangs it at `back2` as its one sheathed mesh, with no drawn set, so the second blade's look swaps that mesh

@@ -13,7 +13,7 @@ namespace Meitou.Nitoryu;
 /// (speed filter), the Dual Wielding experience (experience filter), and the block, flow and riposte bookkeeping (defence and hit observers).
 /// Each writes only the state of the character whose step it runs in.
 /// </summary>
-sealed partial class NitoryuSystem : ICombatHitFilter, ICombatDefenceFilter, ICombatSpeedFilter, IExperienceFilter, ICombatDefenceObserver,
+sealed partial class NitoryuSystem : ICombatDefenceFilter, ICombatSpeedFilter, IExperienceFilter, ICombatDefenceObserver,
     ICombatHitObserver
 {
     CombatConstants? _constants;
@@ -27,7 +27,7 @@ sealed partial class NitoryuSystem : ICombatHitFilter, ICombatDefenceFilter, ICo
     /// <summary>
     /// A dual fighter's blow: the impacts of the pair's moves with <c>limb</c> 0 (the left arm) take the second weapon's own packet (its damage,
     /// bleeding, armour penetration, race multipliers) times the off-hand damage curve by Path and the WEAPON's <c>nitoryu off hand damage</c>;
-    /// every blow's cut counts Dexterity +12 % (+12 % more in flow).
+    /// every blow's cut counts Dexterity +12 % (+12 % more in flow). Asked through <see cref="NitoryuBlows"/>, ahead of the other mods' filters.
     /// </summary>
     public void HitLanding(World world, ref PendingHit hit)
     {

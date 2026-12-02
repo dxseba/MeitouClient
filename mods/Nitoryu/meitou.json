@@ -4,5 +4,5 @@
   "apiVersion": 2,
   "assemblies": ["Nitoryu.dll"],
   "entry": "Meitou.Nitoryu.NitoryuMod",
-  "gameVersion": ">=0.24.5"
+  "gameVersion": ">=0.25.0"
 }

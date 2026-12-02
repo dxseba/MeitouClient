@@ -30,7 +30,7 @@ public sealed class NitoryuMod : IMod, IModDataPhase, INitoryuApi, IModDependent
         var pairs = new Pairs(context.Data, context.Population.Combat, config);
         var session = new NitoryuSession(config, pairs, new NpcRules(context.Data, config), skill, context.RngPurpose,
             context.Population, context.Data, Settings, context.Log, context.Tr, text, bridge);
-        context.AddSystem("nitoryu", _ => new NitoryuSystem(session), SystemAnchor.End);
+        AddSystems(context, session);
         AddHotkey(context, config);
 
         AttackChoice.Patch(context);
@@ -41,6 +41,22 @@ public sealed class NitoryuMod : IMod, IModDataPhase, INitoryuApi, IModDependent
         Addons.Enabled = config.AddonsOn;
         AddInterface(context, session, skill);
         context.Log($"Nitoryu initialized ({(ini is null ? "no Nitoryu.ini: the data's settings" : "Nitoryu.ini read")})");
+    }
+
+    /// <summary>
+    /// The mod's system at the end, and its blow filter after the combat systems (<see cref="NitoryuBlows"/>). The filter's factory runs right
+    /// after the system's in each world (factories run in registration order) and takes that world's system.
+    /// </summary>
+    static void AddSystems(ModContext context, NitoryuSession session)
+    {
+        NitoryuSystem? built = null;
+        context.AddSystem("nitoryu", _ => built = new NitoryuSystem(session), SystemAnchor.End);
+        context.AddSystem("nitoryu-blows", _ =>
+        {
+            var system = built;
+            built = null;
+            return system is null ? null! : new NitoryuBlows(system);
+        }, SystemAnchor.AfterPart(StandardParts.Combat));
     }
 
     /// <summary>The original's texts in the player's language, with <c>Nitoryu.ini</c>'s own <c>[Stats]</c> texts over them.</summary>
