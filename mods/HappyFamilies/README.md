@@ -21,8 +21,8 @@ as data from the original, a required item.
 - **Growing up:** over 10 game days its child sliders (height, build, head; Shek have their own table) move to its mixed adult values, drawn
   again each 1% (`CharacterEditing.Apply` as a recruit's edit), and each body part's maximum health rises from 0.3 to 1 times the parents'
   average for that part (`IPartMaxFilter`), kept after it grows up.
-- **Family tree** (`AddKeyAction`, default F): a 600 x 150 window at the top left, "Family Tree of <name>", Father / Mother (" (Dead)" once gone,
-  "Unknown" for none), "Children: ..." or "No Children."; it follows the selected player character; F or X closes it. Texts go through
+- **Family tree** (`AddKeyAction`, default Shift+F): a 600 x 150 window at the top left, "Family Tree of <name>", Father / Mother (" (Dead)" once gone,
+  "Unknown" for none), "Children: ..." or "No Children."; it follows the selected player character; the key or X closes it. Texts go through
   `context.Tr`.
 - **Saved** in the mod's save data (`IModSaveData`, by lasting id): lineages, pregnancies and failed-try waits; all of it, and the roll
   counter, is in the state hash (`IStateHashed`, id and key order).
@@ -72,7 +72,9 @@ as data from the original, a required item.
   matched); a parent not found keeps its name and shows " (Dead)". `WHENADULT_LIMB_<k>` keys are taken as positions in the body's part list,
   1-based when the lowest is 1 (**Unknown**: the binding's key type).
 - Randomness is `Rng.Hash` on the world seed (deterministic).
-- F may be taken by a game binding: then the default is left out (log line) and the key is bound on the Controls page.
+- The original's key is F, which the game already binds (focus character, and the free camera's down): Meitou leaves out a mod default
+  another action holds (**Observed**: "family-tree default F is MoveDown's; left out", so the window had no key, a player's report). The port's
+  default is Shift+F; a mod's chord takes its key while held, so the game's F does not fire with it. Rebind it on the Controls page.
 
 - **Replaces the original's script** (`replacesScripts`): while the port is loaded, Meitou's KenshiLua host does not run `BaseScript.lua`;
   `HappyFamilies.mod` still loads. Before this both ran: two pregnancy systems and two F windows, and the host's per-frame world scan

@@ -6,7 +6,7 @@ namespace Meitou.HappyFamilies;
 
 /// <summary>
 /// The original's family window (600 x 150 at the screen's top left, caption "Family Tree of &lt;name&gt;"): the father on the left half, the
-/// mother on the right, the children below. It follows the selected player character while open; its key (F by default) or its close button
+/// mother on the right, the children below. It follows the selected player character while open; its key (Shift+F by default) or its close button
 /// shuts it.
 /// </summary>
 sealed class FamilyWindow(ModContext context) : IUiExtension
