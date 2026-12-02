@@ -12,8 +12,10 @@ namespace Meitou.ElementalEnchantment;
 /// systems instead (<see cref="EffectAnchor.Bone"/> on <c>Bip01 R Hand</c> and <c>Bip01 L Hand</c>). The size by level is the original's 0.8 to
 /// 1.15, times 1.3 for 0.18 s after the character lands a hit. From level 20, with *Weapon trails* on, an armed character swinging leaves the
 /// original's trail (<c>EE_Trail</c>) from a point on its blade (<see cref="ModContext.KeepTrail"/>). Without the original mod's particles, base-game
-/// stand-ins in the element's colour. Players and the enchanted bosses alike; run once a frame (<see cref="ModContext.AddFrame"/>), renewed once a
-/// second or when a flare starts or ends. The <c>Blade tint</c> setting also tints the blade (<see cref="ModContext.Glow"/>).
+/// stand-ins in the element's colour. A second blade held drawn (Nitoryu's, <see cref="EffectAnchor.OnBlade"/>) gives off the same systems and
+/// trail, as the original's attach hook takes every blade on the hand bones (README "Looks"). Players and the enchanted bosses alike; run once a
+/// frame (<see cref="ModContext.AddFrame"/>), renewed once a second, or when a flare starts or ends or a second blade shows or goes. The
+/// <c>Blade tint</c> setting also tints the blade (<see cref="ModContext.Glow"/>; every held blade).
 /// </summary>
 sealed class WeaponAura(ModContext context, EnchantSettings settings)
 {
@@ -44,14 +46,24 @@ sealed class WeaponAura(ModContext context, EnchantSettings settings)
     /// <summary>The hand bones of the game's rigs.</summary>
     const string RightHand = "Bip01 R Hand", LeftHand = "Bip01 L Hand";
 
+    /// <summary>The held blade a second blade is (<see cref="EffectAnchor.OnBlade"/>).</summary>
+    const int SecondBlade = 1;
+
     /// <summary>
-    /// The effects kept at the last renewal, by character and place (main blade, secondary blade, each hand's main and secondary): the effect, the
-    /// anchor without its size (what the effect is kept by) and the anchor it was last kept with.
+    /// The effects kept at the last renewal, by character and place (main blade, secondary blade, each hand's main and secondary, then the
+    /// second blade's main and secondary): the effect, the anchor without its size (what the effect is kept by) and the anchor it was last kept
+    /// with.
     /// </summary>
     readonly Dictionary<(CharacterId Character, int Place), (string Effect, EffectAnchor Key, EffectAnchor Anchor)> _kept = [];
 
-    /// <summary>The characters whose blade is tinted, and those leaving a trail.</summary>
-    readonly HashSet<CharacterId> _tinted = [], _trailing = [];
+    /// <summary>The characters whose blade is tinted.</summary>
+    readonly HashSet<CharacterId> _tinted = [];
+
+    /// <summary>The blades leaving a trail, by character and blade.</summary>
+    readonly HashSet<(CharacterId Character, int Blade)> _trailing = [];
+
+    /// <summary>The armed enchanted characters drawn with a second blade, as of the last frame.</summary>
+    readonly HashSet<CharacterId> _seconds = [];
 
     /// <summary>When each character's hit flare ends (a <see cref="Stopwatch"/> timestamp).</summary>
     readonly Dictionary<CharacterId, long> _flares = [];
@@ -78,14 +90,39 @@ sealed class WeaponAura(ModContext context, EnchantSettings settings)
             if (end <= now) _flares.Remove(id);
         }
 
-        bool flaresChanged = !_flaring.SetEquals(_flares.Keys);
-        if (!flaresChanged && _lastRenew != 0 && Stopwatch.GetElapsedTime(_lastRenew, now).TotalSeconds < RenewSeconds) return;
+        bool changed = !_flaring.SetEquals(_flares.Keys) | SecondsChanged();
+        if (!changed && _lastRenew != 0 && Stopwatch.GetElapsedTime(_lastRenew, now).TotalSeconds < RenewSeconds) return;
 
         _lastRenew = now;
         _flaring.Clear();
         _flaring.UnionWith(_flares.Keys);
         Renew(frame.Snapshot);
     }
+
+    /// <summary>
+    /// Gathers the armed enchanted characters drawn with a second blade now (<see cref="ModContext.DrawnAt"/>); true when they changed.
+    /// </summary>
+    bool SecondsChanged()
+    {
+        var now = new HashSet<CharacterId>();
+        if (settings.Enabled && ElementalEnchantmentMod.Running?.View is { } view)
+        {
+            foreach (var (id, shown) in view)
+            {
+                if (!Shows(shown) || shown.Unarmed) continue;
+                if (context.DrawnAt(EffectAnchor.Weapon(id).OnBlade(SecondBlade)) is not null) now.Add(id);
+            }
+        }
+
+        if (_seconds.SetEquals(now)) return false;
+
+        _seconds.Clear();
+        _seconds.UnionWith(now);
+        return true;
+    }
+
+    /// <summary>Whether the character's elements show: it has elemental ability and a main element.</summary>
+    static bool Shows(EnchantView shown) => shown.Able && shown.Main != Element.None;
 
     /// <summary>Keeps every enchanted character's effects and trails and stops the ones no longer wanted.</summary>
     void Renew(WorldSnapshot snapshot)
@@ -96,7 +133,7 @@ sealed class WeaponAura(ModContext context, EnchantSettings settings)
         {
             foreach (var (id, shown) in view)
             {
-                if (shown.Able && shown.Main != Element.None) Want(wanted, id, shown);
+                if (Shows(shown)) Want(wanted, id, shown);
             }
         }
 
@@ -106,7 +143,8 @@ sealed class WeaponAura(ModContext context, EnchantSettings settings)
     }
 
     /// <summary>
-    /// The effects a character should show: blade systems when armed, hand systems when unarmed, the secondary's beside the main's.
+    /// The effects a character should show: blade systems when armed (on a second blade too), hand systems when unarmed, the secondary's beside
+    /// the main's.
     /// </summary>
     void Want(Dictionary<(CharacterId, int), (string, EffectAnchor, Vector3?)> wanted, CharacterId id, EnchantView shown)
     {
@@ -118,6 +156,8 @@ sealed class WeaponAura(ModContext context, EnchantSettings settings)
             if (!shown.Unarmed)
             {
                 wanted[(id, i)] = Pick(Blade(elements[i]), EffectAnchor.Weapon(id).Sized(size), elements[i]);
+                if (_seconds.Contains(id))
+                    wanted[(id, 6 + i)] = Pick(Blade(elements[i]), EffectAnchor.Weapon(id).OnBlade(SecondBlade).Sized(size), elements[i]);
                 continue;
             }
 
@@ -158,28 +198,33 @@ sealed class WeaponAura(ModContext context, EnchantSettings settings)
 
     /// <summary>
     /// The original's weapon trail on every armed enchanted character of level 20 or more while it swings (<see cref="CharacterSnapshot.Attacking"/>,
-    /// the original's "while attacking"), while the setting is on: a ribbon from one point on the blade in the main element's colour, fading out
-    /// behind; stopped otherwise.
+    /// the original's "while attacking"), while the setting is on: a ribbon from one point on the blade (and on a second blade) in the main
+    /// element's colour, fading out behind; stopped otherwise.
     /// </summary>
     void Trails(WorldSnapshot snapshot, IReadOnlyDictionary<CharacterId, EnchantView>? view)
     {
-        var trailing = new HashSet<CharacterId>();
+        var trailing = new HashSet<(CharacterId, int)>();
         if (settings.Enabled && settings.Trails && view is not null)
         {
             var fighting = snapshot.Characters.Where(c => c.Attacking).Select(c => c.Id).ToHashSet();
             foreach (var (id, shown) in view)
             {
-                if (!shown.Able || shown.Main == Element.None || shown.Unarmed || shown.Level < TrailLevel || !fighting.Contains(id)) continue;
-                if (context.KeepTrail(TrailAnchor(id), TrailOf(shown.Main), TrailKeepSeconds)) trailing.Add(id);
+                if (!Shows(shown) || shown.Unarmed || shown.Level < TrailLevel || !fighting.Contains(id)) continue;
+
+                int blades = _seconds.Contains(id) ? 2 : 1;
+                for (int blade = 0; blade < blades; blade++)
+                {
+                    if (context.KeepTrail(TrailAnchor(id, blade), TrailOf(shown.Main), TrailKeepSeconds)) trailing.Add((id, blade));
+                }
             }
         }
 
-        foreach (var id in _trailing.Except(trailing).ToArray()) context.StopTrail(TrailAnchor(id));
+        foreach (var (id, blade) in _trailing.Except(trailing).ToArray()) context.StopTrail(TrailAnchor(id, blade));
         _trailing.Clear();
         _trailing.UnionWith(trailing);
     }
 
-    static EffectAnchor TrailAnchor(CharacterId id) => EffectAnchor.Weapon(id, new(0, TrailPoint, 0));
+    static EffectAnchor TrailAnchor(CharacterId id, int blade) => EffectAnchor.Weapon(id, new(0, TrailPoint, 0)).OnBlade(blade);
 
     /// <summary>
     /// The trail's look for an element: the original's material and colour, its alpha and fade; a camera-facing ribbon (the width is the

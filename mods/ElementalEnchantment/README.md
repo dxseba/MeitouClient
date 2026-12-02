@@ -102,6 +102,12 @@ particles load when that mod is enabled beside this one.
   `kenshi_sparks`, `kenshi_smoke3_small`, `kenshi_light_dust_particles1`; impacts `small- fire2_torch`, `small- sparks1`,
   `small- smoke3_small`, `Dustkick01`, `Footsplashes01`; **Verified** base-game with `meitou-tools record` and `particles effects`).
   *Blade tint* (off; this port's own) also tints the blade.
+- **Second blade** (**Verified**, decompile FUN_180001490, the original's hook on attaching a mesh to a bone): it tracks every mesh attached
+  to `Bip01 Prop1` or `Bip01 Prop2`, and to `Bip01 L Hand` when the mesh's name has `_bare`, `katana`, `sword`, `sabre` or `blade` (where
+  Nitoryu hangs its second blade), never one whose name has `sheath`, `crossbow`, `arcane_focus` or `holster`, and gives each tracked blade
+  the blade systems and the trail. Port: a second blade drawn held (`EffectAnchor.OnBlade(1)`; the Nitoryu port's) gets the same systems and
+  trail, and *Blade tint* tints every held blade. **Observed** (sandbox fight with both ports, a Fire / Lightning fighter at level 100):
+  the systems kept on both blades at separate points, fire visible on the blades.
 - **Verified** (decompiled DLL and the constants read from it): every formula and number above, the visual table (hand, blade, impact and bolt systems per element; Fire's bolt is `SB_Prototype_HandFire`), the settings' keys and
   defaults (`ExperienceMultiplier` 1, in tenths up to 20; `EffectMultiplier` 1 up to 5; `ShowWeaponTrails` and `ShowImpactEffects` on;
   `AllAptitudes100` off; `RecruitAbilityStep` 10 = 100%; `ResonanceMultiplier` 1; `DeviceDefensePercent` 10 up to 30; `ShowDeviceEffects` on;
@@ -109,9 +115,10 @@ particles load when that mod is enabled beside this one.
 - **Verified** (decompiled DLL): the reload and bolt factors and their 1..2 window; the trail's material, colours, alpha 0.28 and fade 0.59 a
   second, level 20 and "while attacking".
 - **Trail point** (**Verified**, decompile FUN_18000c350): the ribbon's one node sits along the weapon's +Y at (L s + 0.98 L) / 2 - 5 from
-  its origin, L the weapon's length, s 0.12 or 0.45 by a per-slot flag. Port: (0.12 + 0.98) / 2 of the weapon (8.5 units = its length,
-  so about 4.7); **Unknown**: the flag's meaning (0.12 taken), the - 5 (needs the length in world units) and the ribbon's width (the
-  engine's default 2).
+  its origin, L the weapon's length, s 0.45 for a mesh whose name has `polearm` or `spear`, else 0.12 (the attach hook's flag, FUN_180001490;
+  the blade node of FUN_18000c8b0 uses the same point; constants read from the DLL). Port: (0.12 + 0.98) / 2 of the weapon for every weapon
+  (8.5 units = its length, so about 4.7); **Unknown**: the - 5 (needs the length in world units) and the ribbon's width (the engine's
+  default 2).
 - **Translations** (read at start from the installed original; nothing shipped):
   - The plugin's interface texts (**Observed**, the bytes of the Workshop build and the decompile's lookups FUN_180010720/FUN_180010740):
     tables of rows, one row a language (a pointer to its locale code, then one pointer per text, English first; en_GB, ja_JP, ko_KR,
