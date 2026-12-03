@@ -1,9 +1,9 @@
 # Sentient Sands Rebirth
 
 Port of the in-game side of *Sentient Sands Rebirth* (Workshop 3819590113), from its DLL (`SentientSands.dll`, Ghidra decompile: strings and
-the request builders) and its server's Python sources (read as text, never run). The original is a required item: its
-`SentientSandsRebirth.mod` and its server. **The port never starts the server**: the player starts the original's server themselves, and only
-then does anything answer.
+the request builders) and its server's Python sources (read as text; tests run a scratch copy with a scripted model). The original is a
+required item: its `SentientSandsRebirth.mod` and its server. **The port never starts the server**: the player starts the original's server
+themselves, and only then does anything answer.
 
 - **Chat** (`\`): a window on the character under the pointer (an NPC or a squad mate) within 300 of your selected character, else on the NPC
   nearest it; Enter or Send posts the line to `/chat`; the replies come back as speech bubbles and in the window. While you talk an NPC holds
@@ -57,6 +57,10 @@ then does anything answer.
   again (or `CMD: OFFER_GONE`). The original asks when the player sends a line while the popup is missing.
 - **Verified** (decompile; server `chat/routes.py`): the barter window sends `!b ` and its text, "How about this deal?" when empty; an
   unmarked line is plain chat, and the server makes a deal of the table only for a `BARTER` line.
+- **Verified** (decompile: the plugin's hook on `PlayerInterface::update` drains the pipe's messages every frame, before its one pause check,
+  which stops only the radiant clock): the original shows lines and runs actions while the game is paused. The port's chat commands are
+  paused commands (`IPausedCommand`, docs/modding.md "Commands while paused"); before, they waited for the next tick, so a deal accepted
+  while paused moved nothing until the game ran (player report: `[BARTER]` replies, no transaction).
 - **Observed** (a shop at The Hub): item names hold colons and brackets (`The Pacifier: Guidance For A Troublemaker`,
   `Bolts [Regulars]`), so an action's count is after its last colon and the action ends at its last `]`.
 - **Unknown**: the original's `npc_id` scheme (`u:` uniques, `h:` others); the port sends `h:` with its own key, so uniques get no canon
@@ -80,6 +84,7 @@ then does anything answer.
 ## Missing
 
 Nothing that needs an engine change. Not ported: the hub's settings page (the server's own dashboard does it), the cheat window, and the
-original's UI translation (`APPLY_TRANSLATION`; the port's texts go through the game's lookup). **Observed** (a stand-in server sending the
-server's messages, the popup held back): a `!b` line from the table at a shop at The Hub carried its 28 goods as `stock`, the popup came
-on the `show` ask, and Accept took the cats and moved the goods out of the shop's containers. **Unknown**: not checked with the real server.
+original's UI translation (`APPLY_TRANSLATION`; the port's texts go through the game's lookup). **Observed** (a scratch copy of the real
+server, its model a script that agrees; a new game on the 0.25.1 nightly, a shop at The Hub with 28 goods): a `!b` chat line and a barter
+table deal each opened the popup, and Accept took 50 cats and moved a Water Jug out of the shop's containers, running and paused; a stand-in
+server that held the popup back got it on the `show` ask. **Unknown**: real models' replies (a malformed deal tag is the server's to drop).

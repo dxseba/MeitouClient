@@ -11,29 +11,30 @@ using TaskType = Meitou.Data.Gameplay.Ai.TaskType;
 namespace Meitou.SentientSands;
 
 /// <summary>A line the server sends for <see cref="Speaker"/> (a bubble; empty text ends the "...").</summary>
-public sealed record ChatLine(CharacterId Speaker, string Text) : SimCommand;
+public sealed record ChatLine(CharacterId Speaker, string Text) : SimCommand, IPausedCommand;
 
 /// <summary>A server notice for the top of the screen.</summary>
-public sealed record ChatNotice(string Text) : SimCommand;
+public sealed record ChatNotice(string Text) : SimCommand, IPausedCommand;
 
 /// <summary>
 /// An action the server's reply carries for <see cref="Npc"/> toward the player's <see cref="Player"/> (<c>[ACTION: NAME: args]</c>);
 /// <see cref="Holder"/> is the squad mate after the label's <c>&gt;</c> (none: the player's speaker).
 /// </summary>
-public sealed record ChatAction(CharacterId Npc, CharacterId Player, string Name, string Args) : SimCommand
+public sealed record ChatAction(CharacterId Npc, CharacterId Player, string Name, string Args) : SimCommand, IPausedCommand
 {
     public CharacterId Holder { get; init; } = CharacterId.None;
 }
 
 /// <summary>The chat window opened on <see cref="Npc"/> (held while <see cref="Hold"/>), or opens the trade window with it.</summary>
-public sealed record ChatTalk(CharacterId Npc, CharacterId Player, bool Hold, bool Trade) : SimCommand;
+public sealed record ChatTalk(CharacterId Npc, CharacterId Player, bool Hold, bool Trade) : SimCommand, IPausedCommand;
 
 /// <summary>
 /// The in-game side of the original's actions, in the serial step: bubbles and notices, recruiting, freeing a prisoner, hiring, cats and items both
 /// ways, relations, an attack, first aid, travel and raids, the trade window, holding the NPC while the player talks, and the game events the
-/// requests report.
+/// requests report. The chat's commands are paused commands: the server talks and deals while the game is paused, so they apply at once then
+/// (docs/modding.md "Commands while paused"), as the original's plugin acts on each message when it comes.
 /// </summary>
-sealed partial class SentientSystem(SentientSettings settings, PopulationData population, Action<string> log) : ITickSystem
+sealed partial class SentientSystem(SentientSettings settings, PopulationData population, Action<string> log) : IPausedCommandHandler
 {
     static readonly MethodInfo? JoinPlayer = typeof(DialogueSystem).GetMethod("JoinPlayer", BindingFlags.Static | BindingFlags.NonPublic,
         [typeof(World), typeof(PopulationData), typeof(int)]);
