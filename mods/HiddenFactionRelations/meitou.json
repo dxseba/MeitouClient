@@ -1,0 +1,8 @@
+{
+  // Port of Hidden Faction Relations (Workshop 3699367182); its plugin is never loaded and the original is not needed.
+  "id": "dxseba.hiddenfactionrelations",
+  "apiVersion": 2,
+  "assemblies": ["HiddenFactionRelations.dll"],
+  "entry": "Meitou.HiddenFactionRelations.HiddenFactionRelationsMod",
+  "gameVersion": ">=0.26.0"
+}

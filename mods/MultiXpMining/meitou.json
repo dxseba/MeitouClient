@@ -1,0 +1,9 @@
+{
+  // Port of Multi XP Mining (QoL) (Workshop 3829848414, LEOPARD). Its SourceData tables and translations are read from the installed original;
+  // its plugin is never loaded.
+  "id": "dxseba.multixpmining",
+  "apiVersion": 2,
+  "assemblies": ["MultiXpMining.dll"],
+  "entry": "Meitou.MultiXpMining.MultiXpMiningMod",
+  "gameVersion": ">=0.26.0"
+}

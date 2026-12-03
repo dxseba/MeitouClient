@@ -1,0 +1,8 @@
+{
+  // Port of Simple Compass (Workshop 3771008243, Nixxen). Nothing of the original is read at run time.
+  "id": "dxseba.simplecompass",
+  "apiVersion": 2,
+  "assemblies": ["SimpleCompass.dll"],
+  "entry": "Meitou.SimpleCompass.SimpleCompassMod",
+  "gameVersion": ">=0.26.0"
+}

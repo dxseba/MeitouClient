@@ -1,0 +1,8 @@
+{
+  // Port of Recruit Markers (Workshop 3820514162, LEOPARD's MCM fork); the original is a required item for its catalogues and marker pictures.
+  "id": "dxseba.recruitmarkers",
+  "apiVersion": 2,
+  "assemblies": ["RecruitMarkers.dll"],
+  "entry": "Meitou.RecruitMarkers.RecruitMarkersMod",
+  "gameVersion": ">=0.26.0"
+}

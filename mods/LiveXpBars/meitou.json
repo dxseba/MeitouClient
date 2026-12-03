@@ -1,0 +1,9 @@
+{
+  // Port of Live Xp Bars (QoL) (Workshop 3812150449, LEOPARD). Its translations are read from the installed original; its plugin is never
+  // loaded.
+  "id": "dxseba.livexpbars",
+  "apiVersion": 2,
+  "assemblies": ["LiveXpBars.dll"],
+  "entry": "Meitou.LiveXpBars.LiveXpBarsMod",
+  "gameVersion": ">=0.26.0"
+}

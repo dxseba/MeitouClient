@@ -1,0 +1,9 @@
+{
+  // Port of LVL 200 Max [1.4.2] (Kenshi 200 LVL) (Workshop 3786090885, The Anton). Its settings are the plugin ini's keys; its plugin is never
+  // loaded.
+  "id": "dxseba.kenshi200lvl",
+  "apiVersion": 2,
+  "assemblies": ["Kenshi200Lvl.dll"],
+  "entry": "Meitou.Kenshi200Lvl.Kenshi200LvlMod",
+  "gameVersion": ">=0.26.0"
+}

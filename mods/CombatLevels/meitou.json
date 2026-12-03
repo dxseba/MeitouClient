@@ -1,0 +1,8 @@
+{
+  // Port of Combat Level (Workshop 3845977790, PaiN, GPLv3); the original is a required item for its box picture. Its plugin is never loaded.
+  "id": "dxseba.combatlevels",
+  "apiVersion": 2,
+  "assemblies": ["CombatLevels.dll"],
+  "entry": "Meitou.CombatLevels.CombatLevelsMod",
+  "gameVersion": ">=0.26.0"
+}

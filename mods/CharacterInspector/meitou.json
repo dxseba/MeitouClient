@@ -1,0 +1,9 @@
+{
+  // Port of Character Inspector (Workshop 3772066554, shutori) with LEOPARD's MCM fork (Workshop 3829848451, GPL-3.0). The fork is a required
+  // item: its silhouette pictures and translations are read from it at start. Its plugin is never loaded.
+  "id": "dxseba.characterinspector",
+  "apiVersion": 2,
+  "assemblies": ["CharacterInspector.dll"],
+  "entry": "Meitou.CharacterInspector.CharacterInspectorMod",
+  "gameVersion": ">=0.26.0"
+}

@@ -1,0 +1,8 @@
+{
+  // Port of Peeler Machine Start (Workshop 3796118486): its .mod (the start itself) is a required item; its plugin is never loaded.
+  "id": "dxseba.peelermachinestart",
+  "apiVersion": 2,
+  "assemblies": ["PeelerMachineStart.dll"],
+  "entry": "Meitou.PeelerMachineStart.PeelerMachineStartMod",
+  "gameVersion": ">=0.26.0"
+}
