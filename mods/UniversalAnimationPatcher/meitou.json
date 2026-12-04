@@ -1,0 +1,8 @@
+{
+  // Port of Universal Animation Patcher (Workshop 3849648370); needs Meitou's late data pass. The original's files are not needed.
+  "id": "dxseba.universalanimationpatcher",
+  "apiVersion": 2,
+  "assemblies": ["UniversalAnimationPatcher.dll"],
+  "entry": "Meitou.UniversalAnimationPatcher.UniversalAnimationPatcherMod",
+  "gameVersion": ">=0.26.3"
+}
