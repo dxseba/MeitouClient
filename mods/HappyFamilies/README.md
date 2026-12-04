@@ -78,7 +78,8 @@ as data from the original, a required item.
 
 - **Replaces the original's script** (`replacesScripts`): while the port is loaded, Meitou's KenshiLua host does not run `BaseScript.lua`;
   `HappyFamilies.mod` still loads. Before this both ran: two pregnancy systems and two F windows, and the host's per-frame world scan
-  (player report: 140 fps falling to single digits, also with the port off). Needs a Meitou with the key; an older one ignores it.
+  (player report: 140 fps falling to single digits, also with the port off). Meitou reads the key from 0.26.0 and an older one runs
+  both, so `gameVersion` is `>=0.26.2`, the newest release (until 2026-12-04 it was `>=0.25.0`, which let 0.25 run both).
 
 ## Harmony
 
