@@ -1,0 +1,7 @@
+{
+  "id": "dxseba.darkhivebirthing",
+  "apiVersion": 2,
+  "assemblies": ["MeitouDarkHiveBirthing.dll"],
+  "entry": "Meitou.DarkHiveBirthing.DarkHiveBirthingMod",
+  "gameVersion": ">=0.26.3"
+}

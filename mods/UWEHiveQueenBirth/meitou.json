@@ -1,0 +1,7 @@
+{
+  "id": "dxseba.uwehivequeenbirth",
+  "apiVersion": 2,
+  "assemblies": ["MeitouUWEHiveQueenBirth.dll"],
+  "entry": "Meitou.UWEHiveQueenBirth.UweHiveQueenBirthMod",
+  "gameVersion": ">=0.26.3"
+}

@@ -88,6 +88,9 @@
     <Project Path="mods/SlaverMod/Meitou.SlaverMod.csproj" />
     <Project Path="mods/Mercenarie/Meitou.Mercenarie.csproj" />
     <Project Path="mods/SentientSands/Meitou.SentientSands.csproj" />
+    <Project Path="mods/DarkHiveBirthing/Meitou.DarkHiveBirthing.csproj" />
+    <Project Path="mods/RadiantHiveBirthing/Meitou.RadiantHiveBirthing.csproj" />
+    <Project Path="mods/UWEHiveQueenBirth/Meitou.UWEHiveQueenBirth.csproj" />
   </Folder>
   <Folder Name="/services/">
     <Project Path="services/Meitou.Reports/Meitou.Reports.csproj" />

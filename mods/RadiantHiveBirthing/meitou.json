@@ -1,0 +1,7 @@
+{
+  "id": "dxseba.radianthivebirthing",
+  "apiVersion": 2,
+  "assemblies": ["MeitouRadiantHiveBirthing.dll"],
+  "entry": "Meitou.RadiantHiveBirthing.RadiantHiveBirthingMod",
+  "gameVersion": ">=0.26.3"
+}
