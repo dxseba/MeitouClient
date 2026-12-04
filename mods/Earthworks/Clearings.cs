@@ -31,6 +31,9 @@ static class Clearings
 
     public static Action<string>? Log;
 
+    /// <summary>The mod's terrain patches (the shaped projects), once the mod is initialised.</summary>
+    public static Meitou.Modding.ModTerrain? Terrain;
+
     static IReadOnlyList<FoliageTown> s_current = [];
     static bool s_logged;
 
@@ -74,42 +77,55 @@ static class Clearings
     }
 
     /// <summary>
-    /// The circles covering each Earthworks building's area (a rectangle turned with the building, its own size or the settings' default) for a
-    /// building not destroyed or being dismantled, outside the level's towns. The rectangle grows with construction in sixteenths of its area
-    /// (a finished one clears it whole).
+    /// The circles covering each Earthworks area outside the level's towns. A shaped Leveling or Passage clears its whole area at once, as long
+    /// as its patch is in force (the original clears them when confirmed): a Leveling its floor and 72 units round it, a Passage its road with its
+    /// banks and one 36-unit cell more. Any other Earthworks building (a Clearing; a Leveling or Passage not shaped) clears a rectangle turned with
+    /// the building, its own size or the settings' default, while it is not destroyed or being dismantled, growing with construction in
+    /// sixteenths of its area (a finished one clears it whole).
     /// </summary>
     static List<FoliageTown> From(WorldSnapshot snapshot)
     {
         var list = new List<FoliageTown>();
+        var projects = Shaping.InForce(Terrain);
+        foreach (var p in projects.Values)
+        {
+            if (InTown(p.Centre)) continue;
+
+            var grown = p.Kind == ProjectKind.Leveling ? new Vector2(144, 144) : new Vector2(216, 144);
+            Cover(list, p.Centre, p.Across, new Vector2(p.Width, p.Depth) + grown);
+        }
+
         var areas = AreaSystem.Published;
         foreach (var b in snapshot.Buildings)
         {
-            if (!Kinds.ContainsKey(b.Record) || b.Destroyed || b.Dismantling) continue;
+            if (!Kinds.TryGetValue(b.Record, out var kind) || projects.ContainsKey(b.Id) || b.Destroyed || b.Dismantling) continue;
 
             var at = new Vector2(b.Position.X, b.Position.Z);
-            if (Towns.Any(t => t.Range > 0 && Vector2.Distance(t.At, at) < t.Range)) continue;
+            if (InTown(at)) continue;
 
             float done = b.Complete ? 1 : b.Target > 0 ? Math.Clamp(b.Progress / b.Target, 0, 1) : 0;
             int step = (int)(done * Steps);
             if (step == 0) continue;
 
-            var size = areas.TryGetValue(b.Id, out var own) ? own : EarthworksMod.Settings.DefaultSize;
-            Cover(list, at, b.Rotation, size * MathF.Sqrt(step / (float)Steps));
+            var size = AreaSystem.Clamp(kind, areas.TryGetValue(b.Id, out var own) ? own : EarthworksMod.Settings.DefaultSize);
+            var across = Flat(Vector3.Transform(Vector3.UnitX, b.Rotation), Vector2.UnitX);
+            Cover(list, at, across, size * MathF.Sqrt(step / (float)Steps));
         }
 
         return list;
     }
 
+    static bool InTown(Vector2 at) => Towns.Any(t => t.Range > 0 && Vector2.Distance(t.At, at) < t.Range);
+
     /// <summary>Grid spacing of the circles covering a rectangle; each circle reaches its cell's corners.</summary>
     const float Spacing = 144;
 
     /// <summary>
-    /// Covers the rectangle <paramref name="size"/> (across, along) centred at <paramref name="at"/> and turned as <paramref name="rotation"/>
+    /// Covers the rectangle <paramref name="size"/> (across, along) centred at <paramref name="at"/>, its width on <paramref name="across"/>,
     /// with owned circles on a grid: the nearest circle decides a point, so every point inside lies within its nearest circle.
     /// </summary>
-    public static void Cover(List<FoliageTown> list, Vector2 at, Quaternion rotation, Vector2 size)
+    public static void Cover(List<FoliageTown> list, Vector2 at, Vector2 across, Vector2 size)
     {
-        var across = Flat(Vector3.Transform(Vector3.UnitX, rotation), Vector2.UnitX);
         var along = new Vector2(-across.Y, across.X);
         int nx = Math.Max(1, (int)MathF.Ceiling(size.X / Spacing)), nz = Math.Max(1, (int)MathF.Ceiling(size.Y / Spacing));
         float cx = size.X / nx, cz = size.Y / nz;

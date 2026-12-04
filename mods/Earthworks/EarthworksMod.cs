@@ -6,9 +6,9 @@ using Meitou.Simulation.Navigation;
 namespace Meitou.Earthworks;
 
 /// <summary>
-/// Port of Earthworks, as far as Meitou allows: the original's three Earthworks buildings (its data) are built by engineers as usual, and each
-/// clears the scenery round it as its construction goes on, in 16 steps, keeping iron and copper. The scenery goes from the drawn foliage and
-/// the navmesh at once and comes back when the building is dismantled. Leveling and passages need terrain changes Meitou cannot make at runtime.
+/// Port of Earthworks: the original's three Earthworks buildings (its data) are built by engineers as usual. A Leveling or a Passage shapes the
+/// ground as soon as it is placed (a terrain patch, the original's shape) and clears its area; a Clearing clears the scenery round it as its
+/// construction goes on, in 16 steps. Iron and copper stay. Losing a Leveling or Passage before it is complete brings the ground back.
 /// </summary>
 public sealed class EarthworksMod : IMod
 {
@@ -27,7 +27,9 @@ public sealed class EarthworksMod : IMod
         }
 
         Patch(context);
+        Clearings.Terrain = context.Terrain;
         context.AddSystem("areas", _ => new AreaSystem(), SystemAnchor.End);
+        context.AddFrame(new Shaping(context.Terrain).Frame);
         context.AddUi(new AreaPanel());
         context.Log($"Earthworks: {found} building kinds found");
     }
@@ -59,7 +61,14 @@ public sealed class EarthworksSettings
     /// <summary>The original's planner limits on a side, game units (14.4 and 115.2 m).</summary>
     public const float Least = 144, Most = 1152;
 
-    [Setting("Clear scenery", Hint = "Earthworks buildings clear the trees and rocks in their area as they are built (iron and copper stay).")]
+    /// <summary>The original's limits on a Passage: at least 7.2 m wide, at most 921.6 m long.</summary>
+    public const float RoadNarrowest = 72, RoadLongest = 9216;
+
+    [Setting("Shape the ground", Hint = "A Leveling levels its area and a Passage cuts a straight road as soon as they are placed (the ground "
+        + "comes back if the building goes before it is complete).")]
+    public bool Shape { get; set; } = true;
+
+    [Setting("Clear scenery", Hint = "Earthworks buildings clear the trees and rocks in their area (iron and copper stay).")]
     public bool Enabled { get; set; } = true;
 
     [Setting("Default width", Hint = "A new Earthworks area's width across the building, in game units (10 to a metre). Change one built area from its "
