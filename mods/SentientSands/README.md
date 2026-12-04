@@ -5,8 +5,12 @@ the request builders) and its server's Python sources (read as text; tests run a
 required item: its `SentientSandsRebirth.mod` and its server. **The port never starts the server**: the player starts the original's server
 themselves, and only then does anything answer.
 
-- **Chat** (`\`): a window on the character under the pointer (an NPC or a squad mate) within 300 of your selected character, else on the NPC
-  nearest it; Enter or Send posts the line to `/chat`; the replies come back as speech bubbles and in the window. While you talk an NPC holds
+- **Chat** (`\`): the original's window (its place, size, rows and game skins) on the character under the pointer (an NPC or a squad mate)
+  within 300 of your selected character, else on the NPC nearest it. It shows the thread already open with the target (its title in gold, its
+  lines word-wrapped, newest last) and only that conversation's lines. The speaker button cycles your characters near the target; the target
+  button the characters near the speaker, then Anyone (the line goes to everyone near and the server picks who answers); Talk, Yell and
+  Whisper set how far a line carries; Trigger Radiant closes the window and starts a radiant talk now. Enter or Send posts the line to
+  `/chat`; the replies come back as speech bubbles and in the window. While you talk an NPC holds
   a follow order on your speaker (row 31, the player's Follow), which wins over its AI; closing the chat replaces it with a move to where it
   stands, unless an action has given it another order. Squad mates are not held. The order is saved with the NPC: a save made mid-chat
   keeps it following after a load until it is ordered otherwise.
@@ -22,8 +26,9 @@ themselves, and only then does anything answer.
 - **SSR hub** (Ctrl+Shift+F8; the original's F8 takes screenshots in Meitou): Characters (the Dialogue Library: profile, conversation log, favourites, bio), Journal (pages, search, new, edit, save,
   delete), Quests (open and done jobs, abandon), Events (event text, rumour editor: edit, generate, keep, delete; add and delete events) and
   Server (the dashboard's address).
-- **Radiant talks**: every 10 minutes of unpaused play your characters near the lead and the NPCs near them are sent to `/radiant`; the server
-  picks who talks and plays the lines as bubbles.
+- **Radiant talks**: every 10 minutes of unpaused play the lead and up to four of your characters nearest it within the talk radius (when at
+  least three stand together) and the NPCs near them are sent to `/radiant`, never an animal or a downed character; the server picks who
+  talks and plays the lines as bubbles.
 - **Reports**: every request carries the game events (your faction's attacks; knockouts, wake-ups, deaths and imprisonments near you), the towns
   an override changed and your outposts; the server's `REPORT:` asks for one; renames of your characters go to `/squad_rename`.
 
@@ -52,6 +57,18 @@ themselves, and only then does anything answer.
   backstory), it never overhears a chat, and it makes no deals; a Fishman counts as one too. The port sends the engine's animal test
   (`SquadRegistry.IsAnimal`); until 2026-12-04 it sent no `animal`, so every animal, a squad's pack animals included, was a person
   (player report).
+- **Verified** (decompile: the radiant request's two collectors; server `chat/routes.py` `radiant_conversation`, which never reads
+  `animal`): neither radiant list takes a dead character, one failing a second state test (the port: downed), or an animal (the test the
+  `animal` field writes). `participants` is the selected character (else another that passes), then the player's characters nearest it
+  within `g_proximityRadius`, at most five; with fewer than three it is sent empty, and with no NPC either nothing is sent. The port sent
+  every character near the lead from one up, animals included, until 2026-12-04, so a squad's dog spoke lines in radiant talks (player
+  report) and a lone character talked to itself.
+- **Verified** (decompile: the chat window's builder and its MyGUI calls; server `chat/routes.py` `/chat_thread`, `/chat` `mode` and
+  `anyone`): a `Kenshi_WindowCX` window at 18.75 % and 21.5 % of the screen, 62.5 % wide and 36.5 % high: the thread's title in gold, the
+  history (a read-only edit box), a row of speaker, Barter, "Message for" and target, the text box, and a row of Talk, Yell, Whisper, Send,
+  Cancel and Trigger Radiant; the target list ends with Anyone. `/chat_thread` (`npc_id`, `anyone`) gives the open thread's `title` and
+  `lines`; a line to Anyone names the speaker as its target. Until 2026-12-04 the port drew a flat box of one-line labels holding every
+  shown line, radiant talks included, with no speaker, target or mode.
 - **Verified** (server `chat/offers.py` `goods`, `sells_stock`, `_acts`; decompile: the context writes `stock` with the item writer of
   `inventory`): an NPC whose context has `stock` and that trades sells and buys only that stock (`SELL_ITEM` / `BUY_ITEM`), else what it
   carries (`GIVE_ITEM` / `TAKE_ITEM`); a deal tag naming goods the NPC lacks is dropped ("made an offer it can't keep"). The port sends the
@@ -66,6 +83,11 @@ themselves, and only then does anything answer.
   which stops only the radiant clock): the original shows lines and runs actions while the game is paused. The port's chat commands are
   paused commands (`IPausedCommand`, docs/modding.md "Commands while paused"); before, they waited for the next tick, so a deal accepted
   while paused moved nothing until the game ran (player report: `[BARTER]` replies, no transaction).
+- **Observed** (a scratch copy of the real server, its model a script; a new game on the 0.26.3 nightly at 1280x960, a squad of Mu, two
+  Dust Bandits and a Bonedog): the radiant talk took the three people, not the dog; a chat with a wild Skimmer went out with the animal
+  prompt; the chat window showed the thread's title and timestamped lines, wrapped long replies, cycled the target to Anyone and the speaker
+  past the dog, and rose above the squad bar with the barter table open. The overlay draws a skin, not a template (`Kenshi_WindowCX`,
+  `Kenshi_Button1` and `Kenshi_EditBox` drew nothing), so the window is built from their skins.
 - **Observed** (a shop at The Hub): item names hold colons and brackets (`The Pacifier: Guidance For A Troublemaker`,
   `Bolts [Regulars]`), so an action's count is after its last colon and the action ends at its last `]`.
 - **Unknown**: the original's `npc_id` scheme (`u:` uniques, `h:` others); the port sends `h:` with its own key, so uniques get no canon
@@ -83,6 +105,8 @@ themselves, and only then does anything answer.
 - Items move between inventories by shown name; a shop's goods (a building shop's stock containers, a squad shop's stock grid, without money
   items) for `SELL_ITEM` / `BUY_ITEM`; a deal that moves fewer than it names says so on screen. `SPAWN_ITEM` makes the record of that name.
 - A due popup is also asked for (`show`) on its own after 10 s without a server message (port's choice).
+- The chat window stays open after Send and its box takes the keys again (the original closes it); Trade sits in the speaker row (port's
+  choice).
 - Events come from `ICharacterDeathObserver`, `ICombatHitObserver` (one attack per pair and game hour) and a look every second at the
   characters near the lead; nothing they keep enters the world's state.
 

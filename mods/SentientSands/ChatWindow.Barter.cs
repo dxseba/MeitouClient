@@ -60,13 +60,17 @@ sealed partial class ChatWindow
         return context;
     }
 
-    /// <summary><c>CMD: BARTER_TURN: open</c> then the thread's lines: the window shows the lines; a closed action dialogue clears the
-    /// table.</summary>
+    /// <summary><c>CMD: BARTER_TURN: open</c> then the whole thread's lines: the window shows them in place of its own; a closed action
+    /// dialogue clears the table.</summary>
     void BarterTurn(string rest)
     {
         var lines = rest.Split('\n');
         if (lines[0].Trim() == "0") _deal.Clear();
 
-        foreach (string line in lines.Skip(1).Where(l => l.Trim().Length > 0)) Add(line.Trim());
+        var thread = lines.Skip(1).Where(l => l.Trim().Length > 0).ToList();
+        if (thread.Count == 0) return;
+
+        _log.Clear();
+        foreach (string line in thread) Add(line.Trim());
     }
 }

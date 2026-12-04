@@ -5,9 +5,10 @@ using Meitou.Simulation;
 namespace Meitou.SentientSands;
 
 /// <summary>
-/// The chat (the original's key, <c>\</c> by default): a window on the NPC nearest the selected character, a text box sent to the server's
-/// <c>/chat</c> on Enter or Send, the conversation's lines as they come back, the barter table, the offer popup, Trade (the game's trade window)
-/// and Close. Each frame the server's messages and answers are taken in, the game events reported and radiant talks started. Interface thread only.
+/// The chat (the original's key, <c>\</c> by default): a window from the selected character to the character under the pointer or the NPC nearest
+/// it, a text box sent to the server's <c>/chat</c> on Enter or Send, the conversation's lines, the speaker, target and mode buttons, the barter
+/// table, the offer popup, Trade (the game's trade window) and Cancel. Each frame the server's messages and answers are taken in, the game events
+/// reported and radiant talks started. Interface thread only.
 /// </summary>
 sealed partial class ChatWindow(ModContext context, ServerBridge bridge, SentientSettings settings) : IUiExtension
 {
@@ -39,11 +40,7 @@ sealed partial class ChatWindow(ModContext context, ServerBridge bridge, Sentien
 
         if (key.Selected.Count == 0 || Target(key.Snapshot, key.Selected[0]) is not { } npc) return;
 
-        (_open, _npc, _player, _npcName, _text) = (true, npc.Id, key.Selected[0], npc.Name, "");
-        _log.Clear();
-        _deal.Clear();
-        bridge.Listen();
-        context.Enqueue(new ChatTalk(_npc, _player, Hold: true, Trade: false) { Tick = key.Tick });
+        Open(key.Selected[0], npc.Id, npc.Name);
     }
 
     /// <summary>The character the chat opens on for the speaker <paramref name="from"/>: the hovered one, else the nearest NPC.</summary>
@@ -65,7 +62,15 @@ sealed partial class ChatWindow(ModContext context, ServerBridge bridge, Sentien
     {
         _open = false;
         _barter = false;
-        context.Enqueue(new ChatTalk(_npc, _player, Hold: false, Trade: false) { Tick = context.Tick });
+        Hold(false);
+    }
+
+    /// <summary>Trigger Radiant: closes the window and starts a radiant talk now.</summary>
+    void TriggerRadiant()
+    {
+        Close();
+        _elapsed = 0;
+        SendRadiant();
     }
 
     #endregion
@@ -94,7 +99,7 @@ sealed partial class ChatWindow(ModContext context, ServerBridge bridge, Sentien
         if (Command(message)) return;
 
         if (ServerMessage.Parse(message, _player) is { } command) context.Enqueue(command with { Tick = tick });
-        if (ServerMessage.Shown(message) is { } shown) Add(shown);
+        if (ServerMessage.Shown(message) is { } shown && Concerns(message)) Add(shown);
     }
 
     /// <summary>The messages the interface answers itself: offers, barter turns, settings and the report.</summary>
@@ -149,7 +154,7 @@ sealed partial class ChatWindow(ModContext context, ServerBridge bridge, Sentien
     void Send()
     {
         string text = Outgoing();
-        if (text.Length == 0 || _npc.IsNone) return;
+        if (text.Length == 0 || _npc.IsNone && !_anyone) return;
 
         if (OfferMissing)
         {
@@ -160,6 +165,7 @@ sealed partial class ChatWindow(ModContext context, ServerBridge bridge, Sentien
 
         bridge.Request("/chat", ChatBody(text), Answered);
         _text = "";
+        _refocus = true;
     }
 
     /// <summary>
@@ -174,14 +180,19 @@ sealed partial class ChatWindow(ModContext context, ServerBridge bridge, Sentien
         return "!b " + (text.Length == 0 ? context.Tr("How about this deal?") : text);
     }
 
+    /// <summary>
+    /// The <c>/chat</c> body. A line to Anyone names the speaker as its target, as the original's does (server <c>chat/routes.py</c>), with
+    /// <c>anyone</c> set.
+    /// </summary>
     Dictionary<string, object?> ChatBody(string text)
     {
         var facts = SentientSystem.Facts;
-        string npcLabel = $"{_npcName}|{ServerMessage.Key(_npc)}";
+        var target = _anyone ? _player : _npc;
+        string npcLabel = $"{(_anyone ? SpeakerName : _npcName)}|{ServerMessage.Key(target)}";
         var body = new Dictionary<string, object?>
         {
             ["npc"] = npcLabel, ["npcs"] = new[] { npcLabel }, ["player"] = facts.Of(_player)?.Name ?? "Drifter", ["message"] = text,
-            ["mode"] = "talk", ["context"] = facts.Context(_npc), ["speaker_key"] = ServerMessage.Key(_player),
+            ["mode"] = Modes[_mode], ["anyone"] = _anyone, ["context"] = facts.Context(target), ["speaker_key"] = ServerMessage.Key(_player),
             ["nearby"] = NearbyContexts(facts),
         };
         Report(body, "speaker");

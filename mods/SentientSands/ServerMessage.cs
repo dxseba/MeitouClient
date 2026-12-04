@@ -96,6 +96,10 @@ static class ServerMessage
         return colon < 0 ? (inner, "") : (inner[..colon].Trim(), inner[(colon + 1)..].Trim());
     }
 
+    /// <summary>The character an <c>NPC_SAY</c> message's label names (null for another message or an unknown key).</summary>
+    public static CharacterId? Sayer(string message) =>
+        message.StartsWith("NPC_SAY: ", StringComparison.Ordinal) ? Of(Split(message[9..]).Label).Who : null;
+
     /// <summary>The chat window's line for a message (null: none shown).</summary>
     public static string? Shown(string message)
     {
