@@ -27,6 +27,7 @@
     <Project Path="mods/PersistentPrisoners/Meitou.PersistentPrisoners.csproj" />
     <Project Path="mods/SquadAutonomy/Meitou.SquadAutonomy.csproj" />
     <Project Path="mods/QueenBirthing/Meitou.QueenBirthing.csproj" />
+    <Project Path="mods/CraftASkeleton/Meitou.CraftASkeleton.csproj" />
     <Project Path="mods/FixShoppingWages/Meitou.FixShoppingWages.csproj" />
     <Project Path="mods/EquipmentDurability/Meitou.EquipmentDurability.csproj" />
     <Project Path="mods/KenshiAffixes/Meitou.KenshiAffixes.csproj" />

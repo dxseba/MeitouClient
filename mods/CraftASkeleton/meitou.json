@@ -1,0 +1,8 @@
+{
+  // Port of Craft a Skeleton! (Workshop 3779513209, GPL-3.0-only); the original is a required item for its data. Its plugin is never loaded.
+  "id": "dxseba.craftaskeleton",
+  "apiVersion": 2,
+  "assemblies": ["CraftASkeleton.dll"],
+  "entry": "Meitou.CraftASkeleton.CraftASkeletonMod",
+  "gameVersion": ">=0.26.3"
+}
