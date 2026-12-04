@@ -47,6 +47,11 @@ themselves, and only then does anything answer.
   load or a respawn changes (player report: several bios of one character). Profiles made under the old keys stay in the campaign.
 - **Verified** (server `core/game.py` `is_player_faction`, `chat/prompts.py`): the server takes the player's faction from the lead's
   `faction` and matches squad members by that name or `factionID`. The port sends the player's rename there (the data's name is Nameless).
+- **Verified** (decompile: the plugin's three character writers put `animal`, true or false, after `race`; server `chat/characters.py`
+  `animal_flag`, `chat/chat_prompt.py`, `chat/action_dialogue.py`): an animal's profile is an animal's (animal names and personalities, no
+  backstory), it never overhears a chat, and it makes no deals; a Fishman counts as one too. The port sends the engine's animal test
+  (`SquadRegistry.IsAnimal`); until 2026-12-04 it sent no `animal`, so every animal, a squad's pack animals included, was a person
+  (player report).
 - **Verified** (server `chat/offers.py` `goods`, `sells_stock`, `_acts`; decompile: the context writes `stock` with the item writer of
   `inventory`): an NPC whose context has `stock` and that trades sells and buys only that stock (`SELL_ITEM` / `BUY_ITEM`), else what it
   carries (`GIVE_ITEM` / `TAKE_ITEM`); a deal tag naming goods the NPC lacks is dropped ("made an offer it can't keep"). The port sends the

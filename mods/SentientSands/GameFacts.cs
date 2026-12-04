@@ -8,18 +8,18 @@ namespace Meitou.SentientSands;
 sealed record CarriedItem(string Name, string Record, int Count, int Price, string Kind);
 
 /// <summary>
-/// What the requests tell the server about one character (the plugin's context: <c>npc_id</c>, name, race, gender, faction, trader, squad,
-/// money, health, inventory, the goods of its squad's shop as <c>stock</c>, town), read in the serial step.
+/// What the requests tell the server about one character (the plugin's context: <c>npc_id</c>, name, race, the game's animal flag, gender,
+/// faction, trader, squad, money, health, inventory, the goods of its squad's shop as <c>stock</c>, town), read in the serial step.
 /// </summary>
 sealed record CharacterFacts(CharacterId Id, string Key, string Name, string Race, bool Female, string Faction, string FactionId, int Squad, bool IsTrader,
     bool IsPlayer, long Money, string Health, IReadOnlyList<CarriedItem> Inventory, IReadOnlyList<CarriedItem>? Stock, string Town, Vector3 Position,
-    bool Down)
+    bool Down, bool Animal)
 {
     public Dictionary<string, object?> Context(int day, int hour, int minute)
     {
         var context = new Dictionary<string, object?>
         {
-            ["npc_id"] = "h:" + Key, ["id"] = Key, ["name"] = Name, ["race"] = Race,
+            ["npc_id"] = "h:" + Key, ["id"] = Key, ["name"] = Name, ["race"] = Race, ["animal"] = Animal,
             ["gender"] = Female ? "female" : "male",
             ["faction"] = Faction, ["factionID"] = FactionId, ["is_trader"] = IsTrader, ["in_player_faction"] = IsPlayer,
             ["squad"] = Squad.ToString(System.Globalization.CultureInfo.InvariantCulture), ["money"] = Money, ["health"] = Health,
@@ -135,7 +135,7 @@ static class FactsReader
         return new CharacterFacts(id, key, c.Name, race, c.Appearance?.Female ?? false, FactionName(world, population, c.Faction), faction?.Id ?? "",
             c.SquadId, Simulation.Trading.TradeSystem.ShopOf(world, c) is not null, c.IsPlayer, money, health,
             c.Inventory is { } carried ? Listed(population, carried.All()) : [], stock, TownName(population, world.Characters.Next[i].Position),
-            world.Characters.Next[i].Position, c.Medical is { Incapacitated: true });
+            world.Characters.Next[i].Position, c.Medical is { Incapacitated: true }, Simulation.Factions.SquadRegistry.IsAnimal(c));
     }
 
     /// <summary>
