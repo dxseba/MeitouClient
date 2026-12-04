@@ -3,6 +3,7 @@
     <AssemblyName>CraftASkeleton</AssemblyName>
     <RootNamespace>Meitou.CraftASkeleton</RootNamespace>
     <EnableDynamicLoading>true</EnableDynamicLoading>
+    <WorkshopModName>MeitouCraftASkeleton</WorkshopModName>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Meitou.Game/Meitou.Game.csproj" Private="false" />
