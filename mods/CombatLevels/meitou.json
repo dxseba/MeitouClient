@@ -4,5 +4,5 @@
   "apiVersion": 2,
   "assemblies": ["CombatLevels.dll"],
   "entry": "Meitou.CombatLevels.CombatLevelsMod",
-  "gameVersion": ">=0.26.0"
+  "gameVersion": ">=0.26.3"
 }

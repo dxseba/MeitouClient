@@ -4,5 +4,5 @@
   "apiVersion": 2,
   "assemblies": ["PeelerMachineStart.dll"],
   "entry": "Meitou.PeelerMachineStart.PeelerMachineStartMod",
-  "gameVersion": ">=0.26.0"
+  "gameVersion": ">=0.26.3"
 }

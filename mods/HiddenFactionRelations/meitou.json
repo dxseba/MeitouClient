@@ -4,5 +4,5 @@
   "apiVersion": 2,
   "assemblies": ["HiddenFactionRelations.dll"],
   "entry": "Meitou.HiddenFactionRelations.HiddenFactionRelationsMod",
-  "gameVersion": ">=0.26.0"
+  "gameVersion": ">=0.26.3"
 }

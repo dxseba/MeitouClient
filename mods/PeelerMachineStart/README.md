@@ -6,7 +6,11 @@ item: it is the game start "Inside Peeler Machine". This port replaces only its 
 
 The marks below are about the original's facts. **Observed** in game (Meitou 0.26.0, new game, 1280 x 960, `--new-game "Inside Peeler Machine"`):
 the character is put in a Peeler Machine, the clock reads 22:45 and blood 50, then John Kenshi dies within seconds. Without the port he dies too
-("has died from blood loss"), so the start itself is deadly in Meitou; **Unknown** whether he survives it in the original.
+("has died from blood loss"). In Meitou 0.26.3-nightly.20261204 he dies of blood loss at tick 148 (about 5 s after being placed), blood at
+0 and his stumps at -5 of 5. The original's code kills him the same way (**Verified** by disassembly, Meitou `docs/game/character-stats.md`):
+he stays a Greenlander (the forced Deadhive Worker race is not playable), so strength -100 leaves a blood capacity of 0; the next bleeding
+step takes the plugin's blood 50 back to 0; and the rack stretches his stumps until they bleed. The Workshop description's "fogman, all
+parts at 50 hp" fits a Deadhive Worker, which the start does not give.
 
 - **The start's data (original's .mod, unchanged).** Money -25,000,000, -100 relations with every listed faction, a forced race, one squad led by
   "John Kenshi" with -200 starting health on three body parts and -100 stats, and two start towns. Meitou reads all of it as any game start.

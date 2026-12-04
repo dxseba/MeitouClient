@@ -24,8 +24,8 @@ the installed original (a required item); without it the framed box falls back t
   `Kenshi_GenericTextBoxFlatSmallSkin`; padding 4 + p and 3 + p / 2 with p = Box padding x text height / 16; Box opacity.
 - **Max Combat Lvl. 127** (**Verified**, source): your characters' levels and yours for the colours shown at 127.50 at most.
 - **Observed** in game (Meitou 0.26.0, new game, 1280 x 960): "Lvl. N" over the characters, drawn through roofs and overlapping when they stand
-  close. The stats line shows under the panel's stats only once the list is scrolled (the engine adds a mod line only where it fits), and its
-  label is cut to "CO..." (the engine gives a mod line's label 35% of the row).
+  close. In Meitou 0.26.3-nightly.20261204 (same set-up) the stats line shows whole under DODGE ("COMBAT LVL. 1.16"), the panel's scroll
+  bar reaching it; 0.26.0 showed it only once scrolled and cut its label to "CO...", hence `gameVersion` 0.26.3.
 
 ## Missing
 

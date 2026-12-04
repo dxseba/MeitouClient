@@ -5,5 +5,5 @@
   "apiVersion": 2,
   "assemblies": ["Kenshi200Lvl.dll"],
   "entry": "Meitou.Kenshi200Lvl.Kenshi200LvlMod",
-  "gameVersion": ">=0.26.0"
+  "gameVersion": ">=0.26.3"
 }

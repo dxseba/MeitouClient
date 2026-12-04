@@ -5,5 +5,5 @@
   "apiVersion": 2,
   "assemblies": ["MultiXpMining.dll"],
   "entry": "Meitou.MultiXpMining.MultiXpMiningMod",
-  "gameVersion": ">=0.26.0"
+  "gameVersion": ">=0.26.3"
 }

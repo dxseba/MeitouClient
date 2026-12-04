@@ -5,5 +5,5 @@
   "apiVersion": 2,
   "assemblies": ["CharacterInspector.dll"],
   "entry": "Meitou.CharacterInspector.CharacterInspectorMod",
-  "gameVersion": ">=0.26.0"
+  "gameVersion": ">=0.26.3"
 }

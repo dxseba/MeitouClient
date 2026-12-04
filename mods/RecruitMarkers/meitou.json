@@ -4,5 +4,5 @@
   "apiVersion": 2,
   "assemblies": ["RecruitMarkers.dll"],
   "entry": "Meitou.RecruitMarkers.RecruitMarkersMod",
-  "gameVersion": ">=0.26.0"
+  "gameVersion": ">=0.26.3"
 }

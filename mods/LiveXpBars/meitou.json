@@ -5,5 +5,5 @@
   "apiVersion": 2,
   "assemblies": ["LiveXpBars.dll"],
   "entry": "Meitou.LiveXpBars.LiveXpBarsMod",
-  "gameVersion": ">=0.26.0"
+  "gameVersion": ">=0.26.3"
 }

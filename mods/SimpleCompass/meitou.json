@@ -4,5 +4,5 @@
   "apiVersion": 2,
   "assemblies": ["SimpleCompass.dll"],
   "entry": "Meitou.SimpleCompass.SimpleCompassMod",
-  "gameVersion": ">=0.26.0"
+  "gameVersion": ">=0.26.3"
 }
