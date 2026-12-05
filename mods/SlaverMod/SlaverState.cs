@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Meitou.Simulation;
 
 namespace Meitou.SlaverMod;
@@ -59,5 +60,13 @@ sealed class SlaverState
 
     public static SlaverState Deserialize(Stream stream) => JsonSerializer.Deserialize<SlaverState>(stream, Options) ?? new SlaverState();
 
-    static readonly JsonSerializerOptions Options = new() { IncludeFields = true };
+    /// <summary>
+    /// Infinities as named literals: a record never punished or rewarded holds -Infinity, which plain JSON cannot hold (the whole sidecar was then
+    /// not written, and a load forgot every slave).
+    /// </summary>
+    static readonly JsonSerializerOptions Options = new()
+    {
+        IncludeFields = true,
+        NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals,
+    };
 }

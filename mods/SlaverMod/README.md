@@ -40,8 +40,18 @@ required item: its `SlaverMod.mod` (collar, shackle kit, the caravan squads and 
 - **Observed** (decompile): imports of `changeSlaveOwner`, `setChainedMode`, `setSlaveState`, the AI slave finders, `isEnemy`,
   `GunClassTurret::scoreTarget`, `setDesiredSpeedOrders` (the shackled cap sets the speed order to walk) and `Dialogue::_doActions` with the
   action names `ENSLAVE_TARGETS_CARRIED_PERSON` and `GIVE_MONEY`; the caravan's call lines.
+- **Observed** (decompile): the original keeps `saves/<save>.txt` (per slave: submission, origin faction, flags, handle, name). At a load
+  it takes as slaves the player characters in slave state 1 owned by the player's faction, then matches its records to them
+  ("records synced: n slave(s), m new, k dropped"). The game's own save keeps the slave state.
+- **Verified** (Meitou v0.26.3-nightly.20261204, headless and in game: enslave, save, load): Meitou's save keeps the slave state, owner faction,
+  shackles, Obedient Slave job and the Slaves squad. The port's records survive save, load, save and load: submission 40, then 40.08 after
+  a watched hour headless; 45 after a punish in game. `mod-check` on that save passes (400 ticks, 1 and 4 threads).
+- **Verified** (same checks): builds before 2026-12-05 (Workshop 3845651170) never wrote the sidecar once a slave existed. System.Text.Json
+  refuses the -Infinity of a slave never punished or rewarded; the log says "save data not written". After a load the port forgot every slave:
+  no Submission line, no Free/Punish/Reward/Cage rows, no submission, escape or rebellion. The slave stayed shackled in the Slaves squad.
 - **Unknown**: whether the worth's race and submission factors multiply the base value too (the port multiplies the whole); the original's
-  hourly step of submission and escape (the port applies a 24th of the daily rate each game hour); the rebels' refusal text (the port's own).
+  hourly step of submission and escape (the port applies a 24th of the daily rate each game hour); the rebels' refusal text (the port's own);
+  the submission the original gives a slave without a record (the port gives the race's start).
 
 ## Harmony
 
@@ -61,10 +71,15 @@ required item: its `SlaverMod.mod` (collar, shackle kit, the caravan squads and 
   mod's name, walked in with move orders (`World.GiveOrder`) and taken out with `DespawnPlatoon`.
 - Punish damage is `MedicalState.PunchDamage`; `ThrallRace` sets the appearance's race (reflection on its init-only property) and rebuilds
   the look (`CharacterRefresh`); the health panel follows after a save and load, as in the original.
-- Punish, reward and reprogram act within 100 of the owner, at once (no walk, progress bar or animation). State is saved in the mod's sidecar.
+- Punish, reward and reprogram act within 100 of the owner, at once (no walk, progress bar or animation).
+- Saving: a slave is the game's own slave state (state 1, owner the player's faction), which Meitou's save keeps. The port's records
+  (submission, origin, punish and reward times, runaways, rebels, night cages, caravan) go in its sidecar, infinities as named literals. At the
+  first tick after a load, each player slave without a record gets one at the race's start submission, as the original's sync does.
 
 ## Missing
 
 - The owner's kneeling, progress bar and animations, the inventory button, the camera on the caravan's arrival, bounty clearing on enslaving,
   the slave food and native slave work options, and the test hotkeys: not ported yet; none needs an engine change.
-- **Unknown**: not checked in game.
+- Saves made before 2026-12-05 hold no records: their slaves come back at the start submission, but their origins (freed ones go to the
+  escape faction), runaways, rebels, night cages and caravan are lost.
+- **Unknown**: in game only enslaving, punishing, saving and loading were checked; the rest was not.

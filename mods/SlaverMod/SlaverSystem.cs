@@ -33,6 +33,9 @@ sealed partial class SlaverSystem(SlaverSettings settings, PopulationData popula
 
     SlaverState _state = new();
 
+    /// <summary>Whether this world's slaves were matched with the records yet (<see cref="SyncRecords"/>; once per load, not saved).</summary>
+    bool _synced;
+
     /// <summary>The submissions the interface shows (a copy swapped whole in the serial step).</summary>
     internal static volatile IReadOnlyDictionary<CharacterId, float> Shown = new Dictionary<CharacterId, float>();
 
@@ -55,6 +58,13 @@ sealed partial class SlaverSystem(SlaverSettings settings, PopulationData popula
     public void SlowWorld(World world)
     {
         if (!settings.Enabled) return;
+
+        if (!_synced)
+        {
+            _synced = true;
+            SyncRecords(world);
+            Publish(world);
+        }
 
         FinishPending(world);
         int hour = (int)Math.Floor(world.GameHours);
@@ -143,6 +153,29 @@ sealed partial class SlaverSystem(SlaverSettings settings, PopulationData popula
         {
             log($"the saved slaves could not be read: {e.Message}");
         }
+    }
+
+    /// <summary>
+    /// Gives every player slave in the world without a record one (the race's start submission, origin unknown), as the original matches its records
+    /// with the game's slaves at a load: the game's own save keeps the slave state, the records only add submission and origin. Rescues saves whose
+    /// records were lost.
+    /// </summary>
+    void SyncRecords(World world)
+    {
+        var table = world.Characters;
+        int added = 0;
+        for (int i = 0; i < table.HighWater; i++)
+        {
+            if (!table.Next[i].Alive || table.Cold(i) is not { } c || !PlayerSlave(c) || c.Medical is { Dead: true }) continue;
+
+            ulong lasting = Lasting(world, table.IdOf(i));
+            if (_state.Slaves.ContainsKey(lasting)) continue;
+
+            _state.Slaves[lasting] = new SlaveRecord { Submission = StartSubmission(c, prisoner: false, lasting) };
+            added++;
+        }
+
+        if (added > 0) log($"{added} slave(s) without a record: given the start submission");
     }
 
     public void Hash(ref StateHasher hasher)
