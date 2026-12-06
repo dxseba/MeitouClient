@@ -14,8 +14,9 @@ required item: its `.mod` carries the clients, caravans, scientists, wanted grou
 - **Negotiation** from guild level 2: demand -20 % to +25 %; the client's budget is hidden; two attempts, then the last offer stands.
 - **Guild progress:** Cats (scaled by the Contract rewards setting, 50-150 %), Guild XP, levels 0-10, prestige past level 10, reputation per
   town; the Cats to XP exchange (10000 Cats: 120 XP). Guild window: Shift+J (the original's J is Meitou's Rescue key).
-- **Real estate:** select a town house for sale: **Rent this building** (weekly rent, first week at signing), **Buy out** (ten weeks), **End
-  lease**; unpaid rent becomes debt and a week of debt ends the lease. Buying outright is the game's own house purchase.
+- **Real estate:** select a standing town house for sale (not a ruin: every one in The Hub is): **Rent this building** (weekly rent, first
+  week at signing), **Buy out** (ten weeks), **End lease**; unpaid rent becomes debt and a week of debt ends the lease. Buying outright is the
+  game's own house purchase.
 - **Guild Houses:** select a building you own: **Define guild building** (level 3: one; level 4: three; one per town). With a Client Chair and a
   Waiting Chair inside it is operational and a client comes in once a day.
 
@@ -67,6 +68,29 @@ required item: its `.mod` carries the clients, caravans, scientists, wanted grou
 - "Select this contract" (`Board77Gold`, 464, 862, 678 wide; 334 beside a second button at 808), dark text (0.09, 0.08, 0.04).
 - The original ships its own serif fonts (`Basic76Serif*`); a Meitou mod cannot load MyGUI fonts.
 
+## Finger skeletons and the body sliders
+
+- The original's `.mod` gives Greenlanders (`17-gamedata.quack`) and Scorchlanders (`18019-gamedata.base`) `male mesh` / `female mesh`
+  `character/articulated/human_{male,female}_fingers.mesh`. Their skeletons have 60 bones: the human skeleton's 30 (same handles, names and
+  parents) plus 30 finger bones; they link `male_skeleton.skeleton` / `female_skeleton.skeleton` (**Verified**, `.mod` and skeleton dumps).
+- Kenshi shapes a body (height, frame, leg length, shoulders, arm bulk, hands, chest, breasts, stomach, waist) only on a 30-bone skeleton: the
+  proportions function (`@14052e6c0`) compares `Skeleton::getNumBones` with 30 at `@14052e878` (**Verified**, disassembly of the 1.0.68 exe).
+  Meitou has the same gate (`CharacterRigs`, `CharacterShape.HumanBoneCount`). Posture, shoulder set and neck position are animations and
+  work on any skeleton (**Observed**).
+- The plugin lets its skeletons through that gate: it pattern-checks the gate in `updateProportions`, hooks `Ogre::Skeleton::getNumBones`
+  (KenshiLib `AddHook`), and when called from that gate on a 45-bone `human_{male,female}_fingers.skeleton` whose bones match its name and
+  parent tables (a female variant for bones 23-29), returns 30; else the real count (**Verified**, 30 Nov decompile `FUN_18021e430`,
+  `FUN_18021e320`, `FUN_18021e000`). The 4 Dec DLL logs "actual bones=45 or 60" and also names `tmtrn_{male,female}_fingers.skeleton`
+  (**Verified**, strings; its code not decompiled).
+- Port: a Harmony transpiler on `CharacterRigs.Shape` and `Reshape` replaces their one read of `SkeletonRig.BoneCount` (`ArticulatedRigs`):
+  a skeleton with the bones of one of those four files gets 30, when the file has 45 or 60 bones, its first 30 named and parented as the
+  linked vanilla skeleton's, and each further bone parented to an earlier one (the port's own check: the plugin's tables are not ported).
+  It logs which files pass; a missing method or a changed gate is logged and leaves the gate as it is.
+- **Observed** in game on Meitou v0.26.3-nightly.20261205.2 (new Wanderer game, female Greenlander, character editor, 1600 x 900): vanilla,
+  the sliders at maximum reshape the body; with the original's `.mod` (with or without the port before this change) they change nothing but
+  posture; with the port they reshape it as in vanilla, and the character keeps the shape in the world, feet on the ground. Logged:
+  `human_male_fingers.skeleton (60 bones) takes the body sliders; human_female_fingers.skeleton (60 bones) takes the body sliders`.
+
 ## Port
 
 - Guild window: the contract board above, drawn from the installed original's files (nothing shipped; plain panels without them), on the
@@ -83,18 +107,47 @@ required item: its `.mod` carries the clients, caravans, scientists, wanted grou
   not list and that matches a `Localization/fr.json` value (accents, case and spacing aside) is shown as that key's value in the game's
   language, else English (the Guild Armour research of `Holy Nation Mercenary Plastron.mod`).
 - Groups: `PopulationSystem.SpawnPlatoon` tagged with `Platoon.ModTags`; clients, caravans and scientists follow you on `StartContract` with
-  the vanilla Bodyguard package (`5090-gamedata.base`), ended with `EndContract`.
+  the vanilla Bodyguard package (`5090-gamedata.base`), ended with `EndContract`. The squad id is not saved (a load gives squads new ids):
+  the tag finds the group again, which then follows anew; the member count it started with is kept.
 - Real estate through `FixtureRegistry` internals by reflection: the lease uses the purchase's take-over (`FixtureRegistry.TakeOver`) without
   the purchase's emptying, camp clearing and eviction (as the original's ownership move); ending it sets the property's `Owner` and `Purchased`,
   the fixtures' `Owner`, clears `_ownedProperties` and reopens it to the public. The game saves the owner as for a bought house. Intact houses
   only (a ruin's take-over makes a construction site that has no inverse). A renamed member turns leases off, logged.
+- The panel offers RENT only for the building the HUD shows (`PlayerState.InspectedBuilding`) when the simulation finds it leasable (a sale
+  price for the player, a property, not a ruin), published in the guild's view with the weekly rent (the button's tooltip). The guild system
+  is an `IPausedCommandHandler` and the lease commands `IPausedCommand`s: the offer follows a selection, and a lease, its end and a buy-out
+  apply, while paused, as the game's purchase does.
+- Leases, **Observed** in game on Meitou v0.26.3-nightly.20261204 (new Wanderer game): The Hub's Small Shack `20.32:22-Newwworld-INGAME` is
+  a ruin (panel Condition 0; 1500 Cats, the engine's ruin price 0.375 x an intact shack's 4000; the wiki export lists all 19 houses for sale
+  in The Hub as ruins) and shows only the game's purchase. Builds before the offer showed RENT on any town building not the player's and
+  refused it ("Real estate operations are unavailable"). Squin's intact Longhouse `18.35:25-rebirth-INGAME` (19200), paused: RENT took 1920
+  Cats and made it the player's (private, END LEASE, BUY OUT 19200 Cats); END LEASE gave it back to the Shek Kingdom with the Cats unchanged,
+  the panel as before the lease (for sale 19200, Private, RENT). The offer also shows with the clock running. No mod fault logged.
 - Guild House chairs are the player's finished `BuildSite`s whose `Parent` is the building.
-- No Harmony patches. State in the mod's sidecar (JSON).
+- One Harmony patch: the body-slider gate above. State in the mod's sidecar (JSON, infinities as named literals: a Guild House with no
+  client yet holds `LastClient` -Infinity). Before the world's first command the spawn counter goes past every number in the mod's group tags, so a new tag never repeats a
+  group that a save from an older build kept but its sidecar does not know (logged when it moves).
+- Saving, **Observed** in game on Meitou v0.26.3-nightly.20261204 (define a Guild House, save, load): builds before the named literals failed
+  every save from defining a Guild House until its first client (`save data not written`: System.Text.Json refuses -Infinity). Meitou then
+  keeps the mod's earlier file: a new game's save had none (the load: level 0, no houses), a loaded game's save kept the loaded save's file
+  byte for byte. With them the save writes the house, and the load shows it ("ABANDON GUILD HOUSE", the Guild page) with the XP. `mod-check`
+  PASS 400 ticks on a save holding the old file and a tagged group (counter 0 -> 1, logged). Builds that saved the squad id failed an
+  accepted escort at the first check after any load ("the client is dead", the client alive); now the escort stays in progress across two
+  loads (the first of a save still holding the old id), the client follows the walking leader, and cancelling it ends the follow.
 
 ## Missing
 
 - Removing the mod during a lease leaves the house the player's (the lease record is the mod's); not avoidable without an engine hook.
+- A save made by an older build while a Guild House had no client holds the guild of the last load (or none): XP, houses, contracts, history
+  and leases since are not in it and cannot come back. A leased house stays the player's, rent free; a lost contract's group follows until its
+  contract runs out at the deadline and pays nothing.
+- Ending a lease stores the house's Open to public flag as true (`FixtureRegistry.SetPublic`); before the lease it had none, so the
+  residents' own setting applied (`PublicOf` null), and the engine's stranger and crime checks read the stored flag first. **Unknown** in game
+  (from the code; the panel shows Private before and after).
+- Body sliders: the `tmtrn_*_fingers` skeletons are not in the installed original (none logged), so untested. **Unknown** in game: the
+  male and Scorchlander bodies (the male skeleton passes the check, logged).
 - Not ported (rules not in the decompile in a usable form): bonus requests, delegation, tax collectors and raids, payroll, the original's own
   escort AI (pause lines, pace) and road routes, blacksmith orders, guild gear, the guild management window, the localisation of the port's
   own texts. **Observed** (screenshots of a new game in The Hub, 1600 x 900 and 1920 x 1080): the board, the negotiation strip and the Guild
-  page draw as above. **Unknown**: the board's clicks, zoom and drag, and contracts played through, not checked in game.
+  page draw as above. **Observed** (0.26.3-nightly.20261204): accepting an offer, the Cats exchange and defining a Guild House work.
+  **Unknown**: the board's zoom and drag, and contracts played through, not checked in game.

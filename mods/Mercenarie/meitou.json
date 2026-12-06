@@ -3,5 +3,5 @@
   "apiVersion": 2,
   "assemblies": ["Mercenarie.dll"],
   "entry": "Meitou.Mercenarie.MercenarieMod",
-  "gameVersion": ">=0.23.1"
+  "gameVersion": ">=0.26.3"
 }

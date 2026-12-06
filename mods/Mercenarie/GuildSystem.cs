@@ -31,19 +31,20 @@ public sealed record ExchangeCats(int Blocks) : SimCommand;
 sealed record NegotiationView(int Index, int Percent, int Offered, string Answer, int Attempts);
 
 /// <summary>
-/// What the window shows: the guild, the open board (null none), the accepted contracts, the houses, a negotiation and the game hours (the
-/// board's next draw is the next day's).
+/// What the window shows: the guild, the open board (null none), the accepted contracts, the houses, a negotiation, the game hours (the
+/// board's next draw is the next day's) and the lease the selected building offers (null none).
 /// </summary>
 sealed record GuildView(int Day, int Level, int Xp, int Prestige, IReadOnlyList<Contract>? Board, string BoardTown, IReadOnlyList<Contract> Active,
     IReadOnlyList<ClosedContract> History, IReadOnlyList<(string Town, int Rep)> Reputation, IReadOnlyList<GuildHouse> Houses,
-    NegotiationView? Negotiation, IReadOnlySet<CharacterId> Clients, IReadOnlyList<Lease> Leases, double Hours);
+    NegotiationView? Negotiation, IReadOnlySet<CharacterId> Clients, IReadOnlyList<Lease> Leases, double Hours, RentOffer? Rent);
 
 /// <summary>
 /// The guild (the original's contract board and guild progress): boards drawn per town and day, accepted contracts watched in the serial step,
-/// pay, XP and town reputation, negotiation, Guild Houses with walk-in clients. Serial phases only.
+/// pay, XP and town reputation, negotiation, Guild Houses with walk-in clients. Serial phases only; its inputs also run in the paused interface
+/// step (the lease commands, and a building selected while paused publishes its lease offer).
 /// </summary>
 sealed partial class GuildSystem(ModContext context, GuildSettings settings, PopulationData population, PopulationSystem? spawner)
-    : ITickSystem, IModSaveData, IStateHashed
+    : IPausedCommandHandler, IModSaveData, IStateHashed
 {
     const float UnitsPerKm = 1000;
 
@@ -52,6 +53,7 @@ sealed partial class GuildSystem(ModContext context, GuildSettings settings, Pop
     string _boardTown = "";
     int _day;
     NegotiationView? _negotiation;
+    bool _tagsSynced;
 
     internal static volatile GuildSystem? Running;
     internal volatile GuildView? View;
@@ -60,6 +62,8 @@ sealed partial class GuildSystem(ModContext context, GuildSettings settings, Pop
     {
         Running = this;
         _day = (int)Math.Floor(world.GameHours / 24);
+        if (!_tagsSynced) SyncSpawns(world);
+
         foreach (var command in commands) Handle(world, command);
 
         if (commands.Count > 0 || View is null) Publish(world);
@@ -98,7 +102,7 @@ sealed partial class GuildSystem(ModContext context, GuildSettings settings, Pop
 
     void Publish(World world) => View = new GuildView(_day, _state.Level, _state.Xp, _state.Prestige, _board is null ? null : [.. _board], _boardTown,
         [.. _state.Active], [.. _state.History], [.. _state.Reputation.Select(kv => (kv.Key, kv.Value))], [.. _state.Houses], _negotiation,
-        ClientIds(world), [.. _state.Leases], world.GameHours);
+        ClientIds(world), [.. _state.Leases], world.GameHours, Offer(world));
 
     /// <summary>Site <paramref name="site"/>'s ground position (X, Z); the sites never change after the load, so any thread may ask.</summary>
     internal Vector2 SiteXz(int site) => new(population.Sites[site].Position.X, population.Sites[site].Position.Z);
@@ -160,6 +164,27 @@ sealed partial class GuildSystem(ModContext context, GuildSettings settings, Pop
             context.Log($"the saved guild could not be read, starting a new one: {e.Message}");
             _state = new GuildState();
         }
+    }
+
+    /// <summary>
+    /// Once per world, before its first command: the spawn counter goes past the number of every group this mod tagged. A save of a build that
+    /// could not write the guild (README "Missing") holds an older guild or none while the world kept the groups tagged since, so a new tag could
+    /// repeat an old one and <c>FindByTag</c> would bind the new contract to the old group. A no-op for a save the guild was written with.
+    /// </summary>
+    void SyncSpawns(World world)
+    {
+        _tagsSynced = true;
+        ulong before = _state.Spawns;
+        foreach (var platoon in world.Platoons.All)
+        {
+            if (platoon.ModTags.TryGetValue(context.Id, out string? tag) && ulong.TryParse(tag[(tag.LastIndexOf('-') + 1)..], out ulong n))
+                _state.Spawns = Math.Max(_state.Spawns, n);
+        }
+
+        if (_state.Spawns == before) return;
+
+        string why = "the saved guild is older than the world's tagged groups (a save that could not write it)";
+        context.Log($"{why}: spawns {before} -> {_state.Spawns}");
     }
 
     public void Hash(ref StateHasher hasher)

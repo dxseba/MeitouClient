@@ -5,11 +5,17 @@ using Meitou.Simulation.Locks;
 
 namespace Meitou.Mercenarie;
 
-/// <summary>The player leases (<paramref name="End"/> false) or ends the lease of the town house <paramref name="Building"/>.</summary>
-public sealed record LeaseBuilding(string Building, bool End) : SimCommand;
+/// <summary>
+/// The player leases (<paramref name="End"/> false) or ends the lease of the town house <paramref name="Building"/>; applied while paused, as the
+/// game's own purchase is.
+/// </summary>
+public sealed record LeaseBuilding(string Building, bool End) : SimCommand, IPausedCommand;
 
-/// <summary>The player buys out the lease of <paramref name="Building"/> (ten weeks of rent).</summary>
-public sealed record BuyOutLease(string Building) : SimCommand;
+/// <summary>The player buys out the lease of <paramref name="Building"/> (ten weeks of rent); applied while paused.</summary>
+public sealed record BuyOutLease(string Building) : SimCommand, IPausedCommand;
+
+/// <summary>The house the HUD shows when it can be leased now, with its weekly rent: the panel offers "RENT THIS BUILDING" for it only.</summary>
+sealed record RentOffer(string Building, int Weekly);
 
 /// <summary>A lease: the house, the owner it goes back to (FACTION string id), the weekly rent, the next due day and the unpaid debt.</summary>
 sealed record Lease(string Building, string Owner, int Weekly)
@@ -39,6 +45,17 @@ sealed partial class GuildSystem
     internal static int? WeeklyRent(World world, string building) =>
         world.Fixtures.SalePrice(building, world.Player.Faction) is long price and > 0 ? (int)Math.Max(1, price / LeaseWeeks) : null;
 
+    /// <summary>
+    /// The weekly rent of <paramref name="building"/> when it can be leased (null: no house for sale to the player, or a ruin: the game sells a
+    /// ruin as a construction site, and that take-over has no inverse for the lease's end).
+    /// </summary>
+    static int? Leasable(World world, string building) =>
+        WeeklyRent(world, building) is { } weekly && Property(world, building) is { } p && !Destroyed(world, p) ? weekly : null;
+
+    /// <summary>The building the HUD shows when it can be leased now (null: none, or real estate off).</summary>
+    static RentOffer? Offer(World world) =>
+        EstateAvailable && world.Player.InspectedBuilding is { } b && Leasable(world, b) is { } weekly ? new RentOffer(b, weekly) : null;
+
     void Lease(World world, LeaseBuilding lease)
     {
         if (lease.End)
@@ -59,7 +76,7 @@ sealed partial class GuildSystem
 
     void StartLease(World world, string building)
     {
-        if (WeeklyRent(world, building) is not { } weekly || Property(world, building) is not { } p || Destroyed(world, p))
+        if (Leasable(world, building) is not { } weekly || Property(world, building) is not { } p)
         {
             world.Post(context.Tr("Real estate operations are unavailable. No action was completed."));
             return;

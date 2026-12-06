@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Meitou.Mercenarie;
 
@@ -27,10 +28,13 @@ sealed record Contract(ContractKind Kind, int From, string FromName, int To, str
     /// <summary>The negotiated change of the price, percent (the original's -20..+25).</summary>
     public int Negotiated { get; init; }
 
-    /// <summary>The spawned group's squad once it has loaded (-1 not yet).</summary>
+    /// <summary>
+    /// The spawned group's squad once it has loaded (-1 not yet). Not saved: a load gives squads new ids, so the tag finds the group again.
+    /// </summary>
+    [JsonIgnore]
     public int Squad { get; set; } = -1;
 
-    /// <summary>Members of the group when it loaded (losses are counted against it).</summary>
+    /// <summary>Members of the group when it first loaded (losses are counted against it; kept across a save).</summary>
     public int Members { get; set; }
 
     /// <summary>0 outbound; 1 at the destination (expedition research); 2 the return leg; 3 done, to report.</summary>
@@ -84,14 +88,20 @@ sealed class GuildState
         if (History.Count > 100) History.RemoveAt(0);
     }
 
-    public byte[] Serialize() => JsonSerializer.SerializeToUtf8Bytes(this);
+    public byte[] Serialize() => JsonSerializer.SerializeToUtf8Bytes(this, Options);
 
     public static GuildState Deserialize(Stream stream)
     {
-        var s = JsonSerializer.Deserialize<GuildState>(stream) ?? new GuildState();
+        var s = JsonSerializer.Deserialize<GuildState>(stream, Options) ?? new GuildState();
         s.Reputation = new SortedDictionary<string, int>(s.Reputation ?? [], StringComparer.Ordinal);
         s.Houses ??= [];
         s.Leases ??= [];
         return s;
     }
+
+    /// <summary>
+    /// Infinities as named literals: a Guild House that has had no client yet holds -Infinity (<see cref="GuildHouse.LastClient"/>), which plain
+    /// JSON cannot hold (the whole sidecar was then not written).
+    /// </summary>
+    static readonly JsonSerializerOptions Options = new() { NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals };
 }

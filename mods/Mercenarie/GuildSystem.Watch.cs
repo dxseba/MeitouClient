@@ -69,13 +69,16 @@ sealed partial class GuildSystem
         else WatchClient(world, c, members);
     }
 
-    /// <summary>The group has loaded: its members are counted, a client follows the player's leader.</summary>
+    /// <summary>
+    /// The group has loaded (first, or again after a save's load, which gives squads new ids): found by its tag, its members counted the first
+    /// time, a client follows the player's leader.
+    /// </summary>
     void Load(World world, Contract c)
     {
         if (world.Platoons.FindByTag(context.Id, c.Tag) is not { SquadId: >= 0 } platoon) return;
 
         c.Squad = platoon.SquadId;
-        c.Members = world.Squads.Find(c.Squad)?.Members.Count ?? 0;
+        if (c.Members == 0) c.Members = world.Squads.Find(c.Squad)?.Members.Count ?? 0;
         if (c.Kind != ContractKind.Bounty) Follow(world, c);
     }
 

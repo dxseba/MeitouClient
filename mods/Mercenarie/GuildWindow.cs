@@ -132,10 +132,10 @@ sealed partial class GuildWindow(ModContext context) : IUiExtension
             yield return new UiBuildingAction($"BUY OUT ({lease.Weekly * 10 + lease.Debt} Cats)", null,
                 () => enqueue(new BuyOutLease(key) { Tick = b.Tick }));
         }
-        else if (!b.Building.Owned && b.Building.SiteId is null)
+        else if (!b.Building.Owned && view.Rent is { } rent && rent.Building == key)
         {
-            yield return new UiBuildingAction("RENT THIS BUILDING", "Weekly rent: a tenth of its price. The first week is paid at signing.",
-                () => enqueue(new LeaseBuilding(key, End: false) { Tick = b.Tick }));
+            string tip = $"Weekly rent: {rent.Weekly} Cats, a tenth of its price. The first week is paid at signing.";
+            yield return new UiBuildingAction("RENT THIS BUILDING", tip, () => enqueue(new LeaseBuilding(key, End: false) { Tick = b.Tick }));
         }
 
         if (!b.Building.Owned) yield break;
