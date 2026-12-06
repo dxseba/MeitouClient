@@ -1,4 +1,6 @@
+using System.Numerics;
 using System.Reflection;
+using Meitou.Data.Gameplay;
 using Meitou.Simulation;
 using Meitou.Simulation.Dialogue;
 using Meitou.Simulation.Factions;
@@ -204,11 +206,35 @@ sealed partial class SlaverSystem
         var at = world.Characters.Next[slot].Position;
         var squad = new Squad
         {
-            Id = world.Squads.NextId(), TemplateId = template, Faction = faction, Position = at, HomeCentre = new(at.X, at.Z), HomeRadius = 2000,
+            Id = world.Squads.NextId(), TemplateId = template, Faction = faction, Town = HomeTown(at, faction), Position = at,
+            HomeCentre = new(at.X, at.Z), HomeRadius = 2000,
         };
         world.Squads.Add(squad);
         return squad;
     }
+
+    /// <summary>
+    /// The new squad's town: the nearest placed town of <paramref name="faction"/>, else the nearest of any (the original makes its faction's nearest
+    /// town the freed squad's home). Meitou's save writes an NPC squad only with a town or a platoon of its own: one without was gone after a load.
+    /// </summary>
+    int HomeTown(Vector3 at, int faction)
+    {
+        int own = -1, any = -1;
+        float ownD = float.MaxValue, anyD = float.MaxValue;
+        var sites = population.Sites;
+        for (int i = 0; i < sites.Count; i++)
+        {
+            if (sites[i].Town.Type is TownType.NestMarker or TownType.Null) continue;
+
+            float d = Vector3.DistanceSquared(at, sites[i].Position);
+            if (d < anyD) (any, anyD) = (i, d);
+            if (d < ownD && SiteFaction(sites[i].Index) == faction) (own, ownD) = (i, d);
+        }
+
+        return own >= 0 ? own : any;
+    }
+
+    int SiteFaction(int site) => site < population.SiteFactions.Count ? population.SiteFactions[site] : -1;
 
     /// <summary>
     /// The character leaves the player's squad for an NPC squad of <paramref name="faction"/> (as the game's own squad split does).
@@ -219,6 +245,8 @@ sealed partial class SlaverSystem
 
         var me = world.Characters.IdOf(slot);
         LeaveMethod.Invoke(null, [world, me, c]);
+        world.Player.Selection.Remove(me);
+        c.Save = null;   // out of the player's platoon file: kept, the next save wrote the character there and it loaded as the player's
         c.IsPlayer = false;
         c.Faction = faction;
         c.Ai = null;

@@ -19,6 +19,9 @@ public sealed class SlaverSettings
     [Setting("Shackles: no running", Hint = "Your shackled slaves can only walk.")]
     public bool ShacklesNoRunning { get; set; } = true;
 
+    [Setting("Ban weapons", Hint = "Slaves drop any equipped weapon.")]
+    public bool BanWeapons { get; set; } = true;
+
     [Setting("Shackle item", Hint = "Restraint put on new slaves (item string id).")]
     public string ShackleItem { get; set; } = "SHACKLES";
 

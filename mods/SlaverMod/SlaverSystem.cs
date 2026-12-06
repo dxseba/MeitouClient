@@ -2,6 +2,7 @@ using System.Numerics;
 using Meitou.Modding;
 using Meitou.Simulation;
 using Meitou.Simulation.Aggro;
+using Meitou.Simulation.Bodies;
 using Meitou.Simulation.Combat;
 using Meitou.Simulation.Locks;
 using Meitou.Simulation.Population;
@@ -67,6 +68,8 @@ sealed partial class SlaverSystem(SlaverSettings settings, PopulationData popula
         }
 
         FinishPending(world);
+        if (settings.BanWeapons && world.Beat(30, 13)) DisarmSlaves(world);
+
         int hour = (int)Math.Floor(world.GameHours);
         if (hour != _state.Hour)
         {
@@ -135,6 +138,44 @@ sealed partial class SlaverSystem(SlaverSettings settings, PopulationData popula
         if (!table.TryResolveNext(ask.Attacker, out int a) || table.Cold(a) is not { IsPlayer: false } attacker) return true;
 
         return AggroSystem.IsEnemy(population.Relations, world.Player.Faction, attacker.Faction);
+    }
+
+    #endregion
+
+    #region Weapons
+
+    /// <summary>
+    /// The original's <c>BanWeapons</c>, checked about once a second: each of the player's slaves drops the weapons it wears (back and hip) where it
+    /// stands, with the original's notice. On the ground, not in its inventory: an unarmed fighter draws a weapon it carries.
+    /// </summary>
+    void DisarmSlaves(World world)
+    {
+        foreach (var lasting in _state.Slaves.Keys)
+        {
+            if (!Resolve(world, lasting, out int slot, out var c) || !PlayerSlave(c) || c.Medical is { Dead: true }) continue;
+            if (Disarm(world, slot, c)) world.Post($"{c.Name} is a slave and cannot use weapons.");
+        }
+    }
+
+    /// <summary>Drops the weapons <paramref name="c"/> wears; false: it wore none.</summary>
+    bool Disarm(World world, int slot, CharacterCold c)
+    {
+        if (c.Inventory is not { } inv) return false;
+
+        var worn = inv.Items.Where(i => i.Section is "back" or "hip" && !i.LockedOn).ToList();
+        if (worn.Count == 0) return false;
+
+        var at = world.Characters.Next[slot];
+        foreach (var item in worn)
+        {
+            inv.Items.Remove(item);
+            item.Section = "main";
+            world.GroundItems.Drop(item, at.Position, at.Yaw);
+            log($"'{c.Name}' dropped weapon '{item.Name}'");
+        }
+
+        CharacterRefresh.Refresh(population, c, CharacterRefreshKind.Equipment);
+        return true;
     }
 
     #endregion
