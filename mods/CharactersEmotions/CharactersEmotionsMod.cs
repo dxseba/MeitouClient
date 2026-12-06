@@ -28,7 +28,9 @@ public sealed class CharactersEmotionsMod : IMod
 
         context.AddSettings(Settings);
         var driver = new FaceDriver(Settings, book, context.Log);
-        context.AddKeyAction("toggle-ban", "Toggle Selected Character Ban Key", driver.ToggleBan, Binding.Of(Key.P));
+        // The original's P is Meitou's photo mode, which keeps it: the chord fires before photo mode and stays rebindable on the Controls page.
+        context.AddKeyAction("toggle-ban", "Toggle Selected Character Ban Key", driver.ToggleBan, Binding.Of(Key.P).With(KeyModifiers.Shift));
+        SettingsKey.Install(context);
         context.AddCombatHitFeed(driver.Hits);
         context.AddFrame(driver.Frame);
 
