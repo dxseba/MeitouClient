@@ -78,7 +78,7 @@ public sealed class FlowingHairSettings
     [Setting("Cat Tails", Hint = "Tail physics for The Cat Mod's cats (CatTails).", SubGroup = "Physics")]
     public bool CatTails { get; set; } = true;
 
-    [Setting("Stress Wind Key", Hint = "The debug key (P by default, under Controls) toggles a maximum steady wind (EnableStressWindHotkey).",
+    [Setting("Stress Wind Key", Hint = "The debug key (Alt+P by default, under Controls) toggles a maximum steady wind (EnableStressWindHotkey).",
         SubGroup = "Physics")]
     public bool StressWindKey { get; set; } = true;
 

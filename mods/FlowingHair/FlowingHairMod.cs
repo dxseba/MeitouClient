@@ -36,7 +36,8 @@ public sealed class FlowingHairMod : IMod
         }
 
         context.AddFrame(Frame);
-        context.AddKeyAction("stress-wind", "Toggle stress wind", ToggleStress, Binding.Of(Key.P));
+        // Alt+P: the original's P is Meitou's photo mode, and a chord fires before it.
+        context.AddKeyAction("stress-wind", "Toggle stress wind", ToggleStress, Binding.Of(Key.P).With(KeyModifiers.Alt));
         context.Log("Flowing Hair initialized");
     }
 

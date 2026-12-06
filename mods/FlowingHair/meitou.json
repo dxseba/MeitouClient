@@ -3,5 +3,5 @@
   "apiVersion": 2,
   "assemblies": ["FlowingHair.dll"],
   "entry": "Meitou.FlowingHair.FlowingHairMod",
-  "gameVersion": ">=0.23.1"
+  "gameVersion": ">=0.26.3"
 }

@@ -16,9 +16,9 @@ GPL-3.0 source ([Teirdalin/Flowing-Hair](https://github.com/Teirdalin/Flowing-Ha
   against the owner's turning (*Khajiit Tails*, *Cat Tails*).
 - **Rain and dust**: the wind also pushes the particles of every weather system whose name holds rain, dust or sandstorm (*Rain And Dust*,
   *Particle Wind Scale*).
-- **Stress wind** (key action *Toggle stress wind*, default P as the original's): blends in a steady maximum wind (*Stress Wind
-  Acceleration*, 240) in 1/0.75 s and out in 1/3 s, while *Stress Wind Key* is on. Meitou binds P to photo mode, so the default is left out
-  with a log line until the player binds the key on the Controls page.
+- **Stress wind** (key action *Toggle stress wind*, default Alt+P; the original's P is Meitou's photo mode, see Port choices): blends in a
+  steady maximum wind (*Stress Wind Acceleration*, 240) in 1/0.75 s and out in 1/3 s, while *Stress Wind Key* is on. Rebind it on the
+  Controls page.
 - **Settings** (Mod settings): the original's five graphics rows (labels and hints as its DLL has them) plus its ini keys under Physics and
   Wind, with the values the Workshop release ships.
 
@@ -56,6 +56,10 @@ GPL-3.0 source ([Teirdalin/Flowing-Hair](https://github.com/Teirdalin/Flowing-Ha
   (no spatial variation) shared by hair and particles.
 - **Observed** (`strings` on `female_skeleton.skeleton`): Kenshi's human rig has no finger bones; its leaf bones are `Toe0Nub` (x2), `HeadNub`,
   `Prop1`, `Prop2`.
+- **Observed** (in game, Meitou 0.26.3-nightly.20261205.2, windowed, only this mod, new game; keys posted as window messages): the Controls
+  page lists *Toggle stress wind [MeitouFlowingHair]* on Alt+P and photo mode on P, with no left-out line at start. Alt+P blew a long-haired
+  player's hair back without a photo line, and a second Alt+P let it settle. P, and P then Esc, gave photo on / off and left the hair at
+  rest.
 - Harmony (all display side):
   - `Meitou.Game.Rendering.Characters.CharacterContent.Mesh` and `CharacterContent.Prepare` (prefixes): a hair mesh is asked again with the
     plan's marker as its `GearSway.Bake` rule, so prefetch and build share one cache entry.
@@ -81,10 +85,15 @@ GPL-3.0 source ([Teirdalin/Flowing-Hair](https://github.com/Teirdalin/Flowing-Ha
 - The Cat Mod's tail is found as the mesh's pieces wholly inside the tail box with exactly 2 x 152 triangles, not by the original's list of
   triangle ids; the Khajiit tails by triangle count and runs only (Meitou welds vertices, so the original's vertex count and index hash do not
   apply). The tail rod's centreline is drawn through 4 nodes, not 24 rings. The particle force applies to every technique of such a system.
-- The stress key is a rebindable key action; the original suppresses it while typing or in a modal, as Meitou's key actions are.
+- The stress key is a rebindable key action; the original suppresses it while typing or in a modal, as Meitou's key actions are. Its
+  default is Alt+P, not the original's P: Meitou leaves out a mod default another action holds, and P is its photo mode, so the key started
+  unbound. A chord is taken before photo mode; Shift+P, Ctrl+P and Ctrl+Shift+P are other ports' defaults (Characters Emotions, Persistent
+  Prisoners).
 
 ## Missing
 
-- Nothing for want of a hook. **Unknown**: not checked in game; the tails could not be checked at all (neither race mod is installed here), so
-  whether their meshes match the profiles after Meitou's weld, and whether the cat's skeleton has 4 free leaf bones, is open: a mesh that does
-  not match is drawn as the file has it. The original's `TailFollow` correction of the tail against the body is not ported.
+- Nothing for want of a hook. **Unknown**: in game only the stress key and its effect on one scalp hair were checked (Facts), not beards,
+  rain, particles or the settings, and not with a physical key press (window messages skip the keyboard). The tails could not be checked at
+  all (neither race mod is installed here), so whether their meshes match the profiles after Meitou's weld, and whether the cat's skeleton
+  has 4 free leaf bones, is open: a mesh that does not match is drawn as the file has it. The original's `TailFollow` correction of the tail
+  against the body is not ported.
