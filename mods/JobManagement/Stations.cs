@@ -20,47 +20,84 @@ public sealed record Station(string Site, string Name, string Area, StationCateg
 }
 
 /// <summary>
-/// Builds the stations from the snapshot's machines (complete player buildings), the work sites the player works (resource nodes, town machines)
-/// and the BUILDING records.
+/// Builds the stations as the original's board does: the machines of the player's own complete buildings, and the sites its characters' jobs
+/// name that are rocks (natural resource nodes) or the player's own (a town machine or dummy of a house it owns). The snapshot's other machines
+/// (every registered town's farms and producers, every rock ever mined) are no stations.
 /// </summary>
 public sealed class StationScanner(GameDatabase db)
 {
+    const string Wilderness = "Wilderness";
+
     readonly Dictionary<string, MachineData?> _data = new(StringComparer.Ordinal);
 
-    /// <summary>The stations of the player's complete buildings, by group, name and area.</summary>
+    /// <summary>The stations by group, name and area; none while the player has no faction.</summary>
     public List<Station> Scan(WorldSnapshot snapshot)
     {
+        int player = PlayerFaction(snapshot);
+        if (player < 0) return [];
+
         var buildings = new Dictionary<string, BuildingSnapshot>(StringComparer.Ordinal);
-        foreach (var b in snapshot.Buildings) buildings[b.Id] = b;
+        foreach (var b in snapshot.Buildings.Where(b => b.Owner == player)) buildings[b.Id] = b;
 
         var workers = WorkersBySite(snapshot);
         var stations = new List<Station>();
         foreach (var machine in snapshot.Machines)
         {
-            if (machine.IsContainer || Categorise(machine, Data(machine.Record)) is not { } category) continue;
+            // A machine with no building of the player's is a town's or a rock's: the engine keeps those in the same list.
+            if (machine.IsContainer || !buildings.TryGetValue(machine.Site, out var building)) continue;
+            if (Categorise(machine, Data(machine.Record)) is not { } category) continue;
 
-            var building = buildings.GetValueOrDefault(machine.Site);
             stations.Add(Make(machine, building, category, workers.GetValueOrDefault(machine.Site) ?? []));
         }
 
-        stations.AddRange(WorkSites(snapshot, workers));
+        stations.AddRange(WorkSites(snapshot, player, workers));
         return [.. stations.OrderBy(s => s.Category).ThenBy(s => s.Name, StringComparer.CurrentCulture).ThenBy(s => s.Area)];
     }
 
-    Station Make(MachineSnapshot machine, BuildingSnapshot? building, StationCategory category, List<CharacterId> assigned)
+    /// <summary>The player's faction, as its characters carry it (-1: none).</summary>
+    static int PlayerFaction(WorldSnapshot snapshot) => snapshot.Characters.FirstOrDefault(c => c.IsPlayer && c.Faction >= 0)?.Faction ?? -1;
+
+    Station Make(MachineSnapshot machine, BuildingSnapshot building, StationCategory category, List<CharacterId> assigned)
     {
         var data = Data(machine.Record);
-        string name = building?.Name is { Length: > 0 } n ? n : data?.Name ?? machine.Record;
-        string area = building?.TownName ?? "Wilderness";
+        string name = building.Name is { Length: > 0 } n ? n : data?.Name ?? machine.Record;
+        string area = building.TownName ?? Wilderness;
         return new(machine.Site, name, area, category, JobOf(machine), SkillOf(category, data), assigned, machine.MaxOperators,
             Blockers(machine, building));
     }
 
     /// <summary>
-    /// The natural resource nodes and town machines and dummies the player's characters work (<c>WorldSnapshot.WorkSites</c>): each a station
-    /// whose job is the one its first worker holds there, so Assign gives the same.
+    /// The rocks and the player's own town machines and dummies its characters' jobs name (<c>WorldSnapshot.WorkSites</c>): each a station whose
+    /// job is the one its first worker holds there, so Assign gives the same.
     /// </summary>
-    IEnumerable<Station> WorkSites(WorldSnapshot snapshot, Dictionary<string, List<CharacterId>> workers)
+    IEnumerable<Station> WorkSites(WorldSnapshot snapshot, int player, Dictionary<string, List<CharacterId>> workers)
+    {
+        var jobs = FirstJobs(snapshot);
+        foreach (var site in snapshot.WorkSites)
+        {
+            if (!IsStation(site, player)) continue;
+
+            var data = Data(site.Record);
+            var category = CategoriseSite(site, data);
+            string name = site.Name is { Length: > 0 } n ? n : data?.Name ?? site.Record;
+            yield return new(site.Id, name, AreaOf(snapshot, site), category, jobs.TryGetValue(site.Id, out var type) ? type : null,
+                SkillOf(category, data), workers.GetValueOrDefault(site.Id) ?? [], data?.MaxOperators ?? 1, "");
+        }
+    }
+
+    /// <summary>
+    /// Whether a job's site is a station: any rock (the original's one exception to player-owned), a town machine or dummy only when the
+    /// player's faction owns it (a town's own, public ones included, are not).
+    /// </summary>
+    static bool IsStation(WorkSiteSnapshot site, int player) => site.Kind switch
+    {
+        WorkSiteKind.ResourceNode => true,
+        WorkSiteKind.TownMachine or WorkSiteKind.TrainingDummy => site.Owner == player,
+        _ => false,
+    };
+
+    /// <summary>The job type each site's first job row of a player character holds.</summary>
+    static Dictionary<string, TaskType> FirstJobs(WorldSnapshot snapshot)
     {
         var jobs = new Dictionary<string, TaskType>(StringComparer.Ordinal);
         foreach (var c in snapshot.Characters.Where(c => c.IsPlayer))
@@ -68,17 +105,22 @@ public sealed class StationScanner(GameDatabase db)
             foreach (var job in c.Jobs) if (job.Site is { } site) jobs.TryAdd(site, job.Type);
         }
 
-        foreach (var site in snapshot.WorkSites)
-        {
-            if (site.Kind is not (WorkSiteKind.ResourceNode or WorkSiteKind.TownMachine or WorkSiteKind.TrainingDummy)) continue;
+        return jobs;
+    }
 
-            var data = Data(site.Record);
-            var category = CategoriseSite(site, data);
-            string name = site.Name is { Length: > 0 } n ? n : data?.Name ?? site.Record;
-            string area = site.Kind == WorkSiteKind.ResourceNode ? "Wilderness" : "";
-            yield return new(site.Id, name, area, category, jobs.TryGetValue(site.Id, out var type) ? type : null, SkillOf(category, data),
-                workers.GetValueOrDefault(site.Id) ?? [], data?.MaxOperators ?? 1, "");
+    /// <summary>
+    /// A work site's area: the player outpost whose area holds it (the town panel's test: within its radius on the ground), else Wilderness for a
+    /// rock; a town machine's town is not in the snapshot, so it shows none.
+    /// </summary>
+    static string AreaOf(WorldSnapshot snapshot, WorkSiteSnapshot site)
+    {
+        foreach (var outpost in snapshot.Outposts)
+        {
+            float dx = outpost.Position.X - site.Position.X, dz = outpost.Position.Z - site.Position.Z;
+            if (dx * dx + dz * dz <= outpost.Radius * outpost.Radius) return outpost.Name;
         }
+
+        return site.Kind == WorkSiteKind.ResourceNode ? Wilderness : "";
     }
 
     /// <summary>A work site's group: a rock is Mining (a water node Storage / Hauling), a dummy Training, a town machine by its function.</summary>
@@ -160,10 +202,10 @@ public sealed class StationScanner(GameDatabase db)
         };
 
     /// <summary>What stops the work, joined by " / ": dismantling, broken, power off, no (or low) power, no water.</summary>
-    static string Blockers(MachineSnapshot m, BuildingSnapshot? building)
+    static string Blockers(MachineSnapshot m, BuildingSnapshot building)
     {
         var parts = new List<string>();
-        if (building is { Dismantling: true }) parts.Add("DISMANTLING");
+        if (building.Dismantling) parts.Add("DISMANTLING");
         if (m.Broken) parts.Add("BROKEN");
         if (m.Power is { Kind: PowerKind.Consumer, PowerOn: false }) parts.Add("POWER OFF");
         else if (m.Efficiency is { Consumer: true, Power: < 0.99f } e) parts.Add(e.Power <= 0.01f ? "NO POWER" : "LOW POWER");

@@ -52,13 +52,20 @@ Port of *Kenshi Job Management (MCM fork)* (workshop 3818460323), a fork of Siri
 - **Translations**: the installed original's `kenshi_job_management` catalogues (ru_RU, zh_CN; `AddTranslations`): the window's texts that are
   the fork's English (labels, buttons, headers) show in the game's language; templates with `{count}`-style places through `context.Tr` and
   filled after.
-- **Stations**: the player's complete machines (`WorldSnapshot.Machines`) by group: turret Defense, farm Farming, bench Crafting, function 3
-  Research, 4/14 Refining, 1/27 Mining (a water mine is Storage / Hauling), 7 Training, storage Storage, any other operable machine Other; the rest
-  (generators, lights, beds) are no station. Also the resource nodes, town machines and town dummies a player character works
-  (`WorldSnapshot.WorkSites`): a rock in Mining (a water node in Storage / Hauling) "Wilderness", a dummy in Training, a town machine by its
-  function, each with the job type its first worker holds there (Assign gives the same), no blockers. A group's header, "[-] {group}  |  {n} stations  |  {u} unassigned" (u: its stations without
-  a worker), opens or closes it (all open at first; kept while the game runs). Each line: name, town (else Wilderness), workers with a job
-  there / `max operators`, blockers
+- **Stations**, the original's board: the player's own buildings, plus the sites its characters' jobs name that are rocks or the player's own.
+  **Verified** (original source `StationScanner.inl` `TryIsPlayerManagedStation`; the fork's DLL, decompile `FUN_180029e40`): a building counts
+  when `Building::isThePlayer()`; a job's target also when its special function is 27 (natural mine); a town's or public building a job names is
+  left out. The port: the machines of complete buildings in `WorldSnapshot.Buildings` whose `Owner` is the player's faction (its characters'
+  `Faction`), by group: turret Defense, farm Farming, bench Crafting, function 3 Research, 4/14 Refining, 1/27 Mining (a water mine is Storage /
+  Hauling), 7 Training, storage Storage, any other operable machine Other; the rest (generators, lights, beds) are no station.
+  `WorldSnapshot.Machines` also holds every registered NPC town's farms and producers (`townwork:` sites; **Observed**: Squin's cooking
+  stove, bread ovens, booze barrels and smithing benches after a visit) and every rock with a machine (`natural:`), which have no
+  `Buildings` entry: those are skipped. Then the job sites (`WorldSnapshot.WorkSites`): any rock (Mining, a water
+  node Storage / Hauling) and a town machine (by its function) or dummy (Training) whose `Owner` is the player's faction, each with the job
+  type its first worker holds there (Assign gives the same), no blockers. A group's header, "[-] {group}  |  {n} stations  |  {u} unassigned"
+  (u: its stations without a worker), opens or closes it (all open at first; kept while the game runs). Each line: name, area (a building's
+  town or outpost, else Wilderness; a rock's: the player outpost within whose radius it lies, the town panel's ground-distance test, else
+  Wilderness; an owned town machine's: none), workers with a job there / `max operators`, blockers
   DISMANTLING, BROKEN, POWER OFF, NO POWER / LOW POWER (power factor below 0.99), NO WATER. Clicking one lists assigned and available people (name
   and total jobs, as the original's "N total jobs") by its `stat used` (else farming, science, labouring, turrets by group), highest first, training
   lowest first; **Assign** gives the job its own Shift verb gives (234 via 146, 97, 152, 87, 124), **Remove** drops that person's units on the site.
@@ -84,11 +91,16 @@ Port of *Kenshi Job Management (MCM fork)* (workshop 3818460323), a fork of Siri
   - Engine: a selector click (and Tab) does not make the squad the game's current squad (no mod call selects one), so Tab steps through the
     squads inside the window and CURRENT SQUAD stays the game's; the fork's hint and message texts with their own wording translate only where
     the port's English matches the catalogue (static labels, the station headers, the clipboard and drag messages), the rest stays English.
-  - Not portable: the per-station pictures (ores, plates, crossbows...): the fork picks them by comparing building record ids in its code, not
-    from a table the port could read.
   - The window's size is the setting alone (the fork's 100 follows the screen height); invalid rows on rocks are not detected (Meitou may not
     have placed the rock's zone yet); skills and invalid rows are those of the last running second (none right after a load until the game
     runs).
+- **Missing**:
+  - The per-station pictures (ores, plates, crossbows...): the fork picks them by comparing building record ids in its code, not from a table
+    the port could read.
+  - The player's own town machines nobody has a job on (a bought or taken-over house's): the original lists every station its faction owns;
+    the snapshot gives a town machine's owner only for job sites.
+  - An owned town machine's town name (the snapshot has none for it), and a rock's area by the original's `getCurrentTownLocation` (the port
+    tests the outposts' radius).
 - **Verified** against the fork's DLL (decompiled strings and ini reads): the `General` keys `Enabled`, `Hotkey` (`CTRL+J`), `HudButton` (1),
   `UiScale` (100, 70-200), `Debug` (0); the station group picture per group, the job pictures above, the message log's texts; the per-member Jobs
   toggle, Clear Queue prompt and station worker line texts; the squad and station group header texts, the CURRENT SQUAD caption, the selector's
@@ -96,6 +108,10 @@ Port of *Kenshi Job Management (MCM fork)* (workshop 3818460323), a fork of Siri
   closed and the current one open; picking jobs replaces the recipients by their owners; a portrait click (Ctrl: toggle) and a selector click
   (Ctrl: add, or drop when all members are recipients) as above, the picked squads' groups opening; a drag past 5 pixels carries the picked
   jobs (the held one alone when not picked), several only onto a member owning none of them, one within its list to the row it lands on;
-  station groups open by default (`Collapsed_<n>` 0). **Unknown**: what the fork's "unassigned" counts (the port: stations without a worker);
-  all play behaviour (not run in game): the chord, the pause, the commands' effect, picking, drags, the pictures and the layout at small
-  resolutions and other window sizes. Builds (0 warnings).
+  station groups open by default (`Collapsed_<n>` 0). **Observed** (in game, Meitou 0.26.3-nightly.20261205.2, 1600 x 900, a new Wanderer game
+  saved and loaded: a stone mine built as "Your Outpost", Shift jobs on an iron rock inside its radius and a copper rock 3,600 away, then a
+  visit to Squin): the JM button opens the window and the Stations tab lists the stone mine and iron rock with "Your Outpost" and the copper
+  rock with "Wilderness", once each, and none of Squin's machines. **Unknown**:
+  what the fork's "unassigned" counts (the port: stations without a worker); the rest of the play behaviour (not run in game): the chord, the
+  pause, the commands' effect, picking, drags, Assign and Remove, the pictures and the layout at small resolutions and other window sizes.
+  Builds (0 warnings).
