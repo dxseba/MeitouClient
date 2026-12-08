@@ -50,9 +50,12 @@ sealed class StackSortUi(StripGeometry strip) : IUiExtension
     {
         if (!StackSortMod.Settings.Enabled || context.Character is not { IsPlayer: true } owner) return null;
 
-        Precompute.Open[(owner.Id, bag)] = Environment.TickCount64;
+        long now = Environment.TickCount64;
+        Precompute.Open[(owner.Id, bag)] = now;
         _enqueue = context.Enqueue;
         _tick = () => context.Tick;
+        if (Precompute.WantsStep((owner.Id, bag), context.Tick, now)) context.Enqueue(new StackSortWatch { Tick = context.Tick });
+
         float offset = bag ? 0 : strip.BodyOffset;
         var root = new UiNode("stacksort")
         {

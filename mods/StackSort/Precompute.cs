@@ -8,7 +8,9 @@ namespace Meitou.StackSort;
 /// The search's results per grid, goal and budget (a pure function of them, so a cached or background-computed result is the one a press would
 /// compute), and the background precompute for the open windows (StackSort.md "Precompute"): once an open window's grid has stayed unchanged
 /// for <c>mutation_debounce_ms</c>, at most <c>resnapshots_per_frame</c> grids per step are copied (merged first on a copy with Merge stacks)
-/// and swept on a thread pool of <c>num_workers</c>. A press waits for a sweep still running for its grid, so when it ran never changes a layout.
+/// and swept on the <c>num_workers</c> background threads (<see cref="SweepWorkers"/>). A press runs a sweep no worker took yet itself and
+/// waits for one still running, so when it ran never changes a layout. A sweep is cancelled when its window closes, or when the window's grid
+/// changed and the new grid's sweeps started without it (moving stacks in a bag of like stacks leaves the problem, so its sweep, unchanged).
 /// </summary>
 static class Precompute
 {
@@ -20,131 +22,191 @@ static class Precompute
     /// </summary>
     public static readonly ConcurrentDictionary<(CharacterId Character, bool Bag), long> Open = new();
 
+    /// <summary>
+    /// The open windows whose grid needs no step to start its precompute: started, or showing a cycle (simulation writes, host reads).
+    /// </summary>
+    static readonly ConcurrentDictionary<(CharacterId, bool), bool> Settled = new();
+
     static readonly Lock Gate = new();
-    static readonly Dictionary<string, Lazy<SearchResult?[]>> Cache = [];
+    static readonly Dictionary<string, SweepJob> Cache = [];
     static readonly Queue<string> Age = new();
-    static readonly HashSet<string> Started = [];
-    static SemaphoreSlim s_workers = new(4);
-    static int s_workerCount = 4;
+    static SweepWorkers? s_workers;
 
     /// <summary>
-    /// The watched grids (simulation thread): their signature, the steps it has held, and whether its sweeps were started.
+    /// The host's view of the clock (host thread): the last tick a strip saw, when it changed, and when a watch step was last asked for.
     /// </summary>
-    static readonly Dictionary<(CharacterId, bool), (string Signature, int Steps, bool Done)> Watched = [];
+    static long s_tick = -1, s_tickSince, s_asked;
 
     /// <summary>
-    /// The sweep of <paramref name="problem"/>: from the cache, waiting for a running one, or computed now.
+    /// The watched grids (simulation thread): what they held and for which goal, since when (the host's clock), the sweeps started for it, and
+    /// those started for what the window held before (kept until this grid's sweeps start, in case it needs them too).
     /// </summary>
-    public static SearchResult?[] Sweep(PackProblem problem, bool width, SweepBudget budget) => Entry(problem, width, budget).Value;
+    static readonly Dictionary<(CharacterId, bool), Watch> Watched = [];
 
-    /// <summary>
-    /// Starts the sweep of <paramref name="problem"/> on the worker pool unless it is cached or running; true when it started one.
-    /// </summary>
-    public static bool Start(PackProblem problem, bool width, SweepBudget budget)
+    sealed class Watch(GridMark mark, Goal goal, long since, List<string> stale)
     {
-        string key = Key(problem, width, budget);
-        var entry = Entry(problem, width, budget);
-        lock (Gate)
+        public GridMark Mark { get; } = mark;
+        public Goal Goal { get; } = goal;
+        public long Since { get; } = since;
+        public List<string> Started { get; } = [];
+        public List<string> Stale { get; } = stale;
+    }
+
+    /// <summary>
+    /// The sweep of <paramref name="problem"/>: from the cache, waiting for a running one, or computed now (on this thread, the workers helping).
+    /// </summary>
+    public static SearchResult?[] Sweep(PackProblem problem, bool width, SweepBudget budget) => Job(problem, width, budget).Result();
+
+    /// <summary>
+    /// Whether the strip of <paramref name="key"/> should ask for a watch step (<see cref="StackSortWatch"/>), host thread: while the clock
+    /// stands (paused, when the simulation runs only for commands) and the grid's precompute has not started, at most once per
+    /// <c>mutation_debounce_ms</c>. Running, every step watches.
+    /// </summary>
+    public static bool WantsStep((CharacterId, bool) key, long tick, long now)
+    {
+        if (tick != s_tick)
         {
-            if (entry.IsValueCreated || !Started.Add(key)) return false;
+            (s_tick, s_tickSince) = (tick, now);
+            return false;
         }
 
-        var workers = Workers(budget.Workers);
-        Task.Run(() => Run(entry, workers));
+        long every = Math.Max(StackSortMod.Original.DebounceMs, 50);
+        if (now - s_tickSince < 100 || Settled.ContainsKey(key) || now - s_asked < every) return false;
+
+        s_asked = now;
         return true;
     }
 
-    static void Run(Lazy<SearchResult?[]> entry, SemaphoreSlim workers)
-    {
-        workers.Wait();
-        try
-        {
-            _ = entry.Value;
-        }
-        catch (Exception)
-        {
-            // The entry keeps the exception; the press that asks for it logs it and falls back to the heuristic.
-        }
-        finally
-        {
-            workers.Release();
-        }
-    }
-
-    static SemaphoreSlim Workers(int count)
+    static SweepWorkers Workers(int count)
     {
         lock (Gate)
         {
-            if (count != s_workerCount) (s_workers, s_workerCount) = (new SemaphoreSlim(count), count);
-            return s_workers;
+            return s_workers ??= new SweepWorkers(count);
         }
     }
 
     static string Key(PackProblem problem, bool width, SweepBudget budget) => $"{(width ? 'W' : 'H')}|{budget.Key()}|{problem.Key()}";
 
-    static Lazy<SearchResult?[]> Entry(PackProblem problem, bool width, SweepBudget budget)
+    /// <summary>
+    /// The cached sweep of <paramref name="problem"/>, or a new one (not yet run) in the cache.
+    /// </summary>
+    static SweepJob Job(PackProblem problem, bool width, SweepBudget budget, string? known = null)
     {
-        string key = Key(problem, width, budget);
+        string key = known ?? Key(problem, width, budget);
+        var workers = Workers(budget.Workers);
         lock (Gate)
         {
-            if (Cache.TryGetValue(key, out var entry)) return entry;
+            if (Cache.TryGetValue(key, out var job) && !job.Cancelled) return job;
 
-            entry = new(() => TargetSweep.Run(problem, width, budget), LazyThreadSafetyMode.ExecutionAndPublication);
-            Cache[key] = entry;
-            Age.Enqueue(key);
-            while (Age.Count > CacheSize)
-            {
-                string old = Age.Dequeue();
-                Cache.Remove(old);
-                Started.Remove(old);
-            }
-            return entry;
+            job = new SweepJob(problem, width, budget, workers);
+            if (!Cache.ContainsKey(key)) Age.Enqueue(key);
+            Cache[key] = job;
+            while (Age.Count > CacheSize) Cache.Remove(Age.Dequeue());
+
+            return job;
         }
     }
 
     /// <summary>
-    /// One simulation step: forgets windows not drawn for two seconds, and starts the sweeps of open windows' grids that have stayed unchanged
-    /// long enough (a read of the inventories; they are copied before anything is merged).
+    /// One simulation step: forgets windows not drawn for two seconds (cancelling their sweeps), and starts the sweeps of open windows' grids
+    /// that have stayed unchanged long enough (a read of the inventories; they are copied before anything is merged).
     /// </summary>
     public static void Step(World world, ItemFacts facts)
     {
-        var original = StackSortMod.Original;
-        int debounce = original.DebounceMs <= 0 ? 0 : (int)Math.Ceiling(original.DebounceMs / 1000.0 / Math.Max(world.TickSeconds, 1e-3f));
-        int left = original.ResnapshotsPerStep;
+        int left = StackSortMod.Original.ResnapshotsPerStep;
         long now = Environment.TickCount64;
         foreach (var (key, seen) in Open.OrderBy(o => o.Key.Character.Slot).ThenBy(o => o.Key.Bag))
         {
             if (now - seen > 2000)
             {
                 Open.TryRemove(key, out _);
-                Watched.Remove(key);
+                Forget(key);
                 continue;
             }
 
-            if (Watch(world, facts, key, debounce, left > 0)) left--;
+            if (Look(world, facts, key, now, left > 0)) left--;
         }
     }
 
     /// <summary>
-    /// Watches one window's grid; true when it started a sweep. Only a grid whose signature held for the debounce is copied and searched.
+    /// Stops watching a closed window's grid, cancelling its sweeps.
     /// </summary>
-    static bool Watch(World world, ItemFacts facts, (CharacterId Character, bool Bag) key, int debounce, bool may)
+    static void Forget((CharacterId, bool) key)
     {
-        if (LayoutCycle.Signature(world, key.Character, key.Bag) is not { } signature) return false;
+        Settled.TryRemove(key, out _);
+        if (Watched.Remove(key, out var watch)) Cancel([.. watch.Started, .. watch.Stale]);
+    }
 
-        var (last, steps, done) = Watched.GetValueOrDefault(key);
-        if (last != signature)
+    /// <summary>
+    /// Cancels a watch's sweeps of what its window held before.
+    /// </summary>
+    static void Retire(Watch watch)
+    {
+        Cancel(watch.Stale);
+        watch.Stale.Clear();
+    }
+
+    /// <summary>
+    /// Cancels the unfinished <paramref name="sweeps"/> no watched grid started (finished ones stay cached, for an undo back to that grid).
+    /// </summary>
+    static void Cancel(List<string> sweeps)
+    {
+        foreach (string sweep in sweeps)
         {
-            Watched[key] = (signature, 0, false);
+            if (Watched.Values.Any(w => w.Started.Contains(sweep))) continue;
+
+            lock (Gate)
+            {
+                if (!Cache.TryGetValue(sweep, out var job) || job.Finished) continue;
+
+                Cache.Remove(sweep);
+                job.Cancel();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Watches one window's grid; true when it started a sweep. Only a grid that held for <c>mutation_debounce_ms</c> is copied and searched.
+    /// </summary>
+    static bool Look(World world, ItemFacts facts, (CharacterId Character, bool Bag) key, long now, bool may)
+    {
+        var watch = Watched.GetValueOrDefault(key);
+        if (LayoutCycle.Watchable(world, key.Character, key.Bag) is not { } inventory)
+        {
+            if (watch is not null) Retire(watch);
+
+            Settled[key] = true;
             return false;
         }
 
-        Watched[key] = (signature, steps + 1, done);
-        if (done || !may || steps + 1 < debounce || LayoutCycle.Problems(world, key.Character, key.Bag, facts) is not { } problems) return false;
+        var goal = LayoutCycle.Current;
+        if (watch is null || watch.Goal != goal || !watch.Mark.Matches(inventory, key.Bag))
+        {
+            Settled.TryRemove(key, out _);
+            List<string> stale = watch is null ? [] : [.. watch.Stale, .. watch.Started];
+            Watched[key] = new Watch(GridMark.Of(Packer.Grids(inventory, key.Bag)), goal, now, stale);
+            return false;
+        }
 
-        Watched[key] = (signature, steps + 1, true);
+        if (watch.Started.Count > 0 || !may || now - watch.Since < StackSortMod.Original.DebounceMs) return false;
+        if (LayoutCycle.Problems(world, key.Character, key.Bag, facts) is not { } problems) return false;
+
+        return Begin(watch, problems, goal == Goal.Width, key);
+    }
+
+    static bool Begin(Watch watch, List<PackProblem> problems, bool width, (CharacterId, bool) key)
+    {
         var budget = StackSortMod.Original.Budget;
-        bool width = LayoutCycle.Current == Goal.Width;
-        return problems.Aggregate(false, (started, p) => Start(p, width, budget) | started);
+        bool started = false;
+        foreach (var problem in problems)
+        {
+            string sweep = Key(problem, width, budget);
+            started |= Job(problem, width, budget, sweep).Queue();
+            watch.Started.Add(sweep);
+        }
+
+        Retire(watch);
+        Settled[key] = true;
+        return started;
     }
 }

@@ -151,7 +151,7 @@ sealed class OriginalFiles
             null, Workers: Workers);
 
     /// <summary>
-    /// <c>num_workers</c>, 1-8 (default 4): background sweeps at once, and threads per refinement.
+    /// <c>num_workers</c>, 1-8 (default 4): the background threads every sweep shares (<see cref="SweepWorkers"/>), and threads per refinement.
     /// </summary>
     public int Workers => Number("num_workers", 1, 8, 4);
 

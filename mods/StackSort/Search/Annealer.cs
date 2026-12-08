@@ -21,7 +21,10 @@ sealed partial class Annealer
     readonly int _target, _n;
     readonly SearchParams _p;
     readonly SkylineDecoder _decoder;
+    readonly ScoreMemo? _memo;
     readonly int[] _base;
+    bool _decoded;
+    CancellationToken _token;
     int _blockFrom, _blockWidth;
 
     (List<Placement> Placements, LayoutMetrics Metrics, long Score) _best;
@@ -34,6 +37,7 @@ sealed partial class Annealer
     {
         (_problem, _target, _p, _n) = (problem, target, p, problem.Items.Length);
         _decoder = new SkylineDecoder(problem, p.WasteWeight);
+        _memo = ScoreMemo.For(problem);
         _base = BaseOrder(problem);
         _out = _base;
         _seed = (uint)_n * 0x9E37u ^ (uint)target * 0x9E3779B1u;
@@ -45,8 +49,13 @@ sealed partial class Annealer
     /// from <paramref name="warm"/> (the previous target's order) when given; <paramref name="shortcut"/> is the largest empty rectangle an
     /// earlier target reached at least this tall (0: none): a reserved block smaller than that takes the constructive packer's layout alone.
     /// </summary>
-    public static SearchResult Run(PackProblem problem, int target, SearchParams p, int[]? warm = null, int shortcut = 0) =>
-        new Annealer(problem, target, p).Search(warm is { Length: > 0 } && warm.Length == problem.Items.Length ? warm : null, shortcut);
+    public static SearchResult Run(PackProblem problem, int target, SearchParams p, int[]? warm = null, int shortcut = 0,
+        CancellationToken token = default)
+    {
+        token.ThrowIfCancellationRequested();
+        var annealer = new Annealer(problem, target, p) { _token = token };
+        return annealer.Search(warm is { Length: > 0 } && warm.Length == problem.Items.Length ? warm : null, shortcut);
+    }
 
     SearchResult Search(int[]? warm, int shortcut)
     {
@@ -131,21 +140,38 @@ sealed partial class Annealer
     }
 
     /// <summary>
-    /// Decodes and scores an order (its metrics kept for a new best).
+    /// Decodes and scores an order (its metrics kept for a new best), or takes the score of an order of the same kinds scored before
+    /// (<see cref="ScoreMemo"/>; such a score was already compared with the best, so it never makes a new one).
     /// </summary>
     long ScoreOf(int[] order)
     {
+        if (_memo is not null && _memo.TryGet(order, out long known))
+        {
+            _decoded = false;
+            return known;
+        }
+
+        long score = Decode(order);
+        _memo?.Add(order, score);
+        return score;
+    }
+
+    long Decode(int[] order)
+    {
         _decoder.Decode(order);
+        _decoded = true;
         long grouping = Grouping.Of(_problem, _decoder.Placements, _decoder.Owner, _p);
         _last = LayoutMetrics.Of(_problem, _decoder.Placements.Count, _decoder.Owner, grouping);
         return _last.Score(_target, _p);
     }
 
     /// <summary>
-    /// The last decoded layout becomes the best (its order the out order).
+    /// The last decoded layout becomes the best (its order the out order); decoded again should the last score have come from the memo.
     /// </summary>
     void SetBest(int[] order, long score)
     {
+        if (!_decoded) Decode(order);
+
         _best = ([.. _decoder.Placements], _last, score);
         _holesDirty = true;
         _out = (int[])order.Clone();

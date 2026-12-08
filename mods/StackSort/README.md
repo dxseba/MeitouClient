@@ -40,18 +40,34 @@ per target (rows kept free at the bottom for Height, columns at the right for Wi
   seeded from the item count and target, makes every draw in the original's order, so a grid always gets the same layouts. **Verified**
   (decompile, read): the decoder, packer, contact, metrics, score, grouping, move and draw order, hole move, elites, relinking, polish
   passes, sweep, shortcut, refine rule and ranking; the original's caches, pruning bounds and incremental decoding change no result and are
-  left out. **Observed** (scratch programs): the decoder matches an independent column-top reading of the same facts on 2000 random cases;
+  left out. This port's own shortcut instead: a target's search remembers the scores of the orders it decoded by their sequence of item kinds
+  (like items, same footprint, group, type, function and flags, are interchangeable for the decoder and the score), so an order that only
+  swaps like items is not decoded again; such a score was compared with the best when first computed, so no result changes.
+  **Observed** (scratch programs): the decoder matches an independent column-top reading of the same facts on 2000 random cases;
   every layout is valid; runs repeat exactly; over 5 synthetic grids the rectangle holds all or all but 2 free cells (the old heuristic's
-  75-96 %), 0.2-1.8 s per grid and goal on 4 workers. Not run against the original DLL. The heuristic (six candidates) remains the fallback
-  when no target is complete or a grid exceeds the original's limits (126 cells a side, 255 items).
+  75-96 %), 0.2-1.8 s per grid and goal on 4 workers. A full Garru backpack (20 x 20, 120 stacks of 6 cactus): 0.6 s Height, 0.5 s Width
+  (5.4 and 9.8 s without the memo); with ten 2 x 2 items of two other kinds added, 4.6 s (13.6 s). The same scores, layouts and orders with
+  and without the memo on 12 grids (6 Garru bags, 6 random), both goals and budgets, every target (780 results). Not run against the
+  original DLL.
+  The heuristic (six candidates) remains the fallback when no target is complete or a grid exceeds the original's limits (126 cells a side,
+  255 items).
 - **Precompute**: the search reads a copy of the grid (merged on the copy with *Merge stacks*), never the live inventory. While a strip is
-  drawn, its grid is swept in the background once unchanged for `mutation_debounce_ms` (150, as steps of the tick length), at most
-  `resnapshots_per_frame` (3) grids started per step, `num_workers` (4) sweeps at once and threads per refinement; a press uses the result,
-  waits for a running sweep or computes it. Every other arrange searches with `sync_restarts` x `sync_iters` (4 x 1000, elites on as the
-  original's synchronous search) and no refinement (grids over 400 cells or 80 items: the heuristic).
+  drawn, its grid is swept in the background once unchanged for `mutation_debounce_ms` (150, wall-clock time; while paused the strip asks
+  for a watch step, `StackSortWatch`, as the simulation then runs only for commands), at most `resnapshots_per_frame` (3) grids started per
+  step. Every sweep shares `num_workers` (4) below-normal-priority threads of the port's own, also the threads per refinement. A sweep is
+  cancelled when its window closes, or when the grid changed and the new grid's sweeps started without it (stacks moved in a bag of like
+  stacks leave the problem, so its sweep, unchanged); finished sweeps stay cached (32). A press uses the result, waits for a running sweep
+  (its threads at normal priority meanwhile) or computes it with them. Every other arrange searches with `sync_restarts` x `sync_iters`
+  (4 x 1000, elites on as the original's synchronous search) and no refinement (grids over 400 cells or 80 items: the heuristic).
 - **Missing**: the press timing, by choice. The original, pressed before its background job has stored the shown target, searches that
-  target alone with the sync budget, so its layout then depends on how fast the workers ran; this port waits for the sweep (up to about 2 s
-  on 4 workers), so a grid always gets the same layout. Layouts match the original's only as far as the facts were read right: nothing here
-  was run against the original DLL.
+  target alone with the sync budget, so its layout then depends on how fast the workers ran; this port waits for the sweep (a full Garru
+  backpack: at most about 0.6 s on 4 workers), so a grid always gets the same layout. Layouts match the original's only as far as the facts
+  were read right: nothing here was run against the original DLL.
+- **Observed** (2026-12-08, 0.27.1-nightly.20261207, windowed 1280x720 sandbox held to 8 logical CPUs, agent channel; after a Workshop
+  report of long freezes with big stacks): a Garru backpack of 720 cactus (120 stacks of 6) sorted, stacks dropped and moved, sorted right
+  after a change, running and paused. Before this version a press while paused froze the window for 12.4 and 9.9 s (the press ran the whole
+  sweep in the paused step) and moving stacks took 4.4 cores with 78 frames over 50 ms (longest 0.63 s). Now no frame over 24 ms in any
+  phase and no tick late, also for a press 0.3 s after a change while running; a press while paused shows its layout after 0.1-0.2 s,
+  moving stacks takes 0.5 cores; the final layout is the same.
 - **Observed** (2026-11-18, windowed sandbox, user play, earlier version on ARRANGE itself): ARRANGE grouped like items; cycling, the goal switch
   and undo work. The strip is not checked in game.

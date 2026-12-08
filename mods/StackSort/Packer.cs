@@ -116,12 +116,6 @@ static class Packer
         }
         return Grids(root, bag);
     }
-
-    /// <summary>A layout's place in the grids, to tell layouts apart and to notice an inventory changed since.</summary>
-    public static string Signature(List<Grid> grids) =>
-        string.Join(";", grids.SelectMany(g => g.Inventory.Items.Where(i => i.Section == g.Section).Select(Cell)));
-
-    static string Cell(ItemInstance i) => $"{i.Record}@{i.X},{i.Y}x{i.Quantity}";
 }
 
 /// <summary>

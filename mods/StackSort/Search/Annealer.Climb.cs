@@ -53,6 +53,7 @@ sealed partial class Annealer
         int stale = 0;
         for (int k = 0; k < _p.Iterations; k++)
         {
+            _token.ThrowIfCancellationRequested();
             Array.Copy(order, saved, _n);
             Move(order);
             long score = ScoreOf(order);

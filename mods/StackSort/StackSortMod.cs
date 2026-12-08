@@ -71,6 +71,12 @@ public sealed class StackSortMod : IMod
 public sealed record StackSortArrange(CharacterId Character, bool Bag, ArrangeMode Mode) : SimCommand, IPausedCommand;
 
 /// <summary>
+/// A step for the precompute while paused, when the simulation steps only for commands: an open window's grid that has settled starts its
+/// background search (<see cref="Precompute.WantsStep"/>). It changes nothing in the world.
+/// </summary>
+public sealed record StackSortWatch : SimCommand, IPausedCommand;
+
+/// <summary>
 /// Applies <see cref="StackSortArrange"/> in the input step, and while paused in the paused interface step; as the arrange filter, answers every
 /// other arrange (a machine's, container's or the trade stock's ARRANGE, making room for a held item, the stock grid being built) with the best
 /// layout for the <c>Width goal</c> setting.

@@ -6,24 +6,27 @@ namespace Meitou.StackSort.Search;
 /// complete answers so far that reached its height, a complete layout whose empty rectangle is taller than its target also answering the
 /// targets up to that height; then every target whose answer is not already ideal is refined with the larger budget, a complete better answer
 /// replacing it, on <see cref="SweepBudget.Workers"/> threads (each target's search is independent, so the result does not depend on them).
+/// A cancelled sweep stops between iterations with <see cref="OperationCanceledException"/>.
 /// </summary>
 static class TargetSweep
 {
     /// <summary>
     /// The answer per target (index = target, entry 0 unused; null: not searched), layouts in <paramref name="problem"/>'s own orientation.
-    /// <paramref name="width"/>: the Width goal, searched on the transposed grid.
+    /// <paramref name="width"/>: the Width goal, searched on the transposed grid. The refinement runs on the calling thread helped by
+    /// <paramref name="workers"/> (none: the calling thread alone).
     /// </summary>
-    public static SearchResult?[] Run(PackProblem problem, bool width, SweepBudget budget)
+    public static SearchResult?[] Run(PackProblem problem, bool width, SweepBudget budget, SweepWorkers? workers = null,
+        CancellationToken token = default)
     {
         var p = width ? problem.Transposed() : problem;
         if (!p.Searchable || p.Items.Length == 0 || p.Height < 2) return [];
 
-        var (results, covered) = FirstPass(p, budget.FirstPass);
-        if (budget.Refine is { } refine) RefineAll(p, results, covered, budget, refine);
+        var (results, covered) = FirstPass(p, budget.FirstPass, token);
+        if (budget.Refine is { } refine) RefineAll(p, results, covered, budget, refine, workers, token);
         return width ? [.. results.Select(r => r is null ? null : r with { Layout = r.Layout.Transposed() })] : results;
     }
 
-    static (SearchResult?[] Results, bool[] Covered) FirstPass(PackProblem p, SearchParams first)
+    static (SearchResult?[] Results, bool[] Covered) FirstPass(PackProblem p, SearchParams first, CancellationToken token)
     {
         int max = p.Height - 1;
         var results = new SearchResult?[max + 1];
@@ -32,7 +35,7 @@ static class TargetSweep
         int bestArea = 0, bestHeight = 0;
         for (int t = 1; t <= max; t++)
         {
-            var result = Annealer.Run(p, t, first, warm, t <= bestHeight ? bestArea : 0);
+            var result = Annealer.Run(p, t, first, warm, t <= bestHeight ? bestArea : 0, token);
             warm = result.Order;
             results[t] = result;
             if (result.Complete)
@@ -59,15 +62,21 @@ static class TargetSweep
     /// </summary>
     const int MaxRefined = 64;
 
-    static void RefineAll(PackProblem p, SearchResult?[] results, bool[] covered, SweepBudget budget, SearchParams refine)
+    static void RefineAll(PackProblem p, SearchResult?[] results, bool[] covered, SweepBudget budget, SearchParams refine, SweepWorkers? workers,
+        CancellationToken token)
     {
         var targets = Enumerable.Range(1, results.Length - 1)
             .Where(t => results[t] is { } r && !covered[t] && NeedsRefine(p, r, t, budget.RefineItemThreshold))
             .Take(MaxRefined)
             .ToArray();
         var refined = new SearchResult?[results.Length];
-        var options = new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, budget.Workers) };
-        Parallel.ForEach(targets, options, t => refined[t] = Annealer.Run(p, t, refine, results[t]!.Order));
+        void Refine(int t) => refined[t] = Annealer.Run(p, t, refine, results[t]!.Order, token: token);
+        if (workers is null)
+        {
+            foreach (int t in targets) Refine(t);
+        }
+        else workers.ForEach(targets, budget.Workers, Refine);
+
         foreach (int t in targets)
         {
             if (refined[t]!.Complete && refined[t]!.Score > results[t]!.Score) results[t] = refined[t];

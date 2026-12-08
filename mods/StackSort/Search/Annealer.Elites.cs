@@ -36,6 +36,7 @@ sealed partial class Annealer
         {
             for (int b = 0; b < _elites.Count; b++)
             {
+                _token.ThrowIfCancellationRequested();
                 if (a != b) Walk((int[])_elites[a].Order.Clone(), _elites[b].Order);
             }
         }

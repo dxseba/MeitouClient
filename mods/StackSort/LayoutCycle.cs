@@ -19,7 +19,7 @@ static class LayoutCycle
         public List<PackLayout[]> Layouts { get; } = layouts;
         public Goal Goal { get; } = goal;
         public int Index { get; set; }
-        public string After { get; set; } = "";
+        public GridMark? After { get; set; }
     }
 
     static readonly Dictionary<(CharacterId Character, bool Bag), Cycle> Cycles = [];
@@ -56,18 +56,14 @@ static class LayoutCycle
     /// The grid's cycle while the grid still shows its layout, else null.
     /// </summary>
     static Cycle? Live((CharacterId, bool) key, Inventory inventory, bool bag) =>
-        Cycles.GetValueOrDefault(key) is { } c && c.After == Packer.Signature(Packer.Grids(inventory, bag)) ? c : null;
+        Cycles.GetValueOrDefault(key) is { After: { } after } c && after.Matches(inventory, bag) ? c : null;
 
     /// <summary>
-    /// The grid's cells and units as text, for the precompute to notice changes; null without a player character's inventory or while a cycle
-    /// shows on the grid (a press then steps the cycle and needs no search).
+    /// The player character's inventory whose grid the precompute watches; null without one or while a cycle shows on the grid (a press then
+    /// steps the cycle and needs no search).
     /// </summary>
-    public static string? Signature(World world, CharacterId character, bool bag)
-    {
-        if (Inventory(world, character) is not { } inventory || Live((character, bag), inventory, bag) is not null) return null;
-
-        return $"{Current}|{Packer.Signature(Packer.Grids(inventory, bag))}";
-    }
+    public static Inventory? Watchable(World world, CharacterId character, bool bag) =>
+        Inventory(world, character) is { } inventory && Live((character, bag), inventory, bag) is null ? inventory : null;
 
     /// <summary>
     /// The grid's search problems as a press would see them (with Merge stacks, merged on a copy of the inventory), for the precompute; null
@@ -115,7 +111,7 @@ static class LayoutCycle
         if (cycle is null) return;
 
         Packer.Apply(cycle.Grids, cycle.Layouts[cycle.Index]);
-        cycle.After = Packer.Signature(Packer.Grids(inventory, bag));
+        cycle.After = GridMark.Of(Packer.Grids(inventory, bag));
         Shown[key] = cycle.Index + 1;
         StackSortMod.Log(1, () => $"Applying layout [{cycle.Index + 1}/{cycle.Layouts.Count}] target={cycle.Goal} for {Grid(bag)}");
         world.Post(StackSortMod.Original.Caption(cycle.Index + 1, cycle.Goal));
