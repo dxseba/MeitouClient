@@ -9,7 +9,8 @@ shipped `WASDCombatPlugin.ini` and DLL (Ghidra decompile). The original is the r
 
 - **V** turns V mode on for the selected character: the shoulder camera with a centred crosshair and mouse look, WASD at a walk (Shift held:
   run; the Run lock key, unbound by default: run until pressed again), relative to the view. **F** switches between the shoulder camera and
-  first person; the wheel zooms the shoulder camera and its nearest step enters first person.
+  first person; the wheel zooms the shoulder camera and its nearest step enters first person. The pointer is held at the crosshair and hidden;
+  over something with an order (talk, attack, loot, lift) the game's pointer for it shows there.
 - Mouse combat, always on in V mode: hold the left button and move the mouse to draw a direction, release to swing that way (up: the downward
   cut, down: the thrust, right: the left cut, left: the right cut; a weapon with no technique of that direction does not swing). **Ctrl+L**
   locks the drawn direction for every swing (again: unlocked). Hold the right button to block in the direction last drawn (within 0.8 s;
@@ -42,6 +43,9 @@ shipped `WASDCombatPlugin.ini` and DLL (Ghidra decompile). The original is the r
 - Technique directions: **Verified** (the editor's `CutDirection` enum, `ilspycmd` of `forgotten construction set.exe`): 0 CUT_DEFAULT,
   1 CUT_DOWNWARD, 2 CUT_LEFT, 3 CUT_RIGHT, 4 CUT_THRUST, 5 CUT_UPWARDS, 6 CUT_PIERCED, 7-9 the rear ones. **Observed** (README v56): a swing's
   side follows the blade (mouse right, blade right to left, CUT_LEFT) and the block's side is turned round (mouse right, the right block).
+- **Observed** (its `ARCHITECTURE.md`): the shoulder and first-person views capture and hide the system cursor; pause and the game's windows
+  release it, and it is centred once when the capture resumes. The E prompt draws the game's own pointer icon (`PointerManager::setPointer`)
+  with E and the object's name.
 
 ## Port choices
 
@@ -59,10 +63,12 @@ sets `Fighter.BackWeapon` (Q) and calls `CombatSystem.MeleeDrawn` (R). Engine AP
 
 ## Not ported yet
 
-The fork's interaction prompt text (icon + E + name, the 30-unit pick range): the game's own cursor at the crosshair stands in; the 8-part
-health panel (4 bars shown); the character-centred sound listener.
+The fork's interaction prompt text (icon + E + name, the 30-unit pick range): the game's pointer at the crosshair, shown only for an order,
+stands in; the 8-part health panel (4 bars shown); the character-centred sound listener.
 
 ## Missing
 
 - The core's Missing list (Direct Control README).
-- **Unknown**: not checked in game.
+- **Observed** in game (Meitou 0.27.1-nightly.20261207, Windows, windowed 1280x720): V mode's shoulder camera and crosshair; with the real
+  mouse the pointer stays at the window's middle, hidden, while the view turns; over a downed character its order pointer shows at the
+  crosshair; V again frees and shows it. Combat, E, the squad keys and first person are not checked.

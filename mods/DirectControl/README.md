@@ -13,8 +13,8 @@ in `Core/` is also compiled into the [Action RPG](../ActionRpg/README.md) port.
   the body turns to the view while standing; your own head, hair and headgear are hidden. **U** the third-person camera over the shoulder with
   a centred crosshair and wheel zoom, easing in clear of walls and above the ground; **N** swaps the shoulder. The pointer is held at the
   middle of the window for the mouse look (also on the Metal host) and freed while a window that needs the mouse is open or Alt is held; held
-  there, the game's own hover cursor (attack, talk, loot, doors, lockpicking) shows at the crosshair and a click acts there. **Shift+C** toggles
-  sneak. In first person the body and clothes draw two-sided (solid from the inside), buildings show every storey, and the grass range is
+  there, it is hidden as under the free camera, except over something with an order (attack, talk, loot, lift, lockpicking): the game's
+  pointer for it shows at the crosshair. A click acts at the crosshair. **Shift+C** toggles sneak. In first person the body and clothes draw two-sided (solid from the inside), buildings show every storey, and the grass range is
   scaled by the original's grass range multiplier (1.0 by default; with the clipping distance, its cure for the turning shimmer).
 - Opening the character's own inventory turns the camera to face it (not in combat; setting); WASD waits meanwhile. WASD on a character that
   sits, lies in a bed or works at something gives it a move order a step ahead (the game's get-up), then the direct step takes over.
@@ -61,16 +61,19 @@ in `Core/` is also compiled into the [Action RPG](../ActionRpg/README.md) port.
 
 - `Meitou.Game.Host.Cameras.CameraRig.Update` (prefix): the control tick's keys, mouse look, steering; the move (and turn) keys taken out.
 - `Meitou.Game.Scenarios.SandboxScenario.FollowCamera` (postfix): the first-person and third-person camera.
-- `Meitou.Game.Host.GameLoop.OnMouseMove` and `Meitou.Game.Host.MetalGameLoop.OnMouseMove` (prefixes): the pointer held at the window's middle,
-  its movement the mouse look, the interface's hover moved there.
+- `Meitou.Game.Host.GameLoop.OnMouseMove` and `Meitou.Game.Host.MetalGameLoop.OnMouseMove` (prefixes; the Metal loop only where it exists,
+  macOS): the pointer held at the window's middle, its movement the mouse look, the interface's hover moved there.
+- `Meitou.Game.Host.GameLoop.DrawPointer` (prefix): while the view is held, the frame pointer's `FreeLook` (the free camera's hidden pointer) is
+  set unless `PointerPanel.PointerName` is an order's pointer (not `arrow`).
 - `Meitou.Game.Host.WorldSync.InteriorView.UpdateInteriorView` (postfix): every floor in first person.
 - `Meitou.Game.Rendering.Characters.CharacterContent.BodyMaterial` and `.ItemMaterial` (postfixes): two-sided materials of the first-person copy.
-- `Meitou.Game.GameHost.Drawn` (postfix) and `Meitou.Game.Effects.Decapitation.CutHead` (prefix): the hidden head.
+- `Meitou.Game.Host.WorldSync.CharacterFeed.Drawn` (postfix) and `Meitou.Game.Effects.Decapitation.CutHead` (prefix): the hidden head.
 - `Meitou.Simulation.Combat.CombatSystem.StartAttack` (prefix, postfix): the manual swing gate.
 - `Meitou.Simulation.Combat.TechniqueChooser.ChooseAttack` (postfix): directions (Action RPG only; passes through here).
-- Reflection on `GameHost` (`Session`, `Player`, `Camera`, `Gpu`, `DrawnPosition`, `HoldPointer`, `Covered`), `PlayerInterface` (`Follow`,
-  `StealthView.DrawnHead`, `ModalOpen`, `UiCapturesPointer`, `MouseMove`, `MouseDown`, `MouseUp`), `WorldGpu.Foliage.GrassRangeSetting`,
-  the loops' `_window`, `_lastMouse` and `Pixels`, `InteriorView.InteriorFloors` / `HiddenIndoors`, `ModFrame._host`, `ActionState.Set` and `CharacterAppearance.Headless`.
+- Reflection on `GameHost` (`Session`, `Player`, `Camera`, `Gpu`, `Characters.DrawnPosition`, `Transitions.Covered`, `Input.HoldPointer`;
+  Meitou 0.27 moved the last three off `GameHost`), `PlayerInterface` (`Follow`, `StealthView.DrawnHead`, `ModalOpen`, `UiCapturesPointer`,
+  `PointerPanel.PointerName`, `MouseMove`, `MouseDown`, `MouseUp`), `WorldGpu.Foliage.GrassRangeSetting`, the loops' `_window`, `_lastMouse`
+  and `Pixels`, `InteriorView.InteriorFloors` / `HiddenIndoors`, `ModFrame._host`, `ActionState.Set` and `CharacterAppearance.Headless`.
 - Engine API: a tick system before Movement, `ICombatDefenceFilter`, key actions, settings, frame, overlay, `Glow`.
 
 ## Not ported yet
@@ -80,5 +83,5 @@ The hand-to-wound pose suppression, the stair eye lift and the look smoothing an
 ## Missing
 
 - The Metal host's mouse buttons are not taken from the world in the Action RPG scheme: its button handlers are lambdas (compiler-named
-  closures), not patchable by name.
-- **Unknown**: not checked in game.
+  closures), not patchable by name. Its `DrawPointer` takes no frame pointer, so the held pointer still shows there.
+- **Unknown**: this port is not checked in game; the shared pointer hold and hide are observed through the Action RPG port.

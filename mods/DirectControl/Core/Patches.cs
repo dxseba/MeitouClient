@@ -9,8 +9,8 @@ namespace Meitou.DirectControl;
 
 /// <summary>
 /// The Harmony patches on Meitou's host (README "Harmony"): the control tick's keys before the strategy camera reads them, the drawn camera
-/// after the follow camera placed it, the held pointer's mouse look, the Action RPG scheme's mouse buttons, and the hidden head. Each body is
-/// wrapped: a throw is logged once and the game's own behaviour runs.
+/// after the follow camera placed it, the held and hidden pointer's mouse look, the Action RPG scheme's mouse buttons, and the hidden head. Each
+/// body is wrapped: a throw is logged once and the game's own behaviour runs.
 /// </summary>
 static class Patches
 {
@@ -30,7 +30,9 @@ static class Patches
         Patch(context, typeof(CameraRig), "Update", nameof(ControlTickPrefix));
         Patch(context, "Meitou.Game.Scenarios.SandboxScenario", "FollowCamera", postfix: nameof(FollowCameraPostfix));
         Patch(context, "Meitou.Game.Host.GameLoop", "OnMouseMove", nameof(MouseMovePrefix));
-        Patch(context, "Meitou.Game.Host.MetalGameLoop", "OnMouseMove", nameof(MouseMovePrefix));
+        Patch(context, "Meitou.Game.Host.GameLoop", "DrawPointer", nameof(DrawPointerPrefix));
+        // The Metal loop ships only in the macOS build.
+        if (AccessTools.TypeByName("Meitou.Game.Host.MetalGameLoop") is { } metal) Patch(context, metal, "OnMouseMove", nameof(MouseMovePrefix));
         Patch(context, "Meitou.Game.Host.WorldSync.InteriorView", "UpdateInteriorView", postfix: nameof(InteriorPostfix));
         if (actionScheme)
         {
@@ -44,7 +46,7 @@ static class Patches
 
     static void PatchHead(ModContext context)
     {
-        Patch(context, "Meitou.Game.GameHost", "Drawn", postfix: nameof(HeadHide.DrawnPostfix), owner: typeof(HeadHide));
+        Patch(context, "Meitou.Game.Host.WorldSync.CharacterFeed", "Drawn", postfix: nameof(HeadHide.DrawnPostfix), owner: typeof(HeadHide));
         Patch(context, "Meitou.Game.Effects.Decapitation", "CutHead", nameof(HeadHide.CutHeadPrefix), owner: typeof(HeadHide));
         Patch(context, "Meitou.Game.Rendering.Characters.CharacterContent", "BodyMaterial", postfix: nameof(HeadHide.MaterialPostfix),
             owner: typeof(HeadHide));
@@ -151,6 +153,33 @@ static class Patches
     /// </summary>
     static Vector2? Pixels(object loop, Vector2 at) =>
         AccessTools.Method(loop.GetType(), "Pixels", [typeof(Vector2)])?.Invoke(loop, [at]) as Vector2?;
+
+    /// <summary>
+    /// The frame pointer's <c>FreeLook</c> (the free camera's hidden pointer), once seen.
+    /// </summary>
+    static PropertyInfo? s_freeLook;
+
+    /// <summary>
+    /// Prefix of <c>GameLoop.DrawPointer(Vector2D, FramePointer)</c>: while the view is held the pointer is hidden as under the free camera (the
+    /// original captures and hides the cursor), unless it shows an order (talk, attack, loot), which stays at the crosshair as the interaction
+    /// prompt.
+    /// </summary>
+    static void DrawPointerPrefix(object[] __args)
+    {
+        try
+        {
+            if (Pilot.Current is not { LookActive: true } || HostAccess.PointerName is { } name && name != "arrow") return;
+            if (__args.Length < 2 || __args[1] is not { } pointer) return;
+
+            s_freeLook ??= AccessTools.Property(pointer.GetType(), "FreeLook");
+            s_freeLook?.SetValue(pointer, true);
+            __args[1] = pointer;
+        }
+        catch (Exception e)
+        {
+            Fault(e);
+        }
+    }
 
 #pragma warning restore IDE1006
 

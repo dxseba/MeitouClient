@@ -23,13 +23,21 @@ static class HostAccess
     static readonly FieldInfo? PlayerField = HostType?.GetField("Player", Any);
     static readonly FieldInfo? CameraField = HostType?.GetField("Camera", Any);
     static readonly MemberInfo? GpuMember = (MemberInfo?)HostType?.GetField("Gpu", Any) ?? HostType?.GetProperty("Gpu", Any);
-    static readonly MethodInfo? DrawnPositionMethod = HostType?.GetMethod("DrawnPosition", Any, [typeof(CharacterSnapshot)]);
-    static readonly MethodInfo? CoveredGetter = HostType?.GetProperty("Covered", Any)?.GetMethod;
+
+    // The host's parts (README "Harmony"): the drawn characters, the scene transitions and the shared input.
+    static readonly FieldInfo? CharactersField = HostType?.GetField("Characters", Any);
+    static readonly FieldInfo? TransitionsField = HostType?.GetField("Transitions", Any);
+    static readonly FieldInfo? InputField = HostType?.GetField("Input", Any);
+    static readonly MethodInfo? DrawnPositionMethod = CharactersField?.FieldType.GetMethod("DrawnPosition", Any, [typeof(CharacterSnapshot)]);
+    static readonly MethodInfo? CoveredGetter = TransitionsField?.FieldType.GetProperty("Covered", Any)?.GetMethod;
+    static readonly MethodInfo? HoldPointerMethod = InputField?.FieldType.GetMethod("HoldPointer", Any);
 
     static readonly PropertyInfo? FollowProperty = PlayerType?.GetProperty("Follow", Any);
     static readonly PropertyInfo? StealthViewProperty = PlayerType?.GetProperty("StealthView", Any);
     static readonly PropertyInfo? ModalProperty = PlayerType?.GetProperty("ModalOpen", Any);
     static readonly PropertyInfo? CapturesProperty = PlayerType?.GetProperty("UiCapturesPointer", Any);
+    static readonly PropertyInfo? PointerPanelProperty = PlayerType?.GetProperty("PointerPanel", Any);
+    static readonly PropertyInfo? PointerNameProperty = PointerPanelProperty?.PropertyType.GetProperty("PointerName", Any);
 
     /// <summary>
     /// The running game host, once seen.
@@ -40,13 +48,16 @@ static class HostAccess
     /// Every member found (else the camera and pointer parts stay off).
     /// </summary>
     public static bool Complete => SessionField is not null && PlayerField is not null && CameraField is not null && DrawnPositionMethod is not null
-        && FollowProperty is not null && StealthViewProperty is not null && ModalProperty is not null;
+        && CoveredGetter is not null && HoldPointerMethod is not null && FollowProperty is not null && StealthViewProperty is not null
+        && ModalProperty is not null;
 
-    public static WorldSession? Session => Host is { } h ? SessionField?.GetValue(h) as WorldSession : null;
+    public static WorldSession? Session => Part(SessionField) as WorldSession;
 
-    public static WorldCamera? Camera => Host is { } h ? CameraField?.GetValue(h) as WorldCamera : null;
+    public static WorldCamera? Camera => Part(CameraField) as WorldCamera;
 
-    static object? Player => Host is { } h ? PlayerField?.GetValue(h) : null;
+    static object? Player => Part(PlayerField);
+
+    static object? Part(FieldInfo? field) => Host is { } h ? field?.GetValue(h) : null;
 
     /// <summary>
     /// The character the strategy camera follows (the game's Follow).
@@ -69,13 +80,19 @@ static class HostAccess
     /// <summary>
     /// A loading screen or the warm-up covers the world.
     /// </summary>
-    public static bool Covered => Host is { } h && CoveredGetter?.Invoke(h, null) is true;
+    public static bool Covered => Part(TransitionsField) is { } transitions && CoveredGetter?.Invoke(transitions, null) is true;
 
     /// <summary>
     /// Where the character is drawn this frame (between ticks).
     /// </summary>
     public static Vector3 Drawn(CharacterSnapshot c) =>
-        Host is { } h && DrawnPositionMethod?.Invoke(h, [c]) is Vector3 at ? at : c.Position;
+        Part(CharactersField) is { } feed && DrawnPositionMethod?.Invoke(feed, [c]) is Vector3 at ? at : c.Position;
+
+    /// <summary>
+    /// The game's pointer for what a right click under the pointer would do (<c>PointerView.PointerName</c>; "arrow": nothing), or null.
+    /// </summary>
+    public static string? PointerName =>
+        Player is { } p && PointerPanelProperty?.GetValue(p) is { } view ? PointerNameProperty?.GetValue(view) as string : null;
 
     /// <summary>
     /// The head bone as last drawn, or null.
@@ -135,7 +152,6 @@ static class HostAccess
         return call?.Invoke(renderer, [look]);
     }
 
-    static readonly MethodInfo? HoldPointerMethod = HostType?.GetMethod("HoldPointer", Any);
     static readonly FieldInfo? FrameHost = typeof(Modding.ModFrame).GetField("_host", Any);
 
     /// <summary>
@@ -143,7 +159,7 @@ static class HostAccess
     /// </summary>
     public static void HoldPointer(object mouse, Vector2 anchor)
     {
-        if (Host is { } h) HoldPointerMethod?.Invoke(h, [mouse, anchor]);
+        if (Part(InputField) is { } input) HoldPointerMethod?.Invoke(input, [mouse, anchor]);
     }
 
     /// <summary>
