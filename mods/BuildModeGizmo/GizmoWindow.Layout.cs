@@ -64,7 +64,7 @@ sealed partial class GizmoWindow
     {
         var body = new UiNode("gizmo-window")
         {
-            Placement = new(Width, 214, Left: 20, Top: 120),
+            Placement = new(Width, 214, Left: 180, Top: 120),
             Style = s.Panel,
             Flow = UiFlow.Column,
             Padding = 6,

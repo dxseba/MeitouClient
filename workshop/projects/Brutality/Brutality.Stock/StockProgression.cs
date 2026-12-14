@@ -46,6 +46,13 @@ internal sealed class StockProgression(GameConstants constants, BodyOptions opti
 
     internal static void Install(ModContext context, Func<bool> hudButton)
     {
+        context.AddSkill(new ModSkill("brutality.stock", "Brutality", SkillColumn.Combat)
+        {
+            Start = 0, Group = "Melee",
+            Description = "Brutality improves the chance to cleave on eligible melee hits.",
+            Affects = ["Cleave chance and combat effects"],
+            Training = ["Deal effective melee damage against challenging opponents."]
+        });
         StockTrainingHook.Install(context);
         var write = typeof(SaveCapture).GetMethods(BindingFlags.Static | BindingFlags.NonPublic)
             .Single(method => method.Name == "WriteCharacter" && method.ReturnType == typeof(SaveCharacter)
@@ -101,6 +108,10 @@ internal sealed class StockProgression(GameConstants constants, BodyOptions opti
         foreach (var id in live.Keys.Where(id => !world.Characters.TryResolveNext(id, out _)).ToArray())
             changed |= live.Remove(id);
         if (!changed) return;
+        // The native stats panels read the skill snapshot. The mod's XP remains authoritative.
+        foreach (var (id, actor) in live)
+            if (world.Characters.Cold(id.Slot)?.Stats is { } stats)
+                stats.ModSkills.Set("brutality.stock", actor.Progress.Level);
         published = live.ToDictionary(pair => pair.Key, pair => pair.Value.Progress.Experience);
         changed = false;
     }

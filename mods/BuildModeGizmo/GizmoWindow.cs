@@ -92,6 +92,12 @@ sealed partial class GizmoWindow(ModContext context, GizmoSettings settings) : I
         SetFields();
     }
 
+    public void Reopen()
+    {
+        if (!settings.Enabled || !settings.SiteArrows || _dismissed is null) return;
+        (_site, _dismissed) = (_dismissed, null);
+    }
+
     bool Close()
     {
         (_dismissed, _site) = (_site, null);

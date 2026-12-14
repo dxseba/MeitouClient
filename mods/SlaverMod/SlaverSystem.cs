@@ -56,6 +56,8 @@ sealed partial class SlaverSystem(SlaverSettings settings, PopulationData popula
         }
     }
 
+    readonly List<ulong> _escaped = [];
+
     public void SlowWorld(World world)
     {
         if (!settings.Enabled) return;
@@ -66,6 +68,18 @@ sealed partial class SlaverSystem(SlaverSettings settings, PopulationData popula
             SyncRecords(world);
             Publish(world);
         }
+
+        // The client can mark an escape independently of our hourly roll (distance, cage exit).
+        // Only transfer tracked slaves of the player. A freed recruit has state zero.
+        _escaped.Clear();
+        foreach (var lasting in _state.Slaves.Keys)
+            if (Resolve(world, lasting, out _, out var c)
+                && c is { IsPlayer: true, SlaveState: 2, Medical.Dead: false }
+                && c.SlaveOwner == world.Player.Faction && c.Faction == world.Player.Faction)
+                _escaped.Add(lasting);
+        foreach (var lasting in _escaped)
+            if (Resolve(world, lasting, out int slot, out var c))
+                Escape(world, slot, c, lasting, _state.Slaves[lasting]);
 
         FinishPending(world);
         if (settings.BanWeapons && world.Beat(30, 13)) DisarmSlaves(world);

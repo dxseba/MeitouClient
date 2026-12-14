@@ -1,5 +1,7 @@
 # SlaverMod
 
+**Observed** on Meitou 0.29.0. When Meitou marks a tracked player-owned slave as escaped, transfer the character to an NPC squad and retain the runaway record. Voluntary releases still use the submission rules.
+
 Port of *SlaverMod* (Cappuccino-SKT, Workshop 3828708454), from its shipped `SlaverMod.ini` (every key commented), its `lang/_template.txt`,
 its `SlaverMod.mod` (read with a scratch FCS dump) and its DLL (Ghidra decompile: imports, strings, the action-name table). The original is a
 required item: its `SlaverMod.mod` (collar, shackle kit, the caravan squads and package, the "Slave Hunters" start), `SlaverMod_races.ini` and

@@ -154,6 +154,8 @@ sealed partial class SlaverSystem
     /// </summary>
     void Escape(World world, int s, CharacterCold c, ulong lasting, SlaveRecord record)
     {
+        bool nativeEscape = c.SlaveState == 2;
+        if (!GoHome(world, s, c, record.Origin)) return;
         _state.Slaves.Remove(lasting);
         _state.Runaways[lasting] = record;
         var stats = c.Stats;
@@ -163,8 +165,7 @@ sealed partial class SlaverSystem
 
         var me = world.Characters.IdOf(s);
         Say(world, me, "EscapeSlave");
-        GoHome(world, s, c, record.Origin);
-        FixtureRegistry.TagEscaped(world, c);
+        if (!nativeEscape) FixtureRegistry.TagEscaped(world, c);
         world.Post($"{c.Name} has escaped!");
     }
 }

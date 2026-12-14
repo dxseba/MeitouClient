@@ -9,10 +9,9 @@ using Meitou.Simulation;
 
 namespace Meitou.Brutality;
 
-/// <summary>Shows the lead's Brutality level in the stats window's Combat column, and its description when selected.</summary>
+/// <summary>Adds the detailed description to the native Brutality row in Faithful mode.</summary>
 internal sealed class StockStatsRow
 {
-    const string Stat = "brutality";
     static StockStatsRow? installed;
     readonly FieldInfo player, selectedStat;
     readonly PropertyInfo session;
@@ -36,12 +35,9 @@ internal sealed class StockStatsRow
         {
             var ui = AccessTools.TypeByName("Meitou.Game.PlayerInterface") ?? throw new TypeLoadException("PlayerInterface");
             var window = AccessTools.TypeByName("Meitou.Game.Ui.StatsWindow") ?? throw new TypeLoadException("StatsWindow");
-            var content = AccessTools.Method(window, "AddStatsContent", [typeof(List<UiControl>)])
-                ?? throw new MissingMethodException(window.FullName, "AddStatsContent");
             var description = AccessTools.Method(window, "AddStatDescription", [typeof(List<UiControl>)])
                 ?? throw new MissingMethodException(window.FullName, "AddStatDescription");
             installed = new(window, ui);
-            context.Harmony.Patch(content, postfix: new HarmonyMethod(typeof(StockStatsRow), nameof(ContentPostfix)));
             context.Harmony.Patch(description, prefix: new HarmonyMethod(typeof(StockStatsRow), nameof(DescriptionPrefix)));
         }
         catch (Exception error)
@@ -51,37 +47,12 @@ internal sealed class StockStatsRow
         }
     }
 
-    static void ContentPostfix(object __instance, List<UiControl> controls) => installed?.AddRow(__instance, controls);
-
-    static bool DescriptionPrefix(object __instance, List<UiControl> controls) =>
-        installed is not { } row || row.selectedStat.GetValue(__instance) as string != Stat || !row.AddDescription(__instance, controls);
-
-    /// <summary>The row goes after Martial arts, before the Ranged heading; the rows below it move down one.</summary>
-    void AddRow(object window, List<UiControl> controls)
+    static bool DescriptionPrefix(object __instance, List<UiControl> controls)
     {
-        if (controls.FirstOrDefault(c => c.Name == "Skills2Panel") is not { } panel) return;
-        var ui = player.GetValue(window)!;
-        float factor = Scale(ui), height = 20 * factor;
-        var heading = controls.FirstOrDefault(c => c.Name == "Skills2Panel-heading-4");
-        float y = heading?.Bounds.Y + 2 * factor ?? panel.Bounds.Y + 5 * height;
-        for (int i = 0; i < controls.Count; i++)
-        {
-            var control = controls[i];
-            if (control.Name.StartsWith("Skills2Panel-", StringComparison.Ordinal) && control.Bounds.Y >= y - 2 * factor)
-                controls[i] = control with { Bounds = control.Bounds with { Y = control.Bounds.Y + height } };
-        }
-
-        var clip = panel.Bounds.Intersect(panel.Clip ?? panel.Bounds);
-        var text = new Dictionary<string, string> { ["FontName"] = "Kenshi_StandardFont_Medium", ["TextAlign"] = "Left VCenter" };
-        // The same ink as the stock skill rows (Martial arts is the row above).
-        if (controls.FirstOrDefault(c => c.Name == "Skills2Panel-label-3")?.Properties.GetValueOrDefault("TextColour") is { } ink)
-            text["TextColour"] = ink;
-        string level = MathF.Floor(Progress(ui).Level).ToString("0", CultureInfo.InvariantCulture);
-        var label = new UiRect(panel.Bounds.X, y, Math.Max(0, panel.Bounds.Width - 36 * factor), height);
-        var value = new UiRect(panel.Bounds.X + panel.Bounds.Width - 32 * factor, y, 32 * factor, height);
-        controls.Add(new("brutality-stat-label", "Button", label, "Brutality", "stat:" + Stat, "", true, text, Vector4.Zero, Pickable: true, Clip: clip));
-        controls.Add(new("brutality-stat-value", "Button", value, level, "stat:" + Stat, "", true,
-            new Dictionary<string, string>(text) { ["TextAlign"] = "Right VCenter" }, Vector4.Zero, Pickable: true, Clip: clip));
+        if (installed is not { } row || row.selectedStat.GetValue(__instance) is not string key
+            || !key.StartsWith("mod:", StringComparison.Ordinal) || !int.TryParse(key.AsSpan(4), out int index)
+            || index < 0 || Meitou.Simulation.Bodies.ModSkills.All.ElementAtOrDefault(index)?.Id != "brutality.stock") return true;
+        return !row.AddDescription(__instance, controls);
     }
 
     /// <summary>The help lines, the next-level bar and the cleave chance, in the stock description panels.</summary>

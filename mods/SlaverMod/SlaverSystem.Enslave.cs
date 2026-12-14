@@ -211,11 +211,14 @@ sealed partial class SlaverSystem
     /// <summary>
     /// The character leaves the player for a new squad of <paramref name="origin"/> (the escape faction when unknown) where it stands.
     /// </summary>
-    void GoHome(World world, int slot, CharacterCold c, string origin)
+    bool GoHome(World world, int slot, CharacterCold c, string origin)
     {
         int faction = population.Relations.IndexOf(origin);
         if (faction < 0 || faction == world.Player.Faction) faction = population.Relations.IndexOf(settings.EscapeFaction);
-        if (faction >= 0) JoinNpcSquad(world, slot, c, faction, NewNpcSquad(world, slot, faction, FreedTemplate));
+        if (faction < 0 || faction == world.Player.Faction) faction = population.Relations.IndexOf("51707-rebirth.mod");
+        if (faction < 0 || faction == world.Player.Faction || LeaveMethod is null) return false;
+        JoinNpcSquad(world, slot, c, faction, NewNpcSquad(world, slot, faction, FreedTemplate));
+        return true;
     }
 
     Squad NewNpcSquad(World world, int slot, int faction, string template)

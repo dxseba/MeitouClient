@@ -1,3 +1,4 @@
+using Meitou.Game.Host.Input;
 using Meitou.Modding;
 
 namespace Meitou.BuildModeGizmo;
@@ -16,6 +17,8 @@ public sealed class BuildModeGizmoMod : IMod
         context.AddSettings(settings);
         context.AddSystem("move-site", _ => new MoveSystem(context.Log), Simulation.SystemAnchor.Before(Simulation.StandardParts.Movement));
         var window = new GizmoWindow(context, settings);
+        context.AddKeyAction("reopen", "Reopen construction gizmo", _ => window.Reopen(),
+            Binding.Of(Key.G).With(KeyModifiers.Ctrl | KeyModifiers.Shift));
         context.AddUi(window);
         context.AddFrame(window.Frame);
         context.Log("Build Mode Gizmo initialized");
