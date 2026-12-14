@@ -58,6 +58,7 @@
     <Project Path="mods/Kenshi200Lvl/Meitou.Kenshi200Lvl.csproj" />
     <Project Path="mods/KenshiAffixes/Meitou.KenshiAffixes.csproj" />
     <Project Path="mods/KenshiCompact/Meitou.KenshiCompact.csproj" />
+    <Project Path="mods/KenshiRings/Meitou.KenshiRings.csproj" />
     <Project Path="mods/KillCounter/Meitou.KillCounter.csproj" />
     <Project Path="mods/LevelUpNotify/Meitou.LevelUpNotify.csproj" />
     <Project Path="mods/LimbToughness/Meitou.LimbToughness.csproj" />
