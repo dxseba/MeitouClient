@@ -1,0 +1,9 @@
+0.1.1 beta - 2026-12-14
+Meitou 0.29.0. Validate treatment supplies before ring effects. Correct rare healing odds, wound recovery and health transfers. Apply medic bonuses only to the current treatment.
+
+0.1.0 beta - 2026-12-14
+Initial Meitou 0.28.1 adaptation of Kenshi Rings 1.0.6 by xprvtt.
+Added four ring positions, a storage pocket, clothing sections, merchant data and combat, treatment and animal effects.
+Preserved multi-item and pocket positions after reload. Shared slots with Extra Inventory Sections and removed overlapping captions.
+Added NPC clothing size and quantity checks. Disarmed equipment now drops to the ground.
+Includes source.zip, build instructions and GPL-3.0 license.

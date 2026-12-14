@@ -1,0 +1,7 @@
+{
+  "id": "dxseba.tauntexpansion",
+  "apiVersion": 2,
+  "assemblies": ["TauntExpansion.dll"],
+  "entry": "Meitou.TauntExpansion.TauntExpansionMod",
+  "gameVersion": ">=0.29.0"
+}

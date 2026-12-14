@@ -1,0 +1,575 @@
+using System.Collections.Frozen;
+using System.Text;
+using Meitou.Data;
+using Meitou.Data.Gameplay.Ai;
+using Meitou.Modding;
+using Meitou.Simulation;
+using Meitou.Simulation.Ai;
+using Meitou.Simulation.Factions;
+using Meitou.Simulation.Construction;
+using Meitou.Simulation.Locks;
+using Meitou.Simulation.Population;
+
+namespace Meitou.SquadAutonomy;
+
+/// <summary>
+/// A squad's plan as the system keeps it (the name finds the squad again after a load). Defaults are the original's: no packages, work
+/// hours 0 to 24, the combat switches', the rest rules' and the labour priorities' defaults, and the gate rules (Stay Inside Gate, Close Gate)
+/// off.
+/// </summary>
+sealed record Plan(string SquadName, IReadOnlyList<PlannedPackage> Packages, string? Rest, int StartHour, int EndHour,
+    CombatSwitches Switches = CombatSwitches.Default, RestRules? Resting = null, LabourPriorities? Labouring = null,
+    SquadConduct Gate = SquadConduct.None)
+{
+    /// <summary>The rest rules (the original's defaults when none were set).</summary>
+    public RestRules Rules => Resting ?? RestRules.Default;
+
+    /// <summary>The labour priorities (the original's defaults when none were set).</summary>
+    public LabourPriorities Labour => Labouring ?? LabourPriorities.Default;
+
+    /// <summary>
+    /// The original's StartWorkTime and EndWorkTime defaults.
+    /// </summary>
+    public const int DefaultStart = 0, DefaultEnd = 24;
+
+    /// <summary>
+    /// A new squad's plan.
+    /// </summary>
+    public static Plan Default(string name) => new(name, [], null, DefaultStart, DefaultEnd);
+}
+
+/// <summary>
+/// One player squad as the window shows it: its home and work buildings' names, and whether a package of its plan has the labour goal (the
+/// original shows the Labour options only then).
+/// </summary>
+sealed record SquadRow(int Id, string Name, bool Autonomous, string? Package, string Home, string Work, bool Labours, Plan? Plan);
+
+/// <summary>
+/// What the window shows: the squads, the hour, and the building the HUD inspects (its name; null: none).
+/// </summary>
+sealed record AutonomyView(IReadOnlyList<SquadRow> Squads, int Hour, string? Inspected);
+
+/// <summary>
+/// Keeps the squads' plans (saved with the world), puts an autonomous squad's packages on its board by priority (<c>SetSquadPackages</c>; outside
+/// the work hours the rest package instead, when one is set), sets its gate rules (<c>SetSquadConduct</c>), turns the inspected building into a
+/// home or work key (<c>SetSquadHome</c>, <c>SetSquadWork</c>), and publishes the window's view and the filters' member table every 30th tick:
+/// the desire filter (<see cref="AutonomyDesire"/>, registered with the chooser), the bed filter and the job score filter
+/// (<see cref="AutonomyChoices"/>). Messages go through the mod's catalogues (<paramref name="tr"/>).
+/// </summary>
+sealed class AutonomySystem(string modId, PopulationData population, GameDatabase data, Action<SimCommand> enqueue, Func<string, string> tr)
+    : IChooserOwner, IWorldReady, IModSaveData, IBedFilter, IJobScoreFilter
+{
+    /// <summary>
+    /// The save format: 5 adds paid beds, the labour priorities and the gate rules, 4 the rest rules, 3 the combat switches, 2 holds the package
+    /// list with priorities (1: one work package).
+    /// </summary>
+    const int Version = 5;
+
+    /// <summary>
+    /// Ticks before a package change that did not show is sent again.
+    /// </summary>
+    const int ResendTicks = 300;
+
+    /// <summary>
+    /// The plans by squad id.
+    /// </summary>
+    readonly Dictionary<int, Plan> _plans = [];
+
+    /// <summary>
+    /// The tick a package change was last sent, by squad id.
+    /// </summary>
+    readonly Dictionary<int, long> _sentAt = [];
+
+    /// <summary>
+    /// The window's orders since the last slow step.
+    /// </summary>
+    readonly List<SimCommand> _orders = [];
+
+    /// <summary>
+    /// What the score hooks read of each member.
+    /// </summary>
+    readonly MemberStates _states = new();
+
+    /// <summary>
+    /// Set by a load: the plans follow their squads by name at the next step.
+    /// </summary>
+    bool _rebind;
+
+    public string ModId => modId;
+
+    /// <summary>
+    /// The window's view; null before the first publish.
+    /// </summary>
+    public volatile AutonomyView? View;
+
+    /// <summary>
+    /// The members of autonomous squads with a plan, for the desire filter; null before the first schedule.
+    /// </summary>
+    volatile FrozenDictionary<CharacterId, MemberRule>? _members;
+
+    /// <summary>
+    /// The bed and labour answers, on the member table.
+    /// </summary>
+    AutonomyChoices? _choices;
+
+    AutonomyChoices Choices => _choices ??= new(() => _members, new WorkplaceStats(population.Db));
+
+    public void Register(ChooserRegistry chooser) => chooser.DesireFilter(new AutonomyDesire(() => _members));
+
+    public bool Allows(World world, in BedAsk ask) => Choices.Allows(world, ask);
+
+    public float Score(World world, in JobScoreAsk ask) => Choices.Score(ask);
+
+    public void Ready(World world, bool fromSave)
+    {
+        if (_rebind) Rebind(world);
+        Choices.Beds = world.Systems.OfType<BedSystem>().FirstOrDefault();
+        _members = Members(world);
+    }
+
+    public void Inputs(World world, IReadOnlyList<SimCommand> commands)
+    {
+        foreach (var command in commands)
+        {
+            if (command is SquadPlanOrder or SquadHomeOrder or AutonomySwitchOrder) _orders.Add(command);
+        }
+    }
+
+    public void SlowWorld(World world)
+    {
+        if (_rebind) Rebind(world);
+        bool changed = _orders.Count > 0;
+        foreach (var order in _orders) Apply(world, order);
+        _orders.Clear();
+
+        if (!changed && world.Tick % 30 != 0) return;
+
+        Schedule(world);
+        _members = Members(world);
+        View = Publish(world);
+    }
+
+    #region Orders
+
+    // Real labour searches the squad's home town. Anchor an unassigned plan only inside its own outpost.
+    void EnsureWorkTown(World world, Squad squad, Plan plan)
+    {
+        if (squad.AssignedHome is not null || !Labours(plan) || !world.Characters.TryResolveNext(squad.Leader, out int slot)) return;
+
+        var pos = world.Characters.Next[slot].Position;
+        var town = world.Buildings.Towns.Where(t => t.Owner == squad.Faction)
+            .Select(t => (Town: t, Distance: System.Numerics.Vector3.DistanceSquared(t.Position, pos)))
+            .Where(x => x.Distance <= x.Town.Radius * x.Town.Radius).OrderBy(x => x.Distance).FirstOrDefault().Town;
+        if (town is null) { world.Post($"{squad.Name}: set a home building in your outpost for labour."); return; }
+
+        var home = world.Buildings.All.Where(b => b.Complete && b.Owner == squad.Faction && b.Parent is null
+            && TownLookup.PlayerTownOf(world, b)?.Number == town.Number)
+            .OrderBy(b => System.Numerics.Vector3.DistanceSquared(b.Position, pos)).ThenBy(b => b.Id, StringComparer.Ordinal).FirstOrDefault();
+        if (home is null) return;
+        enqueue(new SetSquadHome(squad.Id, home.Id) { Tick = world.Tick + 1 });
+        world.Post($"{squad.Name}: assigned a home in the current outpost for labour.");
+    }
+
+
+    /// <summary>
+    /// One window order.
+    /// </summary>
+    void Apply(World world, SimCommand order)
+    {
+        switch (order)
+        {
+            case SquadPlanOrder plan when world.Squads.Find(plan.SquadId) is { } squad:
+                SetPlan(world, squad, plan);
+                break;
+            case SquadHomeOrder home when world.Squads.Find(home.SquadId) is { } squad:
+                Home(world, squad, home.Clear, home.Work);
+                break;
+            case AutonomySwitchOrder change when world.Squads.Find(change.SquadId) is { } squad:
+                if (change.On && _plans.TryGetValue(squad.Id, out var saved)) EnsureWorkTown(world, squad, saved);
+                enqueue(new SetSquadAutonomy(squad.Id, change.On, Owner: modId) { Tick = world.Tick + 1 });
+                world.Post(squad.Name + (change.On ? ": Autonomy enable" : ": Autonomy disable"));
+                AutonomyLog.Write(LogSeverity.Info, squad.Name + (change.On ? ": Autonomy enable" : ": Autonomy disable"));
+                _sentAt.Remove(squad.Id);
+                break;
+        }
+    }
+
+    /// <summary>
+    /// Keeps the window's plan for the squad and sends its gate rules when they changed.
+    /// </summary>
+    void SetPlan(World world, Squad squad, SquadPlanOrder plan)
+    {
+        var gate = plan.Gate & SquadConduct.All;
+        _plans[squad.Id] = new(squad.Name, [.. plan.Packages], plan.Rest, Hour(plan.StartHour), Hour(plan.EndHour), plan.Switches,
+            Clamp(plan.Resting), Clamp(plan.Labouring), gate);
+        _sentAt.Remove(squad.Id);
+        if (squad.Autonomous) EnsureWorkTown(world, squad, _plans[squad.Id]);
+        if (squad.Conduct != gate) enqueue(new SetSquadConduct(squad.Id, gate) { Tick = world.Tick + 1 });
+
+        AutonomyLog.Write(LogSeverity.Info, $"{squad.Name}: plan set, {plan.Packages.Count} packages, work {plan.StartHour}-{plan.EndHour}");
+    }
+
+    /// <summary>
+    /// Labour priorities with every category kept to 0-10.
+    /// </summary>
+    static LabourPriorities? Clamp(LabourPriorities? labour)
+    {
+        if (labour is null) return null;
+
+        var values = Enumerable.Range(0, LabourPriorities.Count).Select(i => Math.Clamp(labour.Of((LabourKind)i), 0, LabourPriorities.Max));
+        return new([.. values]);
+    }
+
+    /// <summary>
+    /// An hour of the work-hours sliders (0-24).
+    /// </summary>
+    static int Hour(int hour) => Math.Clamp(hour, 0, 24);
+
+    /// <summary>
+    /// Rest rules with the thresholds kept to 0-100.
+    /// </summary>
+    static RestRules? Clamp(RestRules? rules) =>
+        rules is null ? null : rules with
+        {
+            RestHealth = Math.Clamp(rules.RestHealth, 0, 100),
+            HealedHealth = Math.Clamp(rules.HealedHealth, 0, 100),
+        };
+
+    /// <summary>
+    /// Sets the squad's home or work building to the inspected building, or clears both, with the original's messages ("Set &lt;squad&gt; home
+    /// building: &lt;building&gt;, &lt;town&gt;").
+    /// </summary>
+    void Home(World world, Squad squad, bool clear, bool work)
+    {
+        if (clear)
+        {
+            enqueue(new SetSquadHome(squad.Id, null) { Tick = world.Tick + 1 });
+            enqueue(new SetSquadWork(squad.Id, null) { Tick = world.Tick + 1 });
+            world.Post(tr("Buildings cleared"));
+            return;
+        }
+
+        if (string.IsNullOrEmpty(world.Player.InspectedBuilding))
+        {
+            world.Post(tr("No object selected!"));
+            return;
+        }
+
+        if (HomeKey(world, world.Player.InspectedBuilding) is not { } key)
+        {
+            world.Post(tr("Select a building!"));
+            return;
+        }
+
+        long tick = world.Tick + 1;
+        enqueue(work ? new SetSquadWork(squad.Id, key) { Tick = tick } : new SetSquadHome(squad.Id, key) { Tick = tick });
+        world.Post($"{tr("Set")} {squad.Name} {tr(work ? "work building:" : "home building:")} {ReportName(world, key)}");
+    }
+
+    #endregion
+
+    #region Schedule
+
+    /// <summary>
+    /// The original's off-work test: start equal to end, or the hour outside [start, end) (wrapping past midnight when start is later).
+    /// </summary>
+    static bool OffWork(Plan plan, int hour)
+    {
+        if (plan.StartHour == plan.EndHour) return true;
+        if (plan.StartHour < plan.EndHour) return hour >= plan.EndHour || hour < plan.StartHour;
+
+        return hour >= plan.EndHour && hour < plan.StartHour;
+    }
+
+    /// <summary>
+    /// Brings each autonomous squad's board to the packages its plan wants now.
+    /// </summary>
+    void Schedule(World world)
+    {
+        int hour = Hour(world);
+        foreach (var (id, plan) in _plans.OrderBy(p => p.Key))
+        {
+            if (world.Squads.Find(id) is not { Autonomous: true } squad) continue;
+
+            var wanted = Wanted(plan, hour);
+            if (wanted.Count > 0) Bring(world, squad, wanted);
+        }
+    }
+
+    /// <summary>
+    /// The packages the plan wants at <paramref name="hour"/>, by priority: the rest package off work when one is set, else the plan's.
+    /// </summary>
+    List<(int Slot, AiPackage Package)> Wanted(Plan plan, int hour)
+    {
+        IReadOnlyList<PlannedPackage> entries = OffWork(plan, hour) && plan.Rest is not null ? [new PlannedPackage(plan.Rest, 0)] : plan.Packages;
+        var wanted = new List<(int Slot, AiPackage Package)>();
+        foreach (var entry in entries)
+        {
+            if (population.Ai.Package(entry.Id) is { } package) wanted.Add((entry.Priority, package));
+        }
+
+        return wanted;
+    }
+
+    /// <summary>
+    /// The board takes the packages by slot (<c>SetSquadPackages</c>, saved with the squad), as the original adds each with
+    /// <c>Blackboard::_addPackage(package, priority)</c>; a change that does not show is sent again after <see cref="ResendTicks"/>.
+    /// </summary>
+    void Bring(World world, Squad squad, List<(int Slot, AiPackage Package)> wanted)
+    {
+        var packages = wanted
+            .Select(p => new SquadPackage(Math.Clamp(p.Slot, 0, SquadPackage.MaxSlot), p.Package.Id))
+            .Distinct()
+            .ToList();
+        if (squad.Ai is { } board && Holds(board, packages)) return;
+        if (_sentAt.TryGetValue(squad.Id, out long at) && world.Tick - at < ResendTicks) return;
+
+        enqueue(new SetSquadPackages(squad.Id, packages) { Tick = world.Tick + 1 });
+        _sentAt[squad.Id] = world.Tick;
+        string sent = string.Join(", ", packages.Select(p => $"{p.PackageId} ({p.Slot})"));
+        AutonomyLog.Write(LogSeverity.Info, $"{squad.Name}: packages {sent}");
+    }
+
+    /// <summary>
+    /// Whether the board runs exactly <paramref name="wanted"/>, by slot and in order.
+    /// </summary>
+    static bool Holds(Blackboard board, List<SquadPackage> wanted) =>
+        board.Replacements is { } held && held.Count == wanted.Count
+            && held.Zip(wanted).All(x => x.First.Slot == x.Second.Slot && x.First.Package.Id == x.Second.PackageId);
+
+    /// <summary>
+    /// The hour of the day.
+    /// </summary>
+    static int Hour(World world) => (int)(world.GameHours % 24 + 24) % 24;
+
+    #endregion
+
+    #region Members
+
+    /// <summary>
+    /// Each member of an autonomous squad with a plan: its squad's switches and rest rules, whether the hour is off work, whether the leader lies
+    /// in a bed or relaxes in town, and its own state (<see cref="MemberStates"/>).
+    /// </summary>
+    FrozenDictionary<CharacterId, MemberRule> Members(World world)
+    {
+        int hour = Hour(world);
+        var table = world.Characters;
+        var rules = new Dictionary<CharacterId, MemberRule>();
+        foreach (var (id, plan) in _plans.OrderBy(p => p.Key))
+        {
+            if (world.Squads.Find(id) is not { Autonomous: true } squad) continue;
+
+            bool leaderInBed = table.TryResolveNext(squad.Leader, out int slot) && table.Cold(slot) is { InSomething: HeldState.Bed };
+            bool relaxing = MemberStates.GoalOf(world, squad.Leader) == TaskType.RelaxInTownPackage;
+            bool off = OffWork(plan, hour);
+            foreach (var member in squad.Members)
+            {
+                if (_states.Of(world, member) is not { } self) continue;
+
+                rules[member] = new(plan.Switches, plan.Rules, plan.Labour, off, leaderInBed, relaxing, member == squad.Leader, self);
+            }
+        }
+
+        _states.Forget(world);
+        return rules.ToFrozenDictionary();
+    }
+
+    #endregion
+
+    #region Homes
+
+    /// <summary>
+    /// The home key of an inspected building: a player-built one's id, a town building's <c>TownBuilding.Key</c>; null for none.
+    /// </summary>
+    string? HomeKey(World world, string? instance)
+    {
+        if (string.IsNullOrEmpty(instance)) return null;
+        if (world.Buildings.Find(instance) is not null) return instance;
+
+        foreach (var site in population.Sites)
+        {
+            foreach (var b in site.Buildings)
+            {
+                if (b.InstanceId == instance) return b.Key;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// A home key's shown name, "building (town)"; None for none.
+    /// </summary>
+    string HomeName(World world, string? key)
+    {
+        if (NameAndTown(world, key) is not var (name, town)) return tr("None");
+
+        return town is null ? name : $"{name} ({town})";
+    }
+
+    /// <summary>
+    /// A home key's name as the original's report gives it, "building, town".
+    /// </summary>
+    string ReportName(World world, string key) =>
+        NameAndTown(world, key) is var (name, town) && town is not null ? $"{name}, {town}" : HomeName(world, key);
+
+    /// <summary>
+    /// A home key's building and town names (no town for a player-built one); null for none.
+    /// </summary>
+    (string Name, string? Town)? NameAndTown(World world, string? key)
+    {
+        if (key is null) return null;
+        if (world.Buildings.Find(key) is { } built) return (data.Find(built.Record)?.Name ?? key, null);
+
+        foreach (var site in population.Sites)
+        {
+            foreach (var b in site.Buildings)
+            {
+                if (b.Key == key) return (b.Name, site.Record.Name);
+            }
+        }
+
+        return (key, null);
+    }
+
+    #endregion
+
+    #region View
+
+    /// <summary>
+    /// The window's view of the player's squads.
+    /// </summary>
+    AutonomyView Publish(World world)
+    {
+        var rows = SquadManagement.PlayerSquads(world).Select(s => RowOf(world, s)).ToList();
+        string? inspected = HomeKey(world, world.Player.InspectedBuilding) is { } key ? HomeName(world, key) : null;
+        return new(rows, Hour(world), inspected);
+    }
+
+    SquadRow RowOf(World world, Squad s)
+    {
+        var plan = _plans.GetValueOrDefault(s.Id);
+        return new SquadRow(s.Id, s.Name, s.Autonomous, s.Ai?.Current?.Id, HomeName(world, s.AssignedHome), HomeName(world, s.AssignedWork),
+            plan is not null && Labours(plan), plan);
+    }
+
+    /// <summary>
+    /// Whether a package of the plan has the labour goal (<c>AUTO_LABOURING_MINES</c>; the original's <c>hasTask</c>).
+    /// </summary>
+    bool Labours(Plan plan) =>
+        plan.Packages.Any(p => population.Ai.Package(p.Id)?.Roles.Any(r => r.Any(g => g.Task.Type == TaskType.AutoLabouringMines)) == true);
+
+    #endregion
+
+    #region Save
+
+    public void Write(Stream stream)
+    {
+        using var writer = new BinaryWriter(stream, Encoding.UTF8, leaveOpen: true);
+        writer.Write(Version);
+        writer.Write(_plans.Count);
+        foreach (var (id, plan) in _plans.OrderBy(p => p.Key)) WritePlan(writer, id, plan);
+        _states.Write(writer);
+    }
+
+    /// <summary>
+    /// One plan: squad id and name, the packages with priorities, the rest package, the hours.
+    /// </summary>
+    static void WritePlan(BinaryWriter writer, int id, Plan plan)
+    {
+        writer.Write(id);
+        writer.Write(plan.SquadName);
+        writer.Write(plan.Packages.Count);
+        foreach (var p in plan.Packages)
+        {
+            writer.Write(p.Id);
+            writer.Write(p.Priority);
+        }
+
+        writer.Write(plan.Rest ?? "");
+        writer.Write(plan.StartHour);
+        writer.Write(plan.EndHour);
+        writer.Write((int)plan.Switches);
+        var rules = plan.Rules;
+        writer.Write(rules.UntilHealed);
+        writer.Write(rules.RestHealth);
+        writer.Write(rules.HealedHealth);
+        writer.Write(rules.SleepOffWork);
+        writer.Write(rules.PaidBeds);
+        foreach (int value in plan.Labour.Values) writer.Write(value);
+        writer.Write((int)plan.Gate);
+    }
+
+    public void Read(Stream stream)
+    {
+        using var reader = new BinaryReader(stream, Encoding.UTF8, leaveOpen: true);
+        int version = reader.ReadInt32();
+        if (version is < 1 or > Version) return;
+
+        _plans.Clear();
+        for (int i = reader.ReadInt32(); i > 0; i--)
+        {
+            int id = reader.ReadInt32();
+            _plans[id] = version == 1 ? ReadPlanV1(reader) : ReadPlan(reader, version);
+        }
+
+        if (version >= 4) _states.Read(reader);
+
+        _rebind = true;
+    }
+
+    /// <summary>
+    /// A version 2 to 5 plan (2: the default switches; before 4 the default rest rules; before 5 no paid beds, the default labour priorities and
+    /// no gate rules).
+    /// </summary>
+    static Plan ReadPlan(BinaryReader reader, int version)
+    {
+        string name = reader.ReadString();
+        var packages = new List<PlannedPackage>();
+        for (int n = reader.ReadInt32(); n > 0; n--) packages.Add(new(reader.ReadString(), reader.ReadInt32()));
+
+        string rest = reader.ReadString();
+        int start = reader.ReadInt32(), end = reader.ReadInt32();
+        var switches = version >= 3 ? (CombatSwitches)reader.ReadInt32() : CombatSwitches.Default;
+        RestRules? rules = version >= 4 ? new(reader.ReadBoolean(), reader.ReadInt32(), reader.ReadInt32(), reader.ReadBoolean()) : null;
+        if (version < 5) return new(name, packages, rest == "" ? null : rest, start, end, switches, rules);
+
+        rules = rules! with { PaidBeds = reader.ReadBoolean() };
+        var labour = new LabourPriorities([.. Enumerable.Range(0, LabourPriorities.Count).Select(_ => reader.ReadInt32())]);
+        var gate = (SquadConduct)reader.ReadInt32() & SquadConduct.All;
+        return new(name, packages, rest == "" ? null : rest, start, end, switches, rules, labour, gate);
+    }
+
+    /// <summary>
+    /// A version 1 plan: its work package becomes the one package (priority 0); its equal hours (then: always work) become 0 to 24.
+    /// </summary>
+    static Plan ReadPlanV1(BinaryReader reader)
+    {
+        string name = reader.ReadString(), work = reader.ReadString(), rest = reader.ReadString();
+        int start = reader.ReadInt32(), end = reader.ReadInt32();
+        if (start == end) (start, end) = (Plan.DefaultStart, Plan.DefaultEnd);
+
+        List<PlannedPackage> packages = work == "" ? [] : [new(work, 0)];
+        return new(name, packages, rest == "" ? null : rest, start, end);
+    }
+
+    /// <summary>
+    /// After a load: a plan whose squad id now names another squad follows its squad by name (squad ids may be given anew).
+    /// </summary>
+    void Rebind(World world)
+    {
+        _rebind = false;
+        var squads = SquadManagement.PlayerSquads(world);
+        var moved = new Dictionary<int, Plan>();
+        foreach (var (id, plan) in _plans.OrderBy(p => p.Key))
+        {
+            var squad = squads.FirstOrDefault(s => s.Id == id && s.Name == plan.SquadName) ?? squads.FirstOrDefault(s => s.Name == plan.SquadName);
+            if (squad is not null) moved[squad.Id] = plan;
+        }
+
+        _plans.Clear();
+        foreach (var (id, plan) in moved.OrderBy(p => p.Key)) _plans[id] = plan;
+    }
+
+    #endregion
+}

@@ -1,0 +1,7 @@
+{
+  "id": "dxseba.elementalenchantment",
+  "apiVersion": 2,
+  "assemblies": ["ElementalEnchantment.dll"],
+  "entry": "Meitou.ElementalEnchantment.ElementalEnchantmentMod",
+  "gameVersion": ">=0.29.0"
+}

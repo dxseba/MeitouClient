@@ -1,0 +1,7 @@
+{
+  "id": "dxseba.buildingsearchbar",
+  "apiVersion": 2,
+  "assemblies": ["BuildingSearchBar.dll"],
+  "entry": "Meitou.BuildingSearchBar.BuildingSearchBarMod",
+  "gameVersion": ">=0.29.0"
+}

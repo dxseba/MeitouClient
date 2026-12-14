@@ -1,0 +1,8 @@
+<Project>
+
+  <Target Name="RequireMeitouClient" BeforeTargets="ResolveProjectReferences;Build"
+          Condition="!Exists('$(MeitouClientRoot)src/Meitou.Game/Meitou.Game.csproj')">
+    <Error Text="MeitouClient was not found at '$(MeitouClientRoot)'. Pass -p:MeitouClientPath=&lt;checkout&gt;, set MEITOU_CLIENT_PATH, or clone MeitouClient next to this repository." />
+  </Target>
+
+</Project>

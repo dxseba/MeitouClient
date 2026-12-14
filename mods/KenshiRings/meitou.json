@@ -1,0 +1,9 @@
+{
+  "id": "dxseba.kenshirings",
+  "apiVersion": 2,
+  "version": "0.1.1",
+  "assemblies": ["KenshiRings.dll"],
+  "loadAfter": ["dxseba.extrainventorysections"],
+  "entry": "Meitou.KenshiRings.KenshiRingsMod",
+  "gameVersion": ">=0.29.0"
+}

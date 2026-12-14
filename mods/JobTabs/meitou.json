@@ -1,0 +1,7 @@
+{
+  "id": "dxseba.jobtabs",
+  "apiVersion": 2,
+  "assemblies": ["JobTabs.dll"],
+  "entry": "Meitou.JobTabs.JobTabsMod",
+  "gameVersion": ">=0.29.0"
+}

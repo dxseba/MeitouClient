@@ -1294,3 +1294,5 @@ Evidence scopes below apply only to their named sources/checks.
   `FUN_1405cf470`, `FUN_1409a8120`, `FUN_1404ff760`, `FUN_1409a8970`, queries `FUN_1409a7e00`, `FUN_1409c4ed0`, `FUN_1409c5040`; special squads
   `FUN_1402ddc90`, `FUN_1402dd680`, `FUN_1402de9b0`, `FUN_14057c6f0`; save `FUN_1409a8660` / `FUN_1409aa270`, `FUN_1402deea0` / `FUN_1402df0c0`;
   `fcs.def` texts; throwaway survey of the merged base files and census of 9 saves (302 usedUniques entries, 3,502 PLATOON records)
+
+**Verified** in 0.28.1 with Guild Escort Contracts.mod and the loaded game database at Squin. Squad template `881604-Guild Escort Contracts.mod` references `510-gamedata.base` (Dust Bandit) as leader and squad member. The character had no faction reference. Dust Bandits resolved to `200-gamedata.base`. With default squad scaling the template spawned five members uncapped and four with maxMembers 4.

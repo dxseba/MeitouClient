@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>CloakSlot</AssemblyName>
+    <RootNamespace>Meitou.CloakSlot</RootNamespace>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(MeitouClientRoot)src/Meitou.Game/Meitou.Game.csproj" Private="false" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Update="meitou.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="../README.md;../LICENSE" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
