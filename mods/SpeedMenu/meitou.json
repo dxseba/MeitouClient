@@ -1,0 +1,7 @@
+{
+  "id": "dxseba.speedmenu",
+  "apiVersion": 2,
+  "assemblies": ["SpeedMenu.dll"],
+  "entry": "Meitou.SpeedMenu.SpeedMenuMod",
+  "gameVersion": ">=0.28.1"
+}

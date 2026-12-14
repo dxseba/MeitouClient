@@ -1,0 +1,7 @@
+{
+  "id": "dxseba.areaguard",
+  "apiVersion": 2,
+  "assemblies": ["AreaGuard.dll"],
+  "entry": "Meitou.AreaGuard.AreaGuardMod",
+  "gameVersion": ">=0.28.1"
+}

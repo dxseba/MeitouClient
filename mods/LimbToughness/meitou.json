@@ -1,0 +1,7 @@
+{
+  "id": "dxseba.limbtoughness",
+  "apiVersion": 2,
+  "assemblies": ["LimbToughness.dll"],
+  "entry": "Meitou.LimbToughness.LimbToughnessMod",
+  "gameVersion": ">=0.28.1"
+}

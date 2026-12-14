@@ -1,0 +1,7 @@
+{
+  "id": "dxseba.mentors",
+  "apiVersion": 2,
+  "assemblies": ["Mentors.dll"],
+  "entry": "Meitou.Mentors.MentorsMod",
+  "gameVersion": ">=0.28.1"
+}

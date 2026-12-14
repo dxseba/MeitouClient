@@ -1,0 +1,7 @@
+{
+  "id": "dxseba.cannibalism",
+  "apiVersion": 3,
+  "assemblies": ["Cannibalism.dll"],
+  "entry": "Meitou.Cannibalism.CannibalismMod",
+  "gameVersion": ">=0.28.1"
+}

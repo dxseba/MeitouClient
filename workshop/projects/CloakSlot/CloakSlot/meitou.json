@@ -1,0 +1,7 @@
+{
+  "id": "dxseba.cloakslot",
+  "apiVersion": 2,
+  "gameVersion": ">=0.28.1",
+  "assemblies": ["CloakSlot.dll"],
+  "entry": "Meitou.CloakSlot.CloakSlotMod"
+}

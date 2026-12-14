@@ -1,0 +1,7 @@
+{
+  "id": "dxseba.limitedstats",
+  "apiVersion": 2,
+  "assemblies": ["LimitedStats.dll"],
+  "entry": "Meitou.LimitedStats.LimitedStatsMod",
+  "gameVersion": ">=0.28.1"
+}

@@ -1,0 +1,7 @@
+{
+  "id": "dxseba.vitalsense",
+  "apiVersion": 2,
+  "assemblies": ["VitalSense.dll"],
+  "entry": "Meitou.VitalSense.VitalSenseMod",
+  "gameVersion": ">=0.28.1"
+}

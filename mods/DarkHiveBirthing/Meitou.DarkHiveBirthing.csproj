@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>MeitouDarkHiveBirthing</AssemblyName>
+    <RootNamespace>Meitou.DarkHiveBirthing</RootNamespace>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <WorkshopModName>MeitouDarkHiveBirthing</WorkshopModName>
+    <WorkshopTitle>[Meitou Client] Dark Hive Queen Birthing Port</WorkshopTitle>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../HiveBirthing/*.cs" LinkBase="HiveBirthing" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Meitou.Game/Meitou.Game.csproj" Private="false" />
+    <ProjectReference Include="../../src/Meitou.Simulation/Meitou.Simulation.csproj" Private="false" />
+    <ProjectReference Include="../../src/Meitou.Core/Meitou.Core.csproj" Private="false" />
+    <ProjectReference Include="../../src/Meitou.Data/Meitou.Data.csproj" Private="false" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Update="meitou.json;README.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

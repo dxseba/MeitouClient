@@ -1,0 +1,7 @@
+{
+  "id": "dxseba.poshdamagenumbers",
+  "apiVersion": 2,
+  "assemblies": ["PoshDamageNumbers.dll"],
+  "entry": "Meitou.PoshDamageNumbers.PoshDamageNumbersMod",
+  "gameVersion": ">=0.28.1"
+}

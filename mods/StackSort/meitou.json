@@ -1,0 +1,7 @@
+{
+  "id": "dxseba.stacksort",
+  "apiVersion": 2,
+  "assemblies": ["StackSort.dll"],
+  "entry": "Meitou.StackSort.StackSortMod",
+  "gameVersion": ">=0.28.1"
+}
