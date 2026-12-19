@@ -38,7 +38,10 @@ sealed class SlaverUi(ModContext context, SlaverSettings settings) : IUiExtensio
             yield break;
         }
 
-        if (!target.IsPlayer && target.IsTrader && SlaveTrader(target.Faction))
+        // The base Slaver Boss sells characters through dialogue even without an item shop.
+        bool boss = target.RecordId == "54572-rebirth.mod";
+        if (!target.IsPlayer && !target.Imprisoned && target.Body is { Dead: false, Unconscious: false }
+            && (boss || target.IsTrader && SlaveTrader(target.Faction)))
         {
             yield return Row(menu, "I'm looking to buy slaves", t => new SlaveTradeOrder(owner, target.Id, Selling: false) { Tick = t });
             yield return Row(menu, "I want to sell some slaves", t => new SlaveTradeOrder(owner, target.Id, Selling: true) { Tick = t });
@@ -56,7 +59,8 @@ sealed class SlaverUi(ModContext context, SlaverSettings settings) : IUiExtensio
     bool SlaveTrader(int faction)
     {
         var relations = context.Population.Relations;
-        return faction >= 0 && faction < relations.Count && relations.Factions[faction].Name.Contains("Slave", StringComparison.OrdinalIgnoreCase);
+        return faction >= 0 && faction < relations.Count && (faction == relations.IndexOf(SlaverSystem.SlaveTraders)
+            || relations.Factions[faction].Name.Contains("Slave", StringComparison.OrdinalIgnoreCase));
     }
 
     UiMenuVerb Row(UiMenuContext menu, string caption, Func<long, Simulation.SimCommand> command) =>

@@ -914,3 +914,5 @@ fresh AI mind. DA 56: loaded squads only; order 29 is the move order. DA 54 open
 building. DA 13 / 14 use `PlayerRelations.DeclareWar` / `EndWar`. "Regards as friendly" leaves out the uniform disguise. DA 5 / DC 3 use the faction global trust (`FactionRelations.GlobalTrust`, saved as `meitou global trust`); DC 12 reads `ResearchState.TechLevel`, DC 74 the highest `PopulationSystem.TownLevel` over the player's outposts, DC 73 that of the outpost within the player-town extent of the speaker (engine reading of "current town"). Not built: DA 15,
 39, 58;
 event 25, 31 (betrayal), 36 from the witness function, the witness cases' extra tests.
+
+**Observed** in the record header in `rebirth.mod` (name and ID read from the file), Slaver Boss has character ID `54572-rebirth.mod`.

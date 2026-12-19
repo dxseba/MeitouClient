@@ -13,7 +13,7 @@ Port of *Desolation System - Skills & Combat Overhaul* (xuw377, Workshop 3796024
 - **Ryu styles** (melee attack 60+): Gale, Balance or Crush for the inspected character, from the Ryu card; saved with the game.
 - **Professions and synergies**: Hemostasis Miracle, Master Hemopoiesis, Battlefield Healing, Field Rations, Field Nutrition, Nano-Repair,
   Prosthetic Tuning, Master Porter (capacity and speed), Blade Unity, Steel Body, Grand Fletcher, Master Key, Silent Touch, Phantom Pickpocket
-  (V while sneaking), Silent Verdict (the Assassinate card: Sneak or Harvest).
+  (Alt+V while sneaking), Silent Verdict (the Assassinate card: Sneak or Harvest).
 - **Supreme Realms** (player characters, every listed stat 90+): Physical Sanctification (damage -10 %, flesh regeneration, blood floor, no
   injury penalties, limb lock, no KO from vital parts), Universal Weapon Mastery (speed x1.5, damage, parry and reach +50 %, 95 % block, true
   damage), Shadow Sovereign (sure stealth knock-out, unseen while sneaking, shakes off attackers, no crimes), Cybernetic Overlord (own robotic
@@ -21,9 +21,9 @@ Port of *Desolation System - Skills & Combat Overhaul* (xuw377, Workshop 3796024
   stats; beasts stay peaceful; carry beasts to recruit), Heavenly Artifice (faster, better and triple crafting, faster building, no darkness
   penalty).
 - **Cards, monitor, config and codex** (HUD overlay): scope, speed cap, realms switch, Ryu style, Assassinate mode, Perk Config, Perk Codex and
-  language cards at the top centre; under them the inspected character's active perks with the original's codex text, or the config window
+  language cards at the top centre (below 900 px high, open Desolation + to show them); under them the inspected character's active perks with the original's codex text, or the config window
   (every perk switch, a click flips it) or the codex (every perk, marked when the character has it). Shift+F8 or "Hide the cards" (Mod
-  settings) shows and hides them; Ctrl+F8 cycles the scope; V pickpockets; "Switch the Supreme Realms" is unbound (Controls page). Each
+  settings) shows and hides them; Ctrl+F8 cycles the scope; Alt+V pickpockets; "Switch the Supreme Realms" is unbound (Controls page). Each
   card's caption is a label over the skinned card: `Kenshi_FloatingPanelThinSkin` has no text sub-skin in the game's `kenshi_skins.xml`
   (**Verified**: read from the file), so a caption set on the card itself is not drawn.
 - **Settings**: every ini value the port uses, each perk switch naming its ini key, and the global effect scale, under Mod settings.

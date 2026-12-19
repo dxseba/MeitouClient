@@ -42,7 +42,7 @@ public sealed class DesolationSystemMod : IMod
         context.AddKeyAction("scope", "Switch the Desolation scope", _ => cards.CycleScope(), Binding.Of(Key.F8).With(KeyModifiers.Ctrl));
         context.AddKeyAction("realms", "Switch the Supreme Realms on or off", _ => cards.ToggleRealms());
         context.AddKeyAction("pickpocket", "Phantom Pickpocket", key => key.Enqueue(new Pickpocket([.. key.Selected]) { Tick = key.Tick }),
-            Binding.Of(Key.V));
+            Binding.Of(Key.V).With(KeyModifiers.Alt));
         context.AddUi(cards);
         DesoPatches.Install(context);
         context.Log("Desolation System initialized");

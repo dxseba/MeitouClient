@@ -21,6 +21,8 @@ sealed class DesoCards(ModContext context, ModSettingsGroup group) : IUiExtensio
 
     /// <summary>What the panel under the cards shows: the monitor, the config window or the codex.</summary>
     volatile Page _page;
+    string _expand = "";
+    bool _expanded;
 
     enum Page
     {
@@ -40,6 +42,7 @@ sealed class DesoCards(ModContext context, ModSettingsGroup group) : IUiExtensio
         _caption = registration.RegisterStyle("caption", new UiStyle { Text = new(.91f, .86f, .74f, 1), TextAlign = "Center" });
         _panel = registration.RegisterStyle("panel", new UiStyle { Background = new(.08f, .07f, .06f, .9f) });
         _text = registration.RegisterStyle("text", new UiStyle { Text = new(.91f, .86f, .74f, 1), TextPadding = new(6, 1, 6, 1) });
+        _expand = registration.RegisterAction("expand", _ => _expanded = !_expanded);
         _scope = registration.RegisterAction("scope", _ => CycleScope());
         _cap = registration.RegisterAction("cap", _ => CycleCap());
         _realms = registration.RegisterAction("realms", _ => ToggleRealms());
@@ -101,10 +104,20 @@ sealed class DesoCards(ModContext context, ModSettingsGroup group) : IUiExtensio
         if (Settings.Hidden) return root;
 
         var view = frame.Viewport;
-        float scale = Math.Clamp(Math.Min(view.Width / 1920f, view.Height / 1080f), 1, 3);
+        float scale = Math.Clamp(Math.Min(view.Width / 1920f, view.Height / 1080f), 0.8f, 3);
         float width = (int)(scale * CardWidth + 0.5f), height = (int)(scale * CardHeight + 0.5f), gap = (int)(scale * CardGap + 0.5f);
         float left = (int)((view.Width - width) / 2), top = (int)(view.Height * TopMargin);
         bool zh = Settings.InChinese;
+        // Keep the world and the pause banner accessible on short displays.
+        bool compact = view.Height < 900;
+        if (compact)
+        {
+            string caption = (zh ? "荒芜系统" : "Desolation") + (_expanded ? "  -" : "  +");
+            root.Children.Add(Card(8, new(130, 28, Left: view.Width / 2 + 134, Top: 4), caption, _expand, 1));
+            if (!_expanded) return root;
+            top = 80;
+            left = (int)(view.Width / 2 - width - gap / 2);
+        }
         var shown = Inspected is { } box ? DesolationSystemMod.Running?.View.Active.GetValueOrDefault(box.Id) : null;
         string[] texts =
         [
@@ -114,10 +127,10 @@ sealed class DesoCards(ModContext context, ModSettingsGroup group) : IUiExtensio
         string[] actions = [_scope, _cap, _realms, _style, _verdict, _config, _codex, _language];
         for (int i = 0; i < texts.Length; i++)
         {
-            root.Children.Add(Card(i, new(width, height, Left: left, Top: top + i * (height + gap)), texts[i], actions[i], scale));
+            root.Children.Add(Card(i, new(width, height, Left: left + (compact ? i % 2 * (width + gap) : 0), Top: top + (compact ? i / 2 : i) * (height + gap)), texts[i], actions[i], scale));
         }
 
-        var panel = Window(top + texts.Length * (height + gap), view.Width);
+        var panel = Window(top + (compact ? (texts.Length + 1) / 2 : texts.Length) * (height + gap), view.Width, view.Height);
         panel.Children.Add(Label("deso-title", Texts.Panel(zh) + (shown is null ? "" : " - " + shown.Name)));
         switch (_page)
         {
@@ -150,9 +163,9 @@ sealed class DesoCards(ModContext context, ModSettingsGroup group) : IUiExtensio
         return card;
     }
 
-    UiNode Window(float top, float screenWidth) => new("deso-panel", UiNodeKind.ScrollView)
+    UiNode Window(float top, float screenWidth, float screenHeight) => new("deso-panel", UiNodeKind.ScrollView)
     {
-        Placement = new(PanelWidth, 420, Left: (int)((screenWidth - PanelWidth) / 2), Top: top), Style = _panel, Flow = UiFlow.Column, Padding = 4,
+        Placement = new(PanelWidth, Math.Clamp(screenHeight - top - 8, 40, 420), Left: (int)((screenWidth - PanelWidth) / 2), Top: top), Style = _panel, Flow = UiFlow.Column, Padding = 4,
         Gap = 2,
     };
 

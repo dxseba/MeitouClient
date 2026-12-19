@@ -13,7 +13,8 @@ namespace Meitou.SlaverMod;
 /// </summary>
 sealed partial class SlaverSystem
 {
-    const string CaravanTemplate = "6-SlaverMod.mod", SlaveTraders = "1084-gamedata.base";
+    const string CaravanTemplate = "6-SlaverMod.mod";
+    internal const string SlaveTraders = "1084-gamedata.base";
 
     void StepCaravan(World world)
     {
