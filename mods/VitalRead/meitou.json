@@ -1,0 +1,7 @@
+{
+  "id": "dxseba.vitalread",
+  "apiVersion": 2,
+  "assemblies": ["VitalRead.dll"],
+  "entry": "Meitou.VitalRead.VitalReadMod",
+  "gameVersion": ">=0.37.0"
+}

@@ -1,0 +1,7 @@
+{
+  "id": "dxseba.persistentprisoners",
+  "apiVersion": 2,
+  "assemblies": ["PersistentPrisoners.dll"],
+  "entry": "Meitou.PersistentPrisoners.PersistentPrisonersMod",
+  "gameVersion": ">=0.37.0"
+}

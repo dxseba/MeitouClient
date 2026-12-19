@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>berserk-meitou</AssemblyName>
+    <RootNamespace>Meitou.BerserkMeitou</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(MeitouClientRoot)src/Meitou.Data/Meitou.Data.csproj" />
+  </ItemGroup>
+</Project>

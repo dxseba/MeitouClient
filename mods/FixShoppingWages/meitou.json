@@ -1,0 +1,7 @@
+{
+  "id": "dxseba.fixshoppingwages",
+  "apiVersion": 2,
+  "assemblies": ["FixShoppingWages.dll"],
+  "entry": "Meitou.FixShoppingWages.FixShoppingWagesMod",
+  "gameVersion": ">=0.37.0"
+}

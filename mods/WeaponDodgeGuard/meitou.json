@@ -1,0 +1,7 @@
+{
+  "id": "dxseba.weapondodgeguard",
+  "apiVersion": 2,
+  "assemblies": ["WeaponDodgeGuard.dll"],
+  "entry": "Meitou.WeaponDodgeGuard.WeaponDodgeGuardMod",
+  "gameVersion": ">=0.37.0"
+}

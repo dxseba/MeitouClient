@@ -1,0 +1,7 @@
+{
+  "id": "dxseba.wantedmap",
+  "apiVersion": 2,
+  "assemblies": ["WantedMap.dll"],
+  "entry": "Meitou.WantedMap.WantedMapMod",
+  "gameVersion": ">=0.37.0"
+}

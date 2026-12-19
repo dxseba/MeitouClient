@@ -1,0 +1,7 @@
+{
+  "id": "dxseba.itticklesme",
+  "apiVersion": 2,
+  "assemblies": ["ItTicklesMe.dll"],
+  "entry": "Meitou.ItTicklesMe.ItTicklesMeMod",
+  "gameVersion": ">=0.37.0"
+}

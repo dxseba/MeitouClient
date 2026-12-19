@@ -1,0 +1,2 @@
+# Preserve the standalone projects' original analyzer scope.
+root = true

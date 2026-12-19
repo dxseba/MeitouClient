@@ -1,0 +1,7 @@
+{
+  "id": "dxseba.xpinfo",
+  "apiVersion": 2,
+  "assemblies": ["XpInfo.dll"],
+  "entry": "Meitou.XpInfo.XpInfoMod",
+  "gameVersion": ">=0.37.0"
+}

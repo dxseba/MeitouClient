@@ -1,0 +1,7 @@
+{
+  "id": "dxseba.extrainventorysections",
+  "apiVersion": 2,
+  "assemblies": ["ExtraInventorySections.dll"],
+  "entry": "Meitou.ExtraInventorySections.ExtraInventorySectionsMod",
+  "gameVersion": ">=0.37.0"
+}

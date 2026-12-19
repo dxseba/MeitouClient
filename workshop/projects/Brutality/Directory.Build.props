@@ -1,0 +1,19 @@
+<Project>
+
+  <!-- The engine is not part of this repository: build against a MeitouClient checkout given by -p:MeitouClientPath=..., the
+       MEITOU_CLIENT_PATH environment variable, or a MeitouClient folder next to this repository. -->
+  <PropertyGroup>
+    <MeitouClientPath Condition="'$(MeitouClientPath)' == ''">$(MEITOU_CLIENT_PATH)</MeitouClientPath>
+    <MeitouClientPath Condition="'$(MeitouClientPath)' == ''">$(MSBuildThisFileDirectory)../MeitouClient/</MeitouClientPath>
+    <MeitouClientRoot>$([MSBuild]::EnsureTrailingSlash('$(MeitouClientPath)'))</MeitouClientRoot>
+  </PropertyGroup>
+
+  <!-- The engine's target framework, nullable, warnings-as-errors and language settings. -->
+  <Import Project="$(MeitouClientRoot)Directory.Build.props" Condition="Exists('$(MeitouClientRoot)Directory.Build.props')" />
+
+  <!-- Without the engine, a framework lets the build reach RequireMeitouClient's message. -->
+  <PropertyGroup Condition="!Exists('$(MeitouClientRoot)Directory.Build.props')">
+    <TargetFramework>net11.0</TargetFramework>
+  </PropertyGroup>
+
+</Project>
