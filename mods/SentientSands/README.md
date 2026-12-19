@@ -2,8 +2,13 @@
 
 Port of the in-game side of *Sentient Sands Rebirth* (Workshop 3819590113), from its DLL (`SentientSands.dll`, Ghidra decompile: strings and
 the request builders) and its server's Python sources (read as text; tests run a scratch copy with a scripted model). The original is a
-required item: its `SentientSandsRebirth.mod` and its server. **The port never starts the server**: the player starts the original's server
-themselves, and only then does anything answer.
+required item. Enable SentientSandsRebirth.mod and this port. Trust both sources before enabling code.
+
+- On entering the game, **Start local server** runs the original server at http://127.0.0.1:5000/ and closes that child when Meitou exits. An existing listener or a custom address skips launch. Disable this option for a separately managed server.
+- **Open setup in browser** opens the dashboard on the first run without an LLM configuration. Choose a provider there. Reopen the URL manually for later changes.
+- Windows uses the original bundled Python and named pipe. Linux and macOS need python3 on PATH. The adapter uses the .NET Unix socket and can load Flask and Requests from the original's bundled libraries. Stop any manually launched Windows-only main.py before starting Meitou.
+- For manual Unix startup run `python3 /path/to/companion.py /path/to/SentientSandsRebirth/server` with the same temporary directory as the game. Check the client log and original server logs if startup fails. Keep port 5000 available.
+- **Observed** on Windows at 1280×720 with Meitou 0.37.0. The local server started, responded and stopped with the game. A manually sent NPC line appeared above the character. On Ubuntu under WSL the server responded and emitted settings through a Unix socket. **Unknown** native macOS and Linux gameplay and live provider replies.
 
 - **Chat** (`\`): the original's window (its place, size, rows and game skins) on the character under the pointer (an NPC or a squad mate)
   within 300 of your selected character, else on the NPC nearest it. It shows the thread already open with the target (its title in gold, its

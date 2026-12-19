@@ -6,15 +6,16 @@ using System.Text.Json;
 namespace Meitou.SentientSands;
 
 /// <summary>
-/// The link to the original's server, which the player starts themselves (the port never runs it): requests go as JSON POSTs to its HTTP
+/// The link to the original's server: requests go as JSON POSTs to its HTTP
 /// address (<c>http://127.0.0.1:5000/</c>), and its replies come back as single messages on the named pipe <c>\\.\pipe\SentientSands</c>, which
 /// this side serves as the original's plugin does (one instance, made again after each message). Background threads only; messages wait in
 /// <see cref="Incoming"/> for the host's frame.
 /// </summary>
-sealed class ServerBridge(SentientSettings settings, Action<string> log)
+sealed class ServerBridge(SentientSettings settings, Action<string> log, Companion companion)
 {
     readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(120) };
     Thread? _pipe;
+    Task _startup = Task.CompletedTask;
     volatile bool _postFailed;
 
     /// <summary>The server's messages (<c>NPC_SAY: ...</c>, <c>NPC_ACTION: ...</c>, <c>NOTIFY: ...</c>, <c>CMD: ...</c>), in order.</summary>
@@ -27,6 +28,7 @@ sealed class ServerBridge(SentientSettings settings, Action<string> log)
 
         _pipe = new Thread(Serve) { IsBackground = true, Name = "SentientSands pipe" };
         _pipe.Start();
+        _startup = Task.Run(() => companion.Start(Incoming.Enqueue));
     }
 
     void Serve()
@@ -68,6 +70,7 @@ sealed class ServerBridge(SentientSettings settings, Action<string> log)
             JsonElement? answer = null;
             try
             {
+                await _startup;
                 using var content = new StringContent(json, Encoding.UTF8, "application/json");
                 using var response = await _http.PostAsync(url, content);
                 string text = await response.Content.ReadAsStringAsync();
@@ -76,7 +79,7 @@ sealed class ServerBridge(SentientSettings settings, Action<string> log)
             }
             catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException)
             {
-                if (!_postFailed) Incoming.Enqueue($"NOTIFY: The Sentient Sands server does not answer at {settings.ServerUrl} (start it yourself).");
+                if (!_postFailed) Incoming.Enqueue($"NOTIFY: The Sentient Sands server does not answer at {settings.ServerUrl} (check server settings and logs).");
                 _postFailed = true;
                 log($"POST {path}: {e.Message}");
             }

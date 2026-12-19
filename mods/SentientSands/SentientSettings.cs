@@ -5,7 +5,13 @@ namespace Meitou.SentientSands;
 /// <summary>The port's settings (the original keeps them on its server's dashboard).</summary>
 public sealed class SentientSettings
 {
-    [Setting("Server address", Hint = "Where the Sentient Sands server you started listens (the original's default).")]
+    [Setting("Start local server", Hint = "Launch the original Workshop server with Python on entering the game. Restart to apply.")]
+    public bool AutoStart { get; set; } = true;
+
+    [Setting("Open setup in browser", Hint = "Open the dashboard when the server has no provider configuration yet.")]
+    public bool OpenDashboard { get; set; } = true;
+
+    [Setting("Server address", Hint = "Automatic startup only applies to the default local address.")]
     public string ServerUrl { get; set; } = "http://127.0.0.1:5000/";
 
     [Setting("Hold the NPC while talking", Hint = "The NPC stops and stays while the chat window is open on it.")]

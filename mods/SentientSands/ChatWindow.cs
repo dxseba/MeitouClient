@@ -81,6 +81,7 @@ sealed partial class ChatWindow(ModContext context, ServerBridge bridge, Sentien
     public void Frame(ModFrame frame)
     {
         _hovered = frame.Hovered;
+        bridge.Listen();
         bridge.RunReplies();
         while (bridge.Incoming.TryDequeue(out string? message)) Take(message, frame.Tick);
 
@@ -96,6 +97,9 @@ sealed partial class ChatWindow(ModContext context, ServerBridge bridge, Sentien
     void Take(string message, long tick)
     {
         _heardMs = _clock.ElapsedMilliseconds;
+        // SSR wraps control messages that are outside its four passthrough prefixes.
+        if (message.StartsWith("CMD: SET_CONFIG: ", StringComparison.Ordinal)
+            || message.StartsWith("CMD: REPORT:", StringComparison.Ordinal)) message = message[5..];
         if (Command(message)) return;
 
         if (ServerMessage.Parse(message, _player) is { } command) context.Enqueue(command with { Tick = tick });
