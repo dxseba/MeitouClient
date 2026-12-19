@@ -10,6 +10,7 @@ public sealed class KillCounterMod : IMod
     {
         context.AddSystem("kills", _ => new KillCounterSystem(), SystemAnchor.AfterPart(StandardParts.Combat));
         context.AddFrame(frame => KillCounterUi.UiScale = frame.UiScale);
+        NativeStats.Install(context);
         context.AddUi(new KillCounterUi());
         context.Log("Kill Counter initialized");
     }

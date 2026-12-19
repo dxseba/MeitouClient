@@ -35,6 +35,18 @@ sealed class PortraitBadges(BadgeIcons icons, StateLog states) : IUiExtension
         context.AddFrame(frame => s_uiScale = frame.UiScale);
         string[] folders = OriginalFolder.Find(context) is { } original ? [context.Folder, original] : [context.Folder];
         context.AddUi(new PortraitBadges(new BadgeIcons(folders, context.Log), new StateLog(context)));
+        context.MeitouUi.AddPortraitOverlay((hud, member, canvas, area) =>
+        {
+            var settings = VitalReadMod.Settings;
+            if (!settings.Enabled || !(settings.ShowText || settings.ShowIcons) || VitalReadMod.Running is not { } system) return;
+            var state = StateOf(member, system.Facts);
+            if (state == VitalState.None) return;
+            float s = Math.Min(hud.Scale, area.Width / 45);
+            var badge = new UiRect(area.X + s, area.Y + s, 29 * s, 16 * s);
+            canvas.Well(badge);
+            canvas.Text(Caption(state), badge.X + 3 * s, badge.Y + s, 11 * s / hud.Scale, settings.Coloured ? Colour(state) : Vector4.One);
+            canvas.Tooltip(badge, state.ToString());
+        });
     }
 
     public void Register(UiRegistration registration)

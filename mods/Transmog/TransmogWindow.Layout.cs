@@ -21,7 +21,7 @@ sealed partial class TransmogWindow
         RegisterActions(registration);
         RegisterEditorActions(registration);
         registration.Contribute(UiSlots.Overlay, Build, order: 64);
-        registration.AddScreenControls("inventory", "ArrangeButton", UiAnchorPlacement.Left, InventoryButton);
+        registration.AddScreenControls("inventory", "Root", UiAnchorPlacement.Below, InventoryButton);
     }
 
     void RegisterStyles(UiRegistration registration)
@@ -72,11 +72,12 @@ sealed partial class TransmogWindow
         if (screen.Character is not { IsPlayer: true, Appearance: { Animal: null } } character) return null;
 
         _inventoryCharacter = character;
-        float side = screen.Anchor.Height;
+        const float side = 24;
+        float top = screen.Anchor.Y + screen.Anchor.Height + side + 2 > screen.Frame.Viewport.Height ? -screen.Anchor.Height - side - 2 : 2;
         var root = new UiNode("tm-inv") { Placement = UiPlacement.Fill, Pickable = false };
         var button = new UiNode("tm-inv-button", UiNodeKind.Button)
         {
-            Placement = new(icon is null ? 90 : side, side, Right: 4), Text = icon is null ? "Transmog" : "", Action = _openAction,
+            Placement = new(icon is null ? 88 : side, side, Top: top, Right: 0), Text = icon is null ? "Transmog" : "", Action = _openAction,
         };
         if (icon is not null) button.Children.Add(new UiNode("tm-inv-icon", UiNodeKind.Image) { Image = icon, Placement = UiPlacement.Fill });
         root.Children.Add(button);

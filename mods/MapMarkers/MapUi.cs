@@ -12,10 +12,30 @@ namespace Meitou.MapMarkers;
 /// </summary>
 sealed class MapUi : IUiExtension
 {
+    bool _native;
+
+    IEnumerable<UiMapMarker> NativeMarkers(UiMapContext _)
+    {
+        if (!_native || !MapState.Active || MapState.Book is not { } book) yield break;
+        foreach (var marker in book.Snapshot())
+        {
+            string kind = MarkerKinds.Name(marker.Kind);
+            string label = string.IsNullOrWhiteSpace(marker.Label) ? kind : marker.Label;
+            yield return new UiMapMarker(UiWorldMapView.MapToWorld(marker.At), "SmallPlace",
+                MarkerKinds.Colour(marker.Kind, false), label, label);
+        }
+    }
+
     public string Id => "dxseba.mapmarkers";
 
     public void Register(UiRegistration registration)
     {
+        registration.Contribute(UiSlots.Overlay, frame =>
+        {
+            _native = frame.Mode == Meitou.Data.Ui.UiMode.Meitou;
+            return new UiNode("map-mode") { Visible = false };
+        });
+        registration.AddMapMarkers(NativeMarkers);
         var styles = new MapStyles(registration);
         var actions = Actions(registration);
         registration.AddScreenControls(MapOverlay.Screen, "MapImage", UiAnchorPlacement.Inside, c => MapOverlay.Build(c, styles, actions));

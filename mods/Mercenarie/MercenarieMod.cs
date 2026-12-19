@@ -19,6 +19,8 @@ public sealed class MercenarieMod : IMod
         context.AddSettings(settings);
         context.AddSystem("guild", build => new GuildSystem(context, settings, context.Population, build.Find<PopulationSystem>()), SystemAnchor.End);
         context.AddUi(new GuildWindow(context));
+        ModUi.OverviewOverlay.Register(context, MeitouOverviewTab.Map, "guild", "Guild",
+            GuildWindow.Show, "Open the Mercenarie guild window");
         context.AddKeyAction("guild", "Open the Mercenarie guild window", _ => GuildWindow.Toggle(), Binding.Of(Key.J).With(KeyModifiers.Shift));
         if (context.Data.Find(GuildSystem.CaravanTemplate) is null)
             context.Log("the original's Guild Escort Contracts.mod is not enabled: contracts cannot place their groups");

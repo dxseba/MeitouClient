@@ -47,7 +47,7 @@ internal sealed class CityWindow(ModContext context, CitySettings settings, City
             registration.RegisterAction("hire", a => Hire(a.Argument)),
             registration.RegisterAction("shop", a => Shop(a.Argument)),
             registration.RegisterAction("close", _ => _open = false));
-        registration.Contribute(UiSlots.Overlay, _ => Build(styles, actions), order: 57);
+        registration.Contribute(UiSlots.Overlay, frame => Build(frame, styles, actions), order: 57);
         registration.AddBuildingActions(Buttons);
         registration.AddTownPanelLines(_ => [new UiTownLine("Settlement", "CTY", null, Toggle)]);
         string toggle = registration.RegisterAction("toggle", _ => Toggle());
@@ -114,12 +114,12 @@ internal sealed class CityWindow(ModContext context, CitySettings settings, City
 
         if (place.State == PlaceState.Offer)
         {
-            return [new UiBuildingAction(context.Tr("Sell — ") + Cats(place.Price), null, () => Sell(site)),
+            return [new UiBuildingAction(context.Tr("Sell â€” ") + Cats(place.Price), null, () => Sell(site)),
                 new UiBuildingAction("Refuse", null, () => Refuse(site))];
         }
 
         if (place.Kind == CityKind.GuardPost && place.Guards + place.Pending < place.Capacity)
-            return [new UiBuildingAction(context.Tr("Hire a guard — ") + Cats(settings.HireCost), null, () => HireGuards(site, 1)),
+            return [new UiBuildingAction(context.Tr("Hire a guard â€” ") + Cats(settings.HireCost), null, () => HireGuards(site, 1)),
                 new UiBuildingAction("Settlement", null, () => _open = true)];
 
         return [new UiBuildingAction("Settlement", null, () => _open = true)];
@@ -133,14 +133,14 @@ internal sealed class CityWindow(ModContext context, CitySettings settings, City
 
     readonly record struct Actions(string Sell, string Refuse, string Hire, string Shop, string Close);
 
-    UiNode Build(Styles s, Actions a)
+    UiNode Build(UiFrameContext frame, Styles s, Actions a)
     {
         if (!_open || CityBuilderMod.Running?.View is not { } view) return new UiNode("city-hidden") { Visible = false };
 
         var root = new UiNode("city") { Placement = UiPlacement.Fill, Pickable = false };
         var window = new UiNode("city-window", UiNodeKind.Panel)
         {
-            Placement = new(Width, Height, Left: 60, Top: 90),
+            Placement = new(Width, Height, Left: Math.Max(0, (frame.Viewport.Width - Width) / 2), Top: Math.Max(0, (frame.Viewport.Height - Height) / 2)),
             Style = s.Panel,
             Flow = UiFlow.Column,
             Padding = 6,
@@ -162,7 +162,7 @@ internal sealed class CityWindow(ModContext context, CitySettings settings, City
         if (view.Places.Count == 0)
         {
             list.Children.Add(Label("city-none", "No settlement yet", s.Text));
-            const string hint = "Build something from the CITY category: a residence, a trade house, a guard post or a tavern.";
+            const string hint = "Build something from the CITY category:\na residence, a trade house, a guard post or a tavern.";
             list.Children.Add(Label("city-none-2", hint, s.Text, lines: 2));
         }
 
@@ -214,15 +214,15 @@ internal sealed class CityWindow(ModContext context, CitySettings settings, City
             (CityKind.TradeHouse, PlaceState.Waiting) => [T("[waiting] ") + T("Waiting for a trader") + hours, T("Future shop: ") + shop],
             (CityKind.TradeHouse, PlaceState.Offer) => [T("[offer] ") + T("A trader wants to buy the building"),
                 T("Offers ") + Cats(p.Price) + T(" for the building to run a \"") + shop + "\"."],
-            (CityKind.TradeHouse, _) => [T("[open] ") + T("Sold, the shop is open"), T("Shop: ") + shop + " · " + T("Trader: ") + p.People,
+            (CityKind.TradeHouse, _) => [T("[open] ") + T("Sold, the shop is open"), T("Shop: ") + shop + " Â· " + T("Trader: ") + p.People,
                 T("Tax: ") + Cats((long)(p.Price * settings.TaxPercentPerDay / 100.0 + 0.5)) + T(" a day, received so far: ") + Cats(p.Income)],
             (CityKind.GuardPost, _) => [T("Guards: ") + p.Guards.ToString(CultureInfo.InvariantCulture) + " / "
                 + p.Capacity.ToString(CultureInfo.InvariantCulture)
                 + (p.Pending > 0 ? T("  (+") + p.Pending.ToString(CultureInfo.InvariantCulture) + T(" on their way)") : ""),
                 T("Hiring: ") + Cats(settings.HireCost) + T(" per guard")],
-            (CityKind.Tavern, PlaceState.Open) => [T("The tavern is open") + " · " + T("Innkeeper: ") + p.People,
-                T("Beds: ") + p.Beds.ToString(CultureInfo.InvariantCulture) + T(" · seats: ") + p.Seats.ToString(CultureInfo.InvariantCulture)
-                + " · " + T("Guests last night: ") + p.LastGuests.ToString(CultureInfo.InvariantCulture),
+            (CityKind.Tavern, PlaceState.Open) => [T("The tavern is open") + " Â· " + T("Innkeeper: ") + p.People,
+                T("Beds: ") + p.Beds.ToString(CultureInfo.InvariantCulture) + T(" Â· seats: ") + p.Seats.ToString(CultureInfo.InvariantCulture)
+                + " Â· " + T("Guests last night: ") + p.LastGuests.ToString(CultureInfo.InvariantCulture),
                 T("Your share so far: ") + Cats(p.Income)],
             _ => [T("Waiting for an innkeeper") + hours],
         };
@@ -233,13 +233,13 @@ internal sealed class CityWindow(ModContext context, CitySettings settings, City
         var list = new List<UiNode>();
         if (p.State == PlaceState.Offer)
         {
-            list.Add(Button($"city-sell-{p.Site}", context.Tr("Sell — ") + Cats(p.Price), a.Sell, p.Site, s.Button, 200));
+            list.Add(Button($"city-sell-{p.Site}", context.Tr("Sell â€” ") + Cats(p.Price), a.Sell, p.Site, s.Button, 200));
             list.Add(Button($"city-refuse-{p.Site}", "Refuse", a.Refuse, p.Site, s.Button, 120));
         }
         else if (p.Kind == CityKind.GuardPost)
         {
             bool room = p.Guards + p.Pending < p.Capacity;
-            string hire = context.Tr("Hire a guard — ") + Cats(settings.HireCost);
+            string hire = context.Tr("Hire a guard â€” ") + Cats(settings.HireCost);
             list.Add(Button($"city-hire-{p.Site}", hire, a.Hire, p.Site + "|1", s.Button, 220, room));
             list.Add(Button($"city-full-{p.Site}", "Hire to full", a.Hire, p.Site + "|0", s.Button, 140, room));
         }

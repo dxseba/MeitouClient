@@ -32,6 +32,8 @@ sealed partial class GuildWindow(ModContext context) : IUiExtension
 
     public string Id => "dxseba.mercenarie.guild";
 
+    internal static void Show() => s_open = true;
+
     public static void Toggle() => s_open = !s_open;
 
     readonly record struct Styles(string Left, string Right, string Centre, string Block, string Title, string Press, string Rule, string RuleGold,

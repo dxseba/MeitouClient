@@ -1,3 +1,4 @@
+using Meitou.Data.Ui;
 using System.Numerics;
 using Meitou.Game.Ui;
 using Meitou.Modding;
@@ -39,6 +40,24 @@ sealed class Marks(NitoryuSession session, string folder) : IUiExtension
 
     /// <summary>The marks of the serial update that ran last.</summary>
     public static MarkFrame Current => s_frame;
+
+    internal void NativePortrait(MeitouHudContext hud, CharacterSnapshot member, IMeitouCanvas canvas, UiRect area)
+    {
+        var config = session.Config;
+        if (!member.IsPlayer || config.Marks <= 0 || (config.MarksPlace & 1) == 0) return;
+        var marks = s_frame;
+        var state = marks.States.GetValueOrDefault(member.Id);
+        var (stacks, full) = marks.Held.GetValueOrDefault(member.Id);
+        string label = config.MarksPressure && stacks > 0 ? $"P{stacks}" :
+            config.MarksMugen && state.Chain ? "M" : config.MarksFlow && state.Flow > 0 ? "F" : "";
+        if (label.Length == 0) return;
+        float s = Math.Min(hud.Scale, area.Width / 55);
+        var badge = new UiRect(area.X + area.Width - 24 * s, area.Y + s, 23 * s, 16 * s);
+        canvas.Well(badge);
+        canvas.Text(label, badge.X + 2 * s, badge.Y + s, 11 * s / hud.Scale, full ? new Vector4(1, .5f, .2f, 1) : Vector4.One);
+        canvas.Tooltip(badge, $"Flow {state.Flow:0.##}   Mugen {(state.Chain ? "ready" : "off")}   Pressure {stacks}");
+    }
+
 
     public static void Publish(MarkFrame frame) => s_frame = frame;
 

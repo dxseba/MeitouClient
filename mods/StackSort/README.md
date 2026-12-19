@@ -1,14 +1,14 @@
 # StackSort (port)
 
-Port of *StackSort* (workshop 3813810734). The original's strip `<  StackSort [n]  H/W  >` covers the ARRANGE button of a player character's
-inventory and bag windows (`AddScreenControls("inventory" / "bag", "ArrangeButton", ...)`); a press sends the mod's `StackSortArrange`, a paused
+Port of *StackSort* (workshop 3813810734). The original's strip `<  StackSort [n]  H/W  >` sits below a player character's
+inventory and bag windows (`AddScreenControls("inventory" / "bag", "Root", ...)`); a press sends the mod's `StackSortArrange`, a paused
 command (`IPausedCommand`) that its `StackSortSystem` (`IPausedCommandHandler`) runs through StackSort's cycle (between ticks while paused too):
 split stacks merged (*Merge stacks*), then the original's search lays the grid out and the best *Layouts in the cycle* (5) are offered, one
 per target (rows kept free at the bottom for Height, columns at the right for Width).
 
 - **Strip**: *StackSort [n]* applies the best layout and further presses cycle forward (`n` the shown layout); `<` and `>` step back and forward;
   *H/W* switches the goal and sorts again; a right click on *StackSort [n]* (`UiPointerEvents.Buttons`) restores the layout before the first press, as
-  the original's. The strip's root takes the pointer, so a press between its buttons does not reach the covered ARRANGE (**Unknown** in game). A notice shows `StackSort [N] H`. A cycle ends when the grid changes by other means. No fit: vanilla
+  the original's. The inventory footer keeps ARRANGE accessible and reserves space for Transmog. A notice shows `StackSort [N] H`. A cycle ends when the grid changes by other means. No fit: vanilla
   arrange. Every other arrange (`IInventoryArrangeFilter` on `StackSortSystem`: a machine's, container's or trade stock's ARRANGE,
   making room for a held item, the stock grid being built) gets the best layout for the *Width goal* setting, with *Merge stacks* through
   the engine's merge first (`InventoryArrangement.MergeFirst`); a character window's ARRANGE is left to the strip. No Harmony or reflection.

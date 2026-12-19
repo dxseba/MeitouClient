@@ -31,6 +31,12 @@ public sealed class ElementalEnchantmentMod : IMod, IModDataPhase
 
         var window = new EnchantWindow(context, Settings);
         context.AddUi(window);
+        context.MeitouUi.AddUtilityPill("enchant", 40, (hud, canvas, area) =>
+        {
+            if (Settings.Enabled && hud.Lead is { IsPlayer: true } lead
+                && canvas.Button("enchant", area, "Enchant", tooltip: "Choose an element for the selected character"))
+                window.Open(lead.Id);
+        });
         context.AddUi(new ElementMenu(window));
         var aura = new WeaponAura(context, Settings);
         context.AddFrame(aura.Frame);

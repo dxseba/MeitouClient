@@ -20,6 +20,32 @@ public sealed class SpeedMenuMod : IMod
         context.AddSystem("speeds", _ => Speeds = new SpeedSystem(), SystemAnchor.End);
         context.AddFrame(SpeedRows.Frame);
         context.AddUi(new SpeedMenuUi(DiamondImage(context.Folder)));
+        const string id = "speeds";
+        context.MeitouUi.AddUtilityPill(id, 30, (_, canvas, area) =>
+        {
+            bool open = context.Interface.IsWindowOpen(id);
+            if (!canvas.Button(id, area, "Speeds", open, tooltip: "Selected character speeds")) return;
+            if (open) context.Interface.CloseWindow(id);
+            else context.Interface.OpenWindow(id);
+        });
+        // The panel registry stores the full screen name. ModInterface qualifies the local id.
+        context.MeitouUi.AddPanel($"mod:{context.Id}:{id}", new("Selected character speeds", 350, 290), (hud, canvas, area) =>
+        {
+            if (SpeedRows.Rows is not { Count: > 0 } rows)
+            {
+                canvas.Text("Select characters to compare speeds.", area.X + 8, area.Y + 8);
+                return;
+            }
+            float row = 28 * hud.Scale;
+            float offset = canvas.BeginScrollWell("list", area, rows.Count * row);
+            for (int i = 0; i < rows.Count; i++)
+            {
+                float y = area.Y + i * row - offset;
+                if (y + row <= area.Y || y >= area.Y + area.Height) continue;
+                canvas.KeyValue(new(area.X + 6, y, area.Width - 24, row), rows[i].Name, rows[i].Speeds);
+            }
+            canvas.EndScrollWell();
+        });
         context.Log("Speed menu initialized");
     }
 

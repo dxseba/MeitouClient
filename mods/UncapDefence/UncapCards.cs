@@ -89,9 +89,11 @@ sealed class UncapCards(ModSettingsGroup group) : IUiExtension
         if (s.Hidden) return root;
 
         var view = frame.Viewport;
-        float scale = Math.Clamp(Math.Min(view.Width / 1920f, view.Height / 1080f), 1, 3);
+        float scale = Math.Clamp(Math.Min(view.Width / 1920f, view.Height / 1080f), 0.8f, 3);
         float width = (int)(scale * CardWidth + 0.5f), height = (int)(scale * CardHeight + 0.5f), gap = (int)(scale * CardGap + 0.5f);
         float left = (int)(view.Width * LeftMargin), top = (int)(view.Height * TopMargin);
+        // Keep the pause banner, tutorial list and minimap clear at 720p.
+        if (view.Width >= 1180) left = Math.Clamp(view.Width * .5f - 150 * scale - width, 0, view.Width - width);
         string[] texts = [ModeText(s), ScaleText(s), CeilingText(s), KeyText(s), s.InChinese ? "English" : "中文", ReadoutText(s)];
         string[] actions = [_mode, _scale, _ceiling, _rebind, _language, ""];
         for (int i = 0; i < texts.Length; i++)

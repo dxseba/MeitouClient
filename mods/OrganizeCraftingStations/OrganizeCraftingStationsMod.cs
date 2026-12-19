@@ -22,6 +22,7 @@ public sealed class OrganizeCraftingStationsMod : IMod
 
         context.AddFrame(_ => bar.Frame());
         context.AddUi(bar);
+        NativeResearch.Install(context);
         context.Log("Organize the Crafting Stations initialized");
     }
 }

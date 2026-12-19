@@ -6,10 +6,7 @@ using Meitou.Simulation;
 namespace Meitou.StackSort;
 
 /// <summary>
-/// The original's button strip <c>&lt;  StackSort [n]  H/W  &gt;</c> over a player character's inventory or bag window's ARRANGE
-/// (<c>UiRegistration.AddScreenControls(kind, "ArrangeButton", Above, ...)</c>, its root moved down by the button's height): the original's
-/// widths and gaps, centred on ARRANGE, the character's own window shifted by <c>body_x_offset</c>. The strip covers ARRANGE, as the original
-/// hides it (the root takes the pointer, so a press in a gap between buttons does not reach ARRANGE); with StackSort off nothing is drawn and ARRANGE is the game's.
+/// Keep the sort strip below the window, clear of ARRANGE and adjacent mod buttons.
 /// </summary>
 sealed class StackSortUi(StripGeometry strip) : IUiExtension
 {
@@ -39,8 +36,8 @@ sealed class StackSortUi(StripGeometry strip) : IUiExtension
     {
         _button = registration.RegisterStyle("button", new() { Skin = "Kenshi_Button1Skin", TextAlign = "Center" });
         _press = registration.RegisterAction("press", Press);
-        registration.AddScreenControls(Inventory, "ArrangeButton", UiAnchorPlacement.Above, c => Build(c, bag: false));
-        registration.AddScreenControls(Bag, "ArrangeButton", UiAnchorPlacement.Above, c => Build(c, bag: true));
+        registration.AddScreenControls(Inventory, "Root", UiAnchorPlacement.Below, c => Build(c, bag: false));
+        registration.AddScreenControls(Bag, "Root", UiAnchorPlacement.Below, c => Build(c, bag: true));
     }
 
     /// <summary>
@@ -56,19 +53,24 @@ sealed class StackSortUi(StripGeometry strip) : IUiExtension
         _tick = () => context.Tick;
         if (Precompute.WantsStep((owner.Id, bag), context.Tick, now)) context.Enqueue(new StackSortWatch { Tick = context.Tick });
 
-        float offset = bag ? 0 : strip.BodyOffset;
+        // Leave the right end of the inventory footer free for Character Inspector and Transmog.
+        float available = bag ? context.Anchor.Width : Math.Max(1, context.Anchor.Width - 160);
+        float ratio = Math.Min(1, available / strip.Width);
+        float margin = (available - strip.Width * ratio) / 2;
+        float top = context.Anchor.Y + context.Anchor.Height + 26 > context.Frame.Viewport.Height ? -context.Anchor.Height - 26 : 2;
+        float offset = bag ? 0 : Math.Clamp(strip.BodyOffset, -margin, margin);
         var root = new UiNode("stacksort")
         {
-            Placement = new(strip.Width, UiLength.Fill, Left: (context.Anchor.Width - strip.Width) / 2 + offset, Top: new UiLength(0, 1)),
-            Flow = UiFlow.Row, Gap = strip.Gap,
+            Placement = new(strip.Width * ratio, 24, Left: margin + offset, Top: top),
+            Flow = UiFlow.Row, Gap = strip.Gap * ratio,
         };
         var original = StackSortMod.Original;
         int shown = LayoutCycle.Shown.TryGetValue((owner.Id, bag), out int n) ? n : 1;
-        root.Children.Add(Button("back", "<", strip.Arrow, Argument(ArrangeMode.Previous, owner.Id, bag)));
-        root.Children.Add(Button("sort", original.SortCaption(shown), strip.Sort, Argument(ArrangeMode.Next, owner.Id, bag, sort: true),
+        root.Children.Add(Button("back", "<", strip.Arrow * ratio, Argument(ArrangeMode.Previous, owner.Id, bag)));
+        root.Children.Add(Button("sort", original.SortCaption(shown), strip.Sort * ratio, Argument(ArrangeMode.Next, owner.Id, bag, sort: true),
             UiPointerEvents.Buttons));
-        root.Children.Add(Button("dim", original.GoalCaption(LayoutCycle.Current), strip.Dim, Argument(ArrangeMode.SwitchGoal, owner.Id, bag)));
-        root.Children.Add(Button("next", ">", strip.Arrow, Argument(ArrangeMode.Next, owner.Id, bag)));
+        root.Children.Add(Button("dim", original.GoalCaption(LayoutCycle.Current), strip.Dim * ratio, Argument(ArrangeMode.SwitchGoal, owner.Id, bag)));
+        root.Children.Add(Button("next", ">", strip.Arrow * ratio, Argument(ArrangeMode.Next, owner.Id, bag)));
         return root;
     }
 

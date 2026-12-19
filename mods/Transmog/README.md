@@ -3,7 +3,7 @@
 Port of GHOST's *GHOSTs Transmog* (Workshop 3841482484, RE_Kenshi plugin `Transmog.dll` 0.8.0), from its DLL (Ghidra decompile), its
 `locales/*.json` and its Workshop description. The original is a required item: its texts and icon are read from it at runtime.
 
-- **Workbench** (`UiSlots.Overlay` window; opened by a button left of ARRANGE in a player character's inventory, `AddScreenControls`, the
+- **Workbench** (`UiSlots.Overlay` window; opened by a button below the window in a player character's inventory, `AddScreenControls`, the
   original's `ghosts_transmog_icon.png` when installed): Transmog on/off (and Weapon transmog on/off with *Enable independent weapon
   transmog*), the slots Head, Shirt, Armor, Pants, Boots, Belt, Backpack, the four limbs and Inventory weapon 1 and 2, a slot's appearances
   (up to 32; a limb or weapon slot has one), Clear slot, Copy equipped gear, Clear all gear, Copy to selected characters (the outfit sent to
@@ -54,7 +54,7 @@ Port of GHOST's *GHOSTs Transmog* (Workshop 3841482484, RE_Kenshi plugin `Transm
 
 ## Port choices
 
-- The button sits left of ARRANGE (the original's: the inventory's top-left corner); text-only without the original.
+- The inventory footer reserves its right side for Transmog. Without the original icon it uses a text button.
 - Unset limb slots keep the real limbs whatever *Only replace configured equipment slots* says.
 - Skinned gear other than head pieces (shirts, armour, bags, limbs) is offset in the character's frame, as it bends with several bones.
 - A head piece moved onto the head bone ignores the head bone's body-shape scale.

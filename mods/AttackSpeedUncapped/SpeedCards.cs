@@ -87,9 +87,11 @@ sealed class SpeedCards(ModSettingsGroup group) : IUiExtension
         if (settings.Hidden) return root;
 
         var view = frame.Viewport;
-        float scale = Math.Clamp(Math.Min(view.Width / 1920f, view.Height / 1080f), 1, 3);
+        float scale = Math.Clamp(Math.Min(view.Width / 1920f, view.Height / 1080f), 0.8f, 3);
         float width = (int)(scale * CardWidth + 0.5f), height = (int)(scale * CardHeight + 0.5f), gap = (int)(scale * CardGap + 0.5f);
         float left = (int)((view.Width - width) / 2), top = (int)(view.Height * TopMargin);
+        // Keep the pause banner, tutorial list and minimap clear at 720p.
+        if (view.Width >= 1180) left = Math.Clamp(view.Width * .5f + 150 * scale, 0, view.Width - width);
         string[] texts = [AttackText(settings), BlockText(settings), settings.InChinese ? "English" : "中文", KeyText(settings)];
         string[] actions = [_attack, _block, _language, _rebind];
         for (int i = 0; i < texts.Length; i++)

@@ -108,7 +108,7 @@ public sealed partial class JobWindow
         float width = Math.Min(1000, (view.Width - 32) / scale), height = Math.Min(660, (view.Height - 150) / scale);
         var window = new UiNode("jm-window")
         {
-            Placement = new(width * scale, height * scale, Left: (view.Width - width * scale) / 2, Top: 80), Style = _styles!.Panel,
+            Placement = new(width * scale, height * scale, Left: Math.Min(view.Width - width * scale - 8, Math.Max(172, (view.Width - width * scale) / 2)), Top: Math.Max(0, (view.Height - height * scale) / 2)), Style = _styles!.Panel,
             Flow = UiFlow.Column, Padding = 8 * scale, Gap = UiKit.S(UiKit.Gap),
         };
 

@@ -34,6 +34,10 @@ public sealed class CityBuilderMod : IMod
 
         var window = new CityWindow(context, Settings, new CityNames(catalog, context.Tr));
         context.AddUi(window);
+        context.MeitouUi.AddUtilityPill("city", 10, (_, canvas, area) =>
+        {
+            if (canvas.Button("settlement", area, "City", tooltip: "Settlement management")) window.Toggle();
+        });
         context.AddFrame(window.Frame);
         context.AddKeyAction("settlement", "Settlement window", _ => window.Toggle(),
             Binding.Of(Key.H).With(KeyModifiers.Ctrl | KeyModifiers.Shift));

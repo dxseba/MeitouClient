@@ -9,10 +9,7 @@ the texts are English; shutori's original item is used for the pictures if only 
 The marks below are about the original's facts. **Observed** in game (Meitou 0.26.0, new game, 1280 x 960): STATS opens the window over the
 inventory; the overview, the silhouette's colours and hover, and a part's view with its armour and Back work.
 
-- **STATS button.** In a character's inventory window, 4 px under LIMBS, same size, caption "STATS". When it would not fit above `lbWeapon1`
-  (vanilla layout: it does not), LIMBS is packed under OPEN BAG at the short height (LIMBS's, at most OPEN BAG's and 28 px, at most half the room to
-  the next widget, at least 12 px) and STATS goes under it. Pressing it again for the same character closes the window. **Verified** (source); the
-  original found the next widget among LIMBS's siblings, the port uses `lbWeapon1` (the vanilla one).
+- **STATS button.** Opens or closes the inspector from the inventory footer between StackSort and Transmog.
 - **Protection model.** Per anatomy part, each worn piece with coverage of it adds cut, blunt and pierce times that coverage (a defence above 1.5
   counts as a percentage, so pierce's flat amount reads as one); totals are the parts' average. Mitigation = the average of the three, each capped
   to 0-100%. **Verified** (source).

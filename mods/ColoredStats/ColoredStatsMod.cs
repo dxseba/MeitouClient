@@ -12,6 +12,7 @@ public sealed class ColoredStatsMod : IMod
 {
     public void Initialize(ModContext context)
     {
+        NativeStats.Install(context);
         context.AddUi(new StatColours());
         context.Log("ColoredStats initialized");
     }

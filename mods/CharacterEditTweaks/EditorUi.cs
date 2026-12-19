@@ -13,7 +13,7 @@ namespace Meitou.CharacterEditTweaks;
 /// the name panel, shown until CAMERA hides it; in play, Cancel on the right half of CONFIRM. Ctrl+Z undoes and Ctrl+Shift+Z redoes while the
 /// editor is open.
 /// </summary>
-sealed class EditorUi(Func<string, string> tr) : IUiExtension
+sealed partial class EditorUi(Func<string, string> tr) : IUiExtension
 {
     const string Screen = "editor";
 

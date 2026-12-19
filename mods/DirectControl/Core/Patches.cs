@@ -36,6 +36,8 @@ static class Patches
         Patch(context, "Meitou.Game.Host.WorldSync.InteriorView", "UpdateInteriorView", postfix: nameof(InteriorPostfix));
         if (actionScheme)
         {
+            foreach (string dock in new[] { "SquadDock", "CommandDock" })
+                Patch(context, "Meitou.Game.Ui.Hud." + dock, "Draw", nameof(ControlOverlay.ShowDock), owner: typeof(ControlOverlay));
             Patch(context, "Meitou.Game.Host.GameLoop", "PointerDown", nameof(PointerDownPrefix));
             Patch(context, "Meitou.Game.Host.GameLoop", "PointerUp", nameof(PointerUpPrefix));
         }

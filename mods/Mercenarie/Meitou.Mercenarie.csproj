@@ -13,4 +13,7 @@
   <ItemGroup>
     <None Update="meitou.json;README.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../Shared/OverviewOverlay.cs" Link="OverviewOverlay.cs" />
+  </ItemGroup>
 </Project>

@@ -35,6 +35,8 @@ public sealed class MapMarkersMod : IMod
         MapState.RestoreEditor();
         context.AddSystem("markers", _ => Running = new MarkerBook(context.Log), SystemAnchor.End);
         context.AddUi(new MapUi());
+        context.MeitouUi.AddOverviewTabButton(MeitouOverviewTab.Map, "markers", "Markers",
+            _ => MapState.Active, _ => MapState.Toggle(), "Show or hide saved Map Markers", isVisible: _ => Settings.Enabled);
         context.AddFrame(frame => MapState.Pointer = frame.Pointer);
         context.AddSaveWritten(folder => Running?.WriteFile(folder));
         var chord = KeyModifiers.Ctrl | KeyModifiers.Alt;

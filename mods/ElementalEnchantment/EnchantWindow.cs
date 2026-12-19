@@ -18,6 +18,7 @@ sealed class EnchantWindow(ModContext context, EnchantSettings settings) : IUiEx
 
     /// <summary>The panel beside the stats window is shown (the original's shared flag, open at first).</summary>
     volatile bool _shown = true;
+    bool _explicit;
 
     /// <summary>The panel's view: the secondary's effect instead of the main's.</summary>
     volatile bool _subView;
@@ -46,7 +47,7 @@ sealed class EnchantWindow(ModContext context, EnchantSettings settings) : IUiEx
         _art = new OriginalArt(context);
         _panel = new EnchantPanel(settings, _art, Keys(registration));
         _enchant = registration.RegisterStyle("enchant", Button(new(.4f, .38f, .357f, 1)));
-        _enchantAction = registration.RegisterAction("enchant", _ => _shown = !_shown);
+        _enchantAction = registration.RegisterAction("enchant", _ => { _shown = !_shown; _explicit = true; });
         registration.Contribute(UiSlots.Overlay, BuildAlone, order: 62);
         registration.AddScreenControls("stats", "Root", UiAnchorPlacement.Inside, EnchantButton);
         registration.AddScreenControls("stats", "Root", UiAnchorPlacement.Right, BuildBeside);
@@ -110,8 +111,13 @@ sealed class EnchantWindow(ModContext context, EnchantSettings settings) : IUiEx
     {
         if (!settings.Enabled || !_shown || _panel is null || Shown(screen) is not ({ } id, { } view)) return null;
 
-        (_besideFor, _besideAt) = (id, Environment.TickCount64);
         float s = _panel.Scale, right = screen.Anchor.X + screen.Anchor.Width;
+        if (!_explicit && right + (12 + EnchantPanel.Width) * s > screen.Frame.Viewport.Width)
+        {
+            _shown = false;
+            return null;
+        }
+        (_besideFor, _besideAt) = (id, Environment.TickCount64);
         float left = Math.Min(12 * s + _moved.X, screen.Frame.Viewport.Width - right - EnchantPanel.Width * s);
         return _panel.Build(id, view, _subView, left, 10 * s + _moved.Y, Beside);
     }

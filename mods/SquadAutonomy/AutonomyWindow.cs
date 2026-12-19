@@ -68,6 +68,7 @@ sealed partial class AutonomyWindow(ModContext context, PackageList packages) : 
     /// Whether the window is open.
     /// </summary>
     bool _open;
+    internal void Show() => _open = true;
 
     /// <summary>
     /// The shown squad's index and the picker's page.
@@ -136,7 +137,7 @@ sealed partial class AutonomyWindow(ModContext context, PackageList packages) : 
     {
         _clicks.Clear();
         var root = new UiNode("aut") { Placement = UiPlacement.Fill, Pickable = false };
-        if (SquadAutonomyMod.Settings.ShowButton) root.Children.Add(AutButton(frame.Viewport));
+        if (SquadAutonomyMod.Settings.ShowButton) root.Children.Add(AutButton(frame));
 
         if (_open && SquadAutonomyMod.Running?.View is { } view)
         {
@@ -152,14 +153,17 @@ sealed partial class AutonomyWindow(ModContext context, PackageList packages) : 
     /// The original's AUT button on the main bar: placed and sized by its settings as shares of the screen, its caption at the font size; it can
     /// be dragged while its position is not locked.
     /// </summary>
-    UiNode AutButton(UiRect viewport)
+    UiNode AutButton(UiFrameContext frame)
     {
+        var viewport = frame.Viewport;
         var s = SquadAutonomyMod.Settings;
         float scale = Math.Clamp(s.BtnFontSize * viewport.Height / 1080 / FontPx, 0.1f, UiHost.MaxTextScale);
+        // Keep custom positions. The Faithful default falls under the Meitou command dock.
+        var (left, top) = ButtonPosition(frame);
         return new("aut-toggle", UiNodeKind.Button)
         {
-            Placement = new(s.BtnWidth / 100 * viewport.Width, s.BtnHeight / 100 * viewport.Height, Left: s.BtnLeft * viewport.Width,
-                Top: s.BtnTop * viewport.Height),
+            Placement = new(s.BtnWidth / 100 * viewport.Width, s.BtnHeight / 100 * viewport.Height, Left: left * viewport.Width,
+                Top: top * viewport.Height),
             Text = "AUT", Style = _autStyle, Action = _autAction, Pointer = UiPointerEvents.Drag | UiPointerEvents.Release, TextScale = scale,
         };
     }
@@ -176,6 +180,13 @@ sealed partial class AutonomyWindow(ModContext context, PackageList packages) : 
         else if (c.Kind == UiEventKind.Release && !_dragged) _open = !_open;
     }
 
+    static (float Left, float Top) ButtonPosition(UiFrameContext frame)
+    {
+        var s = SquadAutonomyMod.Settings;
+        return frame.Mode == UiMode.Meitou && s.BtnLeft == 0.69f && s.BtnTop == 0.788f
+            ? (0.95f, 0.55f) : (s.BtnLeft, s.BtnTop);
+    }
+
     /// <summary>
     /// Moves the AUT button by the drag's step, kept on the screen.
     /// </summary>
@@ -184,8 +195,9 @@ sealed partial class AutonomyWindow(ModContext context, PackageList packages) : 
         _dragged = true;
         var s = SquadAutonomyMod.Settings;
         var viewport = c.Frame.Viewport;
-        float left = Math.Clamp(s.BtnLeft + c.Delta.X / viewport.Width, 0, 1);
-        float top = Math.Clamp(s.BtnTop + c.Delta.Y / viewport.Height, 0, 1);
+        var origin = ButtonPosition(c.Frame);
+        float left = Math.Clamp(origin.Left + c.Delta.X / viewport.Width, 0, 1);
+        float top = Math.Clamp(origin.Top + c.Delta.Y / viewport.Height, 0, 1);
         if (SquadAutonomyMod.SettingsGroup is not { } group)
         {
             (s.BtnLeft, s.BtnTop) = (left, top);

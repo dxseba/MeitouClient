@@ -32,7 +32,9 @@ public sealed class QuickStartSelectMod : IMod
         if (settings.Debug) LogStarts(context, starts);
         if (starts.Count == 0) context.Log("the game has no starts, keeping its own window");
 
-        context.AddUi(new StartWindow(settings, group, starts, context.Tr));
+        var window = new StartWindow(settings, group, starts, context.Tr);
+        context.AddUi(window);
+        window.InstallNative(context);
     }
 
     /// <summary>The original's catalogues (quick_start_select.mo), from this folder or the installed original's.</summary>

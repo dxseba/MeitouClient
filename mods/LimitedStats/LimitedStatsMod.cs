@@ -37,6 +37,7 @@ public sealed class LimitedStatsMod : IMod
         context.AddSystem("cap", _ => NewSystem(settings, config, builder, board, purpose), SystemAnchor.End);
         context.AddUi(new CapPanelLines(settings, board));
         context.AddUi(new StatsWindowOverrides(board, gui));
+        NativeCaps.Install(context, board, gui);
         context.Log("Limited Stats initialized");
     }
 

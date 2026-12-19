@@ -25,6 +25,11 @@ public sealed class JobManagementMod : IMod
             context.Interface.HoldPause, new StationIcons(original), context.Log, context.Tr);
         Hooks.Install(context);
         context.AddUi(Window);
+        context.MeitouUi.AddUtilityPill("jobs", 20, (_, canvas, area) =>
+        {
+            if (Settings.Enabled && Settings.ShowButton && canvas.Button("manage", area, "Manage", tooltip: "Manage squad jobs and stations"))
+                Window.Toggle();
+        });
         context.Log("Job Management initialized");
     }
 }

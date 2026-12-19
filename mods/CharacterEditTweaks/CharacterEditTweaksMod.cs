@@ -19,7 +19,9 @@ public sealed class CharacterEditTweaksMod : IMod
         Safely(context, "undo and redo", DraftPatches.Install);
         Safely(context, "the editor camera", CameraPatches.Install);
         Safely(context, "the physique sliders", PhysiqueSliders.Install);
-        context.AddUi(new EditorUi(context.Tr));
+        var ui = new EditorUi(context.Tr);
+        context.AddUi(ui);
+        Safely(context, "native editor controls", ui.InstallNative);
         context.Log("Character Edit Tweaks initialized");
     }
 

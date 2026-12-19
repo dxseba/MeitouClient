@@ -97,6 +97,7 @@ public sealed class NitoryuMod : IMod, IModDataPhase, INitoryuApi, IModDependent
         context.AddUi(new StatsPane(session, skill));
         var marks = new Marks(session, context.Folder);
         context.AddUi(marks);
+        context.MeitouUi.AddPortraitOverlay(marks.NativePortrait);
         context.AddFrame(marks.Frame);
         context.AddFrame(StatsPanels.Frame);
         context.AddUi(new InventoryButtons(session, context.Folder));

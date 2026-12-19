@@ -35,6 +35,8 @@ sealed class ControlOverlay(string id) : IUiExtension
 
     static readonly UiWidgetOverride Hidden = new() { Visible = false };
 
+    internal static bool ShowDock() => Focus() is null;
+
     static UiWidgetOverride? Focus() =>
         Pilot.Current is { On: true, LookActive: true, Settings: { Classic: false, CombatFocusHud: true } } ? Hidden : null;
 
