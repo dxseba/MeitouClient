@@ -114,12 +114,12 @@ internal sealed class CityWindow(ModContext context, CitySettings settings, City
 
         if (place.State == PlaceState.Offer)
         {
-            return [new UiBuildingAction(context.Tr("Sell â€” ") + Cats(place.Price), null, () => Sell(site)),
+            return [new UiBuildingAction(context.Tr("Sell — ") + Cats(place.Price), null, () => Sell(site)),
                 new UiBuildingAction("Refuse", null, () => Refuse(site))];
         }
 
         if (place.Kind == CityKind.GuardPost && place.Guards + place.Pending < place.Capacity)
-            return [new UiBuildingAction(context.Tr("Hire a guard â€” ") + Cats(settings.HireCost), null, () => HireGuards(site, 1)),
+            return [new UiBuildingAction(context.Tr("Hire a guard — ") + Cats(settings.HireCost), null, () => HireGuards(site, 1)),
                 new UiBuildingAction("Settlement", null, () => _open = true)];
 
         return [new UiBuildingAction("Settlement", null, () => _open = true)];
@@ -214,15 +214,15 @@ internal sealed class CityWindow(ModContext context, CitySettings settings, City
             (CityKind.TradeHouse, PlaceState.Waiting) => [T("[waiting] ") + T("Waiting for a trader") + hours, T("Future shop: ") + shop],
             (CityKind.TradeHouse, PlaceState.Offer) => [T("[offer] ") + T("A trader wants to buy the building"),
                 T("Offers ") + Cats(p.Price) + T(" for the building to run a \"") + shop + "\"."],
-            (CityKind.TradeHouse, _) => [T("[open] ") + T("Sold, the shop is open"), T("Shop: ") + shop + " Â· " + T("Trader: ") + p.People,
+            (CityKind.TradeHouse, _) => [T("[open] ") + T("Sold, the shop is open"), T("Shop: ") + shop + " · " + T("Trader: ") + p.People,
                 T("Tax: ") + Cats((long)(p.Price * settings.TaxPercentPerDay / 100.0 + 0.5)) + T(" a day, received so far: ") + Cats(p.Income)],
             (CityKind.GuardPost, _) => [T("Guards: ") + p.Guards.ToString(CultureInfo.InvariantCulture) + " / "
                 + p.Capacity.ToString(CultureInfo.InvariantCulture)
                 + (p.Pending > 0 ? T("  (+") + p.Pending.ToString(CultureInfo.InvariantCulture) + T(" on their way)") : ""),
                 T("Hiring: ") + Cats(settings.HireCost) + T(" per guard")],
-            (CityKind.Tavern, PlaceState.Open) => [T("The tavern is open") + " Â· " + T("Innkeeper: ") + p.People,
-                T("Beds: ") + p.Beds.ToString(CultureInfo.InvariantCulture) + T(" Â· seats: ") + p.Seats.ToString(CultureInfo.InvariantCulture)
-                + " Â· " + T("Guests last night: ") + p.LastGuests.ToString(CultureInfo.InvariantCulture),
+            (CityKind.Tavern, PlaceState.Open) => [T("The tavern is open") + " · " + T("Innkeeper: ") + p.People,
+                T("Beds: ") + p.Beds.ToString(CultureInfo.InvariantCulture) + T(" · seats: ") + p.Seats.ToString(CultureInfo.InvariantCulture)
+                + " · " + T("Guests last night: ") + p.LastGuests.ToString(CultureInfo.InvariantCulture),
                 T("Your share so far: ") + Cats(p.Income)],
             _ => [T("Waiting for an innkeeper") + hours],
         };
@@ -233,13 +233,13 @@ internal sealed class CityWindow(ModContext context, CitySettings settings, City
         var list = new List<UiNode>();
         if (p.State == PlaceState.Offer)
         {
-            list.Add(Button($"city-sell-{p.Site}", context.Tr("Sell â€” ") + Cats(p.Price), a.Sell, p.Site, s.Button, 200));
+            list.Add(Button($"city-sell-{p.Site}", context.Tr("Sell — ") + Cats(p.Price), a.Sell, p.Site, s.Button, 200));
             list.Add(Button($"city-refuse-{p.Site}", "Refuse", a.Refuse, p.Site, s.Button, 120));
         }
         else if (p.Kind == CityKind.GuardPost)
         {
             bool room = p.Guards + p.Pending < p.Capacity;
-            string hire = context.Tr("Hire a guard â€” ") + Cats(settings.HireCost);
+            string hire = context.Tr("Hire a guard — ") + Cats(settings.HireCost);
             list.Add(Button($"city-hire-{p.Site}", hire, a.Hire, p.Site + "|1", s.Button, 220, room));
             list.Add(Button($"city-full-{p.Site}", "Hire to full", a.Hire, p.Site + "|0", s.Button, 140, room));
         }

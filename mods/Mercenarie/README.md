@@ -153,3 +153,7 @@ required item: its `.mod` carries the clients, caravans, scientists, wanted grou
   **Observed** at 1280 × 720 with accelerated scenarios. All five contract types paid out. A discount improves reputation only on acceptance. **Unknown** board zoom and drag.
 
 **Verified** in 0.28.1. The accepting character persists across loads by lasting id. Older contracts without a guide fall back to a living player. The bounty marker follows the tagged group until reporting. History records the actual payment after reward scaling.
+
+## Meitou 0.39.1
+
+Anchor the bench press pose to the bench and turn off terrain foot placement for its lifting clips. Display stored weapons on selected three-slot racks and use fill meshes for ore hoppers, material pallets and plate racks. Other furniture types and moving barbell parts are not covered.

@@ -28,6 +28,8 @@ public sealed class MercenarieMod : IMod
         if (!GuildSystem.EstateAvailable) context.Log("FixtureRegistry members not found: leases are off (the port needs an update)");
 
         ArticulatedRigs.Install(context);
+        BenchPress.Install(context);
+        StorageDisplays.Install(context);
         GuildWindow.InstallNativeRoutes(context);
         context.Log("The Mercenarie initialized");
     }

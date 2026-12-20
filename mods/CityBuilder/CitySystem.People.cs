@@ -303,6 +303,11 @@ internal sealed partial class CitySystem
         foreach (var squad in SquadsOf(world, site, role))
         {
             squad.ModTags.Remove(_modId);
+            // A replacement trader brings fresh stock. The outgoing trader takes
+            // their stock away, otherwise EndShop drops the overflow on the floor.
+            // Never touch building storage, other mods' shops or a demolition.
+            if (role == "shop" && squad.ShopOwner == _modId && squad.Shop is { Containers.Count: 0 } shop)
+                shop.Stock.Items.Clear();
             if (squad.Shop is not null) _enqueue(new SetSquadShop(squad.Id, false, Owner: _modId) { Tick = world.Tick + 1 });
             foreach (var member in squad.Members.ToList())
             {

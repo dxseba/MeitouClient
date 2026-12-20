@@ -58,6 +58,7 @@ sealed partial class GuildSystem(ModContext context, GuildSettings settings, Pop
     bool _tagsSynced;
     readonly Dictionary<string, bool> _barTemplates = new(StringComparer.Ordinal);
 
+    internal readonly StorageDisplays Displays = new();
     internal static volatile GuildSystem? Running;
     internal volatile GuildView? View;
 
@@ -91,6 +92,7 @@ sealed partial class GuildSystem(ModContext context, GuildSettings settings, Pop
     public void SlowWorld(World world)
     {
         if (!world.Beat(20, 7)) return;
+        Displays.Capture(world);
 
         foreach (var c in _state.Active.ToList()) Watch(world, c);
         HouseClients(world);

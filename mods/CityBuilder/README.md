@@ -21,7 +21,7 @@ here.
 - **Residents** work at the settlement's machines (the engine's town work of their package, "working mines and farms") in the working hours
   (`[Residents]`), and not outside them or with Work off.
 - **Tidy** (`[Tidy]`): idle people of the player's own squads carry items lying in the settlement into its storages.
-- **Furniture and signs**: a new CITY building is furnished from `layouts.txt` (interior and exterior layouts of the vanilla building it copies). New indoor pieces use the floor at each piece’s position.
+- **Furniture and signs**: a new CITY building is furnished from `layouts.txt` (interior and exterior layouts of the vanilla building it copies). New indoor pieces use the floor at each piece's position.
 - **Window**: the CITY button above the bottom panel's shortcuts, key Ctrl+Shift+H ("Settlement window" on the Controls page), the town
   panel's Settlement line, or a selected CITY building's panel button (Sell/Refuse while an offer waits, Hire a guard on a post). Escape closes it.
 - **Settings**: City.ini's keys under Mod settings; the installed original's City.ini gives the defaults. Texts follow the game language:
@@ -91,3 +91,7 @@ here.
 ## Harmony
 
 None: every part ported runs on the code-mod API.
+
+## Meitou 0.39.1
+
+When replacing an active shop, the outgoing vendor takes the remaining trade stock. Existing drops and storage containers are untouched. Fix corrupted punctuation in the settlement panel.
