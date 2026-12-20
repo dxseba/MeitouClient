@@ -7,7 +7,7 @@ namespace Meitou.CityBuilder;
 /// <summary>
 /// Furniture and signs (City.dll's furnishing): a CITY building gets the interior layout of the vanilla building it copies, named by its people's
 /// template's <c>layout interior</c> (a guard post the twin's Barracks), and the sign of its <c>layout exterior</c> from layouts.txt, as finished
-/// pieces of the player's faction parented to it. A trade house that changes its shop has its pieces taken down (the selection panel's dismantle,
+/// pieces of the player's faction parented to it. A trade house that changes its shop has its pieces taken down (editor removal without refunds,
 /// <c>DebugRemovePlayerBuilding</c>) and the new shop's placed once they are gone.
 /// </summary>
 internal sealed partial class CitySystem
@@ -31,8 +31,8 @@ internal sealed partial class CitySystem
                 if (inside.Count != 0) break;
             }
         }
-        var plans = Plans(site, inside, outside: false)
-            .Concat(Plans(site, _layouts.Find(building.Vanilla, exterior, exterior: true), outside: true)).ToList();
+        var plans = Plans(world, site, inside, outside: false)
+            .Concat(Plans(world, site, _layouts.Find(building.Vanilla, exterior, exterior: true), outside: true)).ToList();
         if (plans.Count == 0) return;
 
         foreach (var placed in construction.PlaceSites(world, plans, complete: true))
@@ -41,7 +41,7 @@ internal sealed partial class CitySystem
         }
     }
 
-    List<PlannedBuilding> Plans(BuildSite site, IReadOnlyList<LayoutPiece> pieces, bool outside)
+    List<PlannedBuilding> Plans(World world, BuildSite site, IReadOnlyList<LayoutPiece> pieces, bool outside)
     {
         var plans = new List<PlannedBuilding>();
         foreach (var piece in pieces)
@@ -49,7 +49,7 @@ internal sealed partial class CitySystem
             if (_db.Find(piece.Record) is not { Type: FcsRecordType.Building }) continue;
 
             var (at, rotation) = CityLayouts.Place(site.Position, site.Rotation, piece);
-            plans.Add(new PlannedBuilding(piece.Record, at, rotation, outside ? 0 : site.Floor, site.Id, Outside: outside));
+            plans.Add(new PlannedBuilding(piece.Record, at, rotation, outside ? 0 : world.Sight.FloorAt(site.Id, at), site.Id, Outside: outside));
         }
 
         return plans;

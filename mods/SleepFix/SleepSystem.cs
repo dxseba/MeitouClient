@@ -43,6 +43,10 @@ sealed class SleepSystem(SleepSettings settings, PopulationData population, Slee
 
     public void Ready(World world, bool fromSave) => Publish(world, RepairBeds(world));
 
+    static bool Transporting(CharacterCold cold) =>
+        !cold.Carrying.IsNone || !cold.CarriedBy.IsNone ||
+        cold.OrderQueue.Any(o => o.Row is TaskType.PutSomeoneInBed or TaskType.FindBedAndPutIn);
+
     public void SlowWorld(World world)
     {
         if (world.Tick % PassTicks != 0) return;
@@ -55,6 +59,12 @@ sealed class SleepSystem(SleepSettings settings, PopulationData population, Slee
             if (!table.Next[slot].Alive || table.Cold(slot) is not { IsPlayer: true, Medical: { Dead: false } } cold) continue;
 
             var id = table.IdOf(slot);
+            // Never replace a rescue delivery with a personal bed or release order.
+            if (Transporting(cold))
+            {
+                _watches.Remove(id);
+                continue;
+            }
             var watch = _watches.TryGetValue(id, out var w) ? w : _watches[id] = new Watch();
             Step(world, slot, id, cold, watch, seconds, repairBeds);
         }
@@ -92,7 +102,7 @@ sealed class SleepSystem(SleepSettings settings, PopulationData population, Slee
         var medical = cold.Medical!;
         bool hasRepairBed = repairBeds.Any(f => f.Owner == cold.Faction);
         bool healed = !BodyRating.Wounded(BodyRating.Rating(medical, cold.Race, settings, hasRepairBed), settings);
-        bool eligible = cold.CarriedBy.IsNone && !(settings.SkipCombat && cold.InCombat);
+        bool eligible = !Transporting(cold) && !(settings.SkipCombat && cold.InCombat);
         bool unbandaged = settings.WaitForTreatment && BodyRating.UnbandagedCuts(medical, cold.Race);
         bool searched = eligible && !healed && !unbandaged && rules.OwnBedsOnly && rules.ForceBed > 0;
         bool ownBed = searched && world.Fixtures.FindBed(world, slot, population.Relations, f => f.Owner != cold.Faction) is not null;
@@ -119,7 +129,15 @@ sealed class SleepSystem(SleepSettings settings, PopulationData population, Slee
             return;
         }
 
-        if (order is null) watch.Reset();
+        if (order is null)
+        {
+            // The engine can drop a failed walk before our timeout. Avoid immediately
+            // cycling through every other bed in the same inaccessible building.
+            if (watch.Target is { } target && world.Fixtures.Find(target) is { } bed &&
+                !world.Fixtures.Reachable(world, bed, cold.Faction))
+                watch.RetryAfter = world.Tick + (long)MathF.Ceiling(settings.BedReachTimeout / world.TickSeconds);
+            watch.Reset();
+        }
         if (settings.AutoBedOrder && wounded && order is null && MaySend(world, id, cold, watch))
             Send(world, slot, id, cold, watch, repairBeds);
     }
@@ -214,7 +232,7 @@ sealed class SleepSystem(SleepSettings settings, PopulationData population, Slee
     /// </summary>
     bool MaySend(World world, CharacterId id, CharacterCold cold, Watch watch)
     {
-        if (world.Player.Selection.Contains(id)) return false;
+        if (world.Tick < watch.RetryAfter || world.Player.Selection.Contains(id)) return false;
         if (!cold.CarriedBy.IsNone || cold.InSomething != HeldState.None || cold.Medical!.Incapacitated) return false;
         if (settings.SkipCombat && cold.InCombat) return false;
         if (settings.RespectMoveOrder && cold.OrderQueue.Any(o => o.Row == TaskType.MoveCusOrdered)) return false;
@@ -230,7 +248,7 @@ sealed class SleepSystem(SleepSettings settings, PopulationData population, Slee
     void Send(World world, int slot, CharacterId id, CharacterCold cold, Watch watch, IReadOnlyList<Fixture> repairBeds)
     {
         var bed = BodyRating.NeedsRepair(cold.Medical!, cold.Race, settings)
-            ? NearestRepairBed(world, slot, cold, repairBeds)
+            ? NearestRepairBed(world, slot, cold, watch, repairBeds)
             : world.Fixtures.FindBed(world, slot, population.Relations, f => PassedOver(world, cold, watch, f));
         log.Write("beds", () => $"{cold.Name}: bed search found {bed?.Id ?? "no free bed"}");
         if (bed is null) return;
@@ -249,7 +267,7 @@ sealed class SleepSystem(SleepSettings settings, PopulationData population, Slee
     bool PassedOver(World world, CharacterCold cold, Watch watch, Fixture bed)
     {
         if (settings.OwnBedsOnly && bed.Owner != cold.Faction) return true;
-        if (bed.Id == watch.GaveUp) return true;
+        if (bed.Id == watch.GaveUp || !world.Fixtures.Reachable(world, bed, cold.Faction)) return true;
 
         return _watches.Values.Any(w => w != watch && w.Target == bed.Id);
     }
@@ -257,11 +275,11 @@ sealed class SleepSystem(SleepSettings settings, PopulationData population, Slee
     /// <summary>
     /// The nearest free Skeleton Repair Bed of the character's faction.
     /// </summary>
-    static Fixture? NearestRepairBed(World world, int slot, CharacterCold cold, IReadOnlyList<Fixture> repairBeds)
+    Fixture? NearestRepairBed(World world, int slot, CharacterCold cold, Watch watch, IReadOnlyList<Fixture> repairBeds)
     {
         var at = world.Characters.Next[slot].Position;
         return repairBeds
-            .Where(f => f.Owner == cold.Faction && FixtureRegistry.IsFree(world.Characters, f))
+            .Where(f => f.Owner == cold.Faction && FixtureRegistry.IsFree(world.Characters, f) && !PassedOver(world, cold, watch, f))
             .OrderBy(f => System.Numerics.Vector3.DistanceSquared(f.Position, at))
             .FirstOrDefault();
     }
@@ -289,6 +307,7 @@ sealed class SleepSystem(SleepSettings settings, PopulationData population, Slee
         /// The tick of the mod's last bed order to it; -1 for none.
         /// </summary>
         public long LastOrder { get; set; } = -1;
+        public long RetryAfter { get; set; }
 
         /// <summary>
         /// The bed it was last sent to.

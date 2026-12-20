@@ -2,6 +2,7 @@
 
 Port of *SleepFix* (workshop 3787375792). Every second, for each living player character (`SleepSystem`):
 
+- **Rescue** leaves carriers, their passengers and queued bed deliveries alone. Both kinds of bed skip unreachable and reserved fixtures.
 - **Release** a bed order (`OrderQueue` row `UseBed`, whoever gave it) by a move order to where the character is (a sleeper gets up, its
   jobs take it back): once healed when the order was held while wounded (*clearBedOrder*); after *bedReachTimeout* s without lying down (the bed
   is passed over next time); after *stuckRelease* s of a wounded character's rating not rising by 0.005; once, for a robot due for repair lying

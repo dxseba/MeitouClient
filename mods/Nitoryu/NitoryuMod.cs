@@ -26,11 +26,12 @@ public sealed class NitoryuMod : IMod, IModDataPhase, INitoryuApi, IModDependent
         OffHandLook.Grip = OffHandGrip.From(config);
 
         var skill = context.AddSkill(Skill(text, config));
-        context.AddSkill(new ModSkill("nitoryu.path", "Path", SkillColumn.Weapons)
+        context.AddSkill(new ModSkill("nitoryu.path", "Nitoryu Path", skill.Column)
         {
-            Start = 0, Group = "Nitoryu",
+            Start = 0,
             Description = "Current Path for the equipped weapon pair. Rank also depends on effective Dual Wielding.",
-            Training = ["Fight with a supported pair of weapons."]
+            Training = ["Equip two compatible weapons to see this character’s Path.",
+                "60% effective Dual Wielding, plus 10% each of the lower weapon skill, Dexterity, melee attack and melee defence."]
         });
         CombatAccess.Bind(context.Log);
         var pairs = new Pairs(context.Data, context.Population.Combat, config);

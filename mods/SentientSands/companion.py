@@ -35,14 +35,17 @@ def watch_game():
 
 
 if __name__ == "__main__":
-    server = Path(sys.argv[1]).resolve()
+    server = (Path(sys.argv[1]) if len(sys.argv) > 1 else
+              Path(__file__).resolve().parent.parent / "3819590113" / "server").resolve()
+    if not (server / "main.py").is_file():
+        raise SystemExit("Install Sentient Sands Rebirth (3819590113) or pass its server folder to companion.py.")
+    os.chdir(server)
     sys.path.insert(0, str(server))
-    if os.name != "nt":
-        # SSR bundles pure Python fallbacks for Flask, Requests and their dependencies.
-        # Prefer native packages when installed. Never invoke the Windows executable.
-        packages = server / "python" / "Lib" / "site-packages"
-        if packages.is_dir():
-            sys.path.append(str(packages))
+    # Manual launches and Windows installations without the embedded interpreter
+    # can still use the original server's bundled Requests and Flask.
+    packages = server / "python" / "Lib" / "site-packages"
+    if packages.is_dir() and str(packages) not in sys.path:
+        sys.path.append(str(packages))
     if "--managed" in sys.argv:
         threading.Thread(target=watch_game, daemon=True).start()
 

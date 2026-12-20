@@ -85,6 +85,7 @@ records, 139 `nitoryu ...` settings on GLOBAL CONSTANTS, the Pair Training Dummi
   clips give way and its run hold waits 0.3 s of steady running.
 - **Texts**: the original's `lang/en.ini`, then `lang/<code>.ini` (`[General] language`, `auto` the game's), read from the install; a
   non-empty `Nitoryu.ini` `[Stats]` key named as a `stats.*` text without the prefix (`label=`, `rank3_opens=`) replaces it.
+- **Meitou stats** shows Nitoryu Path in the same column as Dual Wielding. Without a supported weapon pair it reads zero.
 - **Stats window** (`[Stats] show`, `group` 1 the end of Weapons, 2 the end of Combat's first block): the line's value is the stored level,
   with the fight's lower value in red (`62 (-3)`). Hovered, its left panel lists what it affects and trains, in a fight now, overload
   (`13%: x0.68`), armour, the Path with the rank (`Ronin (62)`, what Dual Wielding holds the next rank back), the dual speed, the fight's
