@@ -73,6 +73,10 @@ internal static class StockHeadMeshes
         try
         {
             context.Harmony.Patch(findMesh, prefix: Patch(nameof(FindMeshPrefix)));
+            // LEAF can compile CharacterContent.Build before our hook is installed and inline
+            // the FindMesh wrapper. Resolve synthetic paths at the underlying locator too.
+            context.Harmony.Patch(AccessTools.Method(typeof(AssetLocator), nameof(AssetLocator.FindMesh), [typeof(string)]),
+                prefix: Patch(nameof(FindMeshPrefix)));
             context.Harmony.Patch(AccessTools.Method(typeof(CharacterRigs), nameof(CharacterRigs.BodySkeletonName)), prefix: Patch(nameof(BodySkeletonPrefix)));
             context.Harmony.Patch(AccessTools.Method(typeof(CharacterRigs), nameof(CharacterRigs.For), [typeof(CharacterAppearance)]),
                 prefix: Patch(nameof(WoundPoseSourcePrefix)));

@@ -49,6 +49,12 @@ internal static class StockTorsoProxySave
 
     internal static void Install(ModContext context)
     {
+        // Meitou 0.39 renamed the order target resolver without changing its signature.
+        Type[] signature = [typeof(CharacterTable), typeof(Hand)];
+        var resolver = AccessTools.DeclaredMethod(typeof(OrderSave), "FindCharacter", signature)
+            ?? AccessTools.DeclaredMethod(typeof(OrderSave), "Find", signature);
+        if (resolver is null || resolver.ReturnType != typeof(CharacterId) || !resolver.IsStatic)
+            throw new MissingMethodException(typeof(OrderSave).FullName, "FindCharacter or Find(CharacterTable, Hand)");
         var save = AccessTools.Method(typeof(SaveCapture), nameof(SaveCapture.Capture));
         var writer = typeof(SaveCapture).GetMethods(BindingFlags.Static | BindingFlags.NonPublic)
             .Single(method => method.Name == "WriteCharacter" && method.GetParameters().Any(parameter => parameter.ParameterType == typeof(CharacterCold)));
@@ -56,7 +62,7 @@ internal static class StockTorsoProxySave
         context.Harmony.Patch(writer, postfix: Hook(nameof(Written)));
         context.Harmony.Patch(AccessTools.Method(typeof(OrderSave), "Restore"),
             prefix: Hook(nameof(BeforeRestore)), finalizer: Hook(nameof(AfterRestore)));
-        context.Harmony.Patch(AccessTools.Method(typeof(OrderSave), "Find"), prefix: Hook(nameof(ResolveAlias)));
+        context.Harmony.Patch(resolver, prefix: Hook(nameof(ResolveAlias)));
     }
 
     static HarmonyMethod Hook(string name) => new(typeof(StockTorsoProxySave), name);
