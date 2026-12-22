@@ -446,8 +446,16 @@ internal sealed class StockTorsoFragments
             restore = null;
             if (pending.Dormant) { Abandon(display, pending, "saved pose is unavailable"); return; }
             if (LastBody(display.Renderer, pending.Key) is not { World: var at } || !Matrix4x4.Invert(at, out inverse)
-                || drawn[pending.Key] is not { } source || bones.GetValue(source) is not Matrix4x4[] pose
-                || StockTorsoPhysics.BoneWorld(rig, pose, at) is not { } liveBirth)
+                || drawn[pending.Key] is not { } source || bones.GetValue(source) is not Matrix4x4[] pose)
+                return;
+            // Attachment and body physics mods can append bones after the native skeleton.
+            // Keep the original indices and never persist the extra animation channels.
+            if (pose.Length > rig.BoneCount)
+            {
+                if (trace) Console.WriteLine($"Brutality stock torso extended pose {pose.Length} -> {rig.BoneCount}");
+                pose = pose[..rig.BoneCount];
+            }
+            if (StockTorsoPhysics.BoneWorld(rig, pose, at) is not { } liveBirth)
                 return;
             (world, skin, birth) = (at, pose, liveBirth);
         }

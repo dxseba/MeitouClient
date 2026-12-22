@@ -27,8 +27,18 @@ internal static class StockTorsoSave
     static readonly JsonSerializerOptions json = new() { IncludeFields = true, IgnoreReadOnlyProperties = true, MaxDepth = 12 };
     static readonly ConditionalWeakTable<World, ConcurrentDictionary<CharacterId, Pose>> frames = new();
     static readonly ConditionalWeakTable<CharacterCold, CorpseLocation> locations = new();
+    static readonly Type[] writerSignature =
+    [
+        typeof(SaveBuilder), typeof(World), typeof(PopulationData), typeof(SaveCaptureOptions), typeof(SaveClock),
+        typeof(IReadOnlyDictionary<string, FcsRecord>), typeof(Dictionary<string, RaceData>), typeof(SavePlatoon),
+        typeof(SaveCharacter), typeof(CharacterId), typeof(string), typeof(bool), typeof(bool)
+    ];
     static readonly MethodInfo writer = typeof(SaveCapture).GetMethods(BindingFlags.Static | BindingFlags.NonPublic)
-        .Single(method => method.Name == "WriteCharacter" && method.GetParameters().Length == 13);
+        .Single(method => method.Name == "WriteCharacter" &&
+            method.GetParameters().Take(writerSignature.Length).Select(p => p.ParameterType).SequenceEqual(writerSignature) &&
+            method.GetParameters().Skip(writerSignature.Length).All(p => p.HasDefaultValue));
+    // Newer clients append optional portrait and handle serials.
+    static readonly object?[] writerDefaults = writer.GetParameters().Skip(writerSignature.Length).Select(p => p.DefaultValue).ToArray();
     static readonly MethodInfo writesCold = typeof(SaveCapture).GetMethods(BindingFlags.Static | BindingFlags.NonPublic)
         .Single(method => method.Name == "WriteCharacter" && method.GetParameters().Any(parameter => parameter.ParameterType == typeof(CharacterCold)));
     static readonly MethodInfo setCount = AccessTools.Method(typeof(SaveCapture), "SetCharCount");
@@ -175,7 +185,7 @@ internal static class StockTorsoSave
                 platoons[name] = platoon;
             }
             var saved = (SaveCharacter)writer.Invoke(null, [builder, world, capture.Data, capture.Options, capture.Clock, buildings, races,
-                platoon, source, id, faction.Id, false, false])!;
+                platoon, source, id, faction.Id, false, false, .. writerDefaults])!;
             if (saved.GameState is { } stateSaved)
                 stateSaved.Bools[StockTorsoRules.TryGetSaved(world, id, out _) ? Standalone : StockHeadSplitSave.Standalone] = true;
             locations.Remove(cold);

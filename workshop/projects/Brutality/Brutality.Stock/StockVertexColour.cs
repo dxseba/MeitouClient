@@ -28,9 +28,16 @@ internal static class StockVertexColour
         {
             var shaders = typeof(Model).Assembly.GetType("Meitou.Game.Rendering.Characters.CharacterShaders", throwOnError: true)!;
             // Meitou 0.21 builds the vertex stage in VertexBody(motion, row); older builds in VertexSource(motion).
-            var source = AccessTools.Method(shaders, "VertexBody", [typeof(bool), typeof(bool)])
+            // New clients also pass the vertex index expression for visibility resolve.
+            var source = AccessTools.Method(shaders, "VertexBody", [typeof(bool), typeof(bool), typeof(string)])
+                ?? AccessTools.Method(shaders, "VertexBody", [typeof(bool), typeof(bool)])
                 ?? AccessTools.Method(shaders, "VertexSource", [typeof(bool)]);
-            object[] plainArguments = source?.GetParameters().Length == 2 ? [false, false] : [false];
+            object[] plainArguments = source?.GetParameters().Length switch
+            {
+                3 => [false, false, Type.Missing],
+                2 => [false, false],
+                _ => [false]
+            };
             var vertex = AccessTools.Method(shaders, "Vertex", []);
             // Meitou 0.21's visibility resolve rebuilds the vertex program inside a fragment shader from VertexBody and FragmentBody, so
             // both bodies carry the varying; older builds only have Fragment.
