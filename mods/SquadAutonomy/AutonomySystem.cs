@@ -155,7 +155,7 @@ sealed class AutonomySystem(string modId, PopulationData population, GameDatabas
         var settings = SquadAutonomyMod.Settings;
         if (!settings.AutoShop || string.IsNullOrWhiteSpace(settings.ShoppingList) ||
             world.Systems.OfType<Meitou.Simulation.Trading.TradeSystem>().FirstOrDefault()?.PublishTrade() is not { } trade ||
-            !_plans.Keys.Any(id => world.Squads.Find(id) is { Autonomous: true } squad && squad.Members.Contains(trade.Customer))) return;
+            !world.Squads.All.Any(squad => squad.Autonomous && squad.AutonomyOwner == modId && squad.Members.Contains(trade.Customer))) return;
 
         foreach (string wanted in settings.ShoppingList.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {

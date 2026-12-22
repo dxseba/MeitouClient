@@ -36,7 +36,7 @@ public sealed class BetterLootingMod : IMod
 
         Settings.Group = context.AddSettings(Settings);
         context.AddSystem("looting", build => new LootSystem(build.Data), SystemAnchor.End);
-        context.AddKeyAction("loot", "Looting key", Pressed, Binding.Of(Key.O).With(KeyModifiers.Ctrl | KeyModifiers.Shift));   // with Alt: the deposit
+        context.AddKeyAction("loot", "Looting key", Pressed, Binding.Of(Key.O).With(KeyModifiers.Ctrl | KeyModifiers.Shift), Binding.Of(Key.Y).With(KeyModifiers.Shift));   // with Alt: the deposit
         context.Log("Better Looting initialized");
     }
 
@@ -46,6 +46,7 @@ public sealed class BetterLootingMod : IMod
     /// </summary>
     static void Pressed(ModKeyContext press)
     {
+        Trace(() => $"Loot key: inventory={press.Frame?.IsOpen("inventory")} selected={press.Selected.Count}");
         if (!Settings.Enabled || press.Frame is not { } frame || !frame.IsOpen("inventory")) return;
         if (InventoryOwner(press) is not { } lead) return;
 

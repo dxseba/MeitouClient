@@ -170,10 +170,10 @@ sealed partial class LootSystem
     }
 
     /// <summary>
-    /// A ground item the fork may order picked up: no death item, no money and no container holding anything.
+    /// A ground item the fork may order picked up: no death item, only explicitly listed money and no container holding anything.
     /// </summary>
-    static bool GroundPickable(ItemInstance item) =>
-        !item.Death && item.ItemFunction != LootTransfer.MoneyFunction && item.Contents is not { Items.Count: > 0 };
+    bool GroundPickable(ItemInstance item) =>
+        !item.Death && (item.ItemFunction != LootTransfer.MoneyFunction || _required.Matches(item, data.Db)) && item.Contents is not { Items.Count: > 0 };
 
     bool GroundStolen(World world, GroundItem ground, CharacterCold looter) =>
         ground.OwnedBy >= 0 && ground.OwnedBy != world.Player.Faction || ground.Item.IsStolenFor(looter.Faction, data);

@@ -256,6 +256,8 @@ sealed partial class GuildSystem(ModContext context, GuildSettings settings, Pop
     public void Hash(ref StateHasher hasher)
     {
         hasher.Add(_state.Xp);
+        hasher.Add(_state.NextPayDay);
+        hasher.Add(_state.Paid);
         hasher.Add(_state.Active.Count);
         hasher.Add(_state.Spawns);
         hasher.Add(_state.Houses.Count);

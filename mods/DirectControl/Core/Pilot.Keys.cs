@@ -16,7 +16,7 @@ sealed partial class Pilot
 
     public void AddKeys()
     {
-        context.AddKeyAction("toggle", settings.Classic ? "Toggle Direct Control" : "Toggle V mode (Action RPG)", Toggle, settings.Classic && settings.PlainV ? Binding.Of(Key.V) : Binding.Of(Key.V).With(KeyModifiers.Shift));
+        context.AddKeyAction("toggle", settings.Classic ? "Toggle Direct Control" : "Toggle V mode (Action RPG)", Toggle, settings.Classic && settings.PlainV ? [Binding.Of(Key.V), Binding.Of(Key.V).With(KeyModifiers.Shift)] : [Binding.Of(Key.V).With(KeyModifiers.Shift)]);
         if (settings.Classic) AddClassicKeys();
         else AddActionKeys();
     }

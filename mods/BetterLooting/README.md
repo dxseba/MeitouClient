@@ -2,7 +2,7 @@
 
 Port of *Better Looting* (workshop 3816121198, MCM fork release 8; rules and defaults from its GPL-3.0 source and decompiled DLL).
 
-- **Looting key** (a key action, bound on the Controls page, Ctrl+Shift+O by default) with a character's inventory window open (its owner as the
+- **Looting key** (a key action, bound on the Controls page, Ctrl+Shift+O or Shift+Y by default) with a character's inventory window open (its owner as the
   interface picks it: the selected character who opened the loot or container window, else the first selected; key actions never fire while
   a text field has the keys): every dead or unconscious non-player character with items within
   *Loot radius* (20 m = 200 units, 1..100 m, 3D) of that character, nearest first, is looted into it, except bodies one of the player's
@@ -37,7 +37,7 @@ Port of *Better Looting* (workshop 3816121198, MCM fork release 8; rules and def
   least one); a count back at the baseline clears it (checked each tick).
 - **Protect player storage** (on) keeps the player's storage buildings and containers out of looting; off, they are looted too.
   **Pick up ground items** (off) queues up to 32 `PickUpItemOrder`s (`Queued`, `Alt` = *Allow stolen items*) for qualifying ground items among
-  the 256 nearest within the radius, nearest to the character first, then nearest to the previous item, never money, death items or a container holding something; another faction's item counts as stolen.
+  the 256 nearest within the radius, nearest to the character first, then nearest to the previous item, money only when explicitly listed, never death items or a container holding something; another faction's item counts as stolen.
 - **Preset slots** (the original's five MCM slots): each a name (free text) and Save / Apply / Clear buttons (`ModSettingKind.Action`) on a
   named preset of the settings group (`SavePreset`, `ApplyPreset`, `DeletePreset`; kept in `meitou.user.json`); Apply leaves the slots' names
   as they are. A refused save or an empty slot shows as the Settings page's notice.
@@ -64,7 +64,7 @@ Port of *Better Looting* (workshop 3816121198, MCM fork release 8; rules and def
   cannot happen.
 - **Missing**:
   - The original's Insert key (and Alt+Insert): Insert opens the developer console on the Vulkan host and is reserved, so the action defaults
-    to Ctrl+Shift+O; the deposit is Alt with the same key, not a key of its own.
+    to Ctrl+Shift+O or Shift+Y; the deposit is Alt with the same key, not a key of its own.
   - The slots' status words (Empty, Saved, Modified, Incomplete): a settings row has no live caption. The hints and notices in Russian and
     Chinese: the catalogue's hint texts are the author's, not copied.
 - **Unknown**: in-play behaviour (window detection, paused application, crime and marks, refresh, pickup orders, the presets page, the

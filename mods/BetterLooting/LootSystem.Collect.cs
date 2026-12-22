@@ -42,6 +42,7 @@ sealed partial class LootSystem
 
     static string Report(string name, int units, int places, int queued)
     {
+        if (units == 0 && queued > 0) return $"{name} queued {Plural(queued, "ground item")} to pick up.";
         string taken = units > 0 ? $"{name} looted {Plural(units, "item")} from {Plural(places, "source")}" : $"{name} found nothing worth looting";
         return queued > 0 ? $"{taken}; {Plural(queued, "ground item")} queued to pick up." : taken + ".";
     }
