@@ -20,7 +20,7 @@ sealed class StatsLine(LevelBoard board, LevelOverlay overlay, LevelSettings set
     /// </summary>
     public IEnumerable<UiCharacterLine> Lines(UiCharacterContext context)
     {
-        if (!settings.StatsLine || !board.Levels.TryGetValue(context.Id, out var levels)) return [];
+        if (settings.HoverOnly || !settings.StatsLine || !board.Levels.TryGetValue(context.Id, out var levels)) return [];
 
         bool mine = context.Character.IsPlayer;
         float shown = overlay.Shown(levels.True, mine);

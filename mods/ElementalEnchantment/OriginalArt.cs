@@ -31,17 +31,17 @@ sealed class OriginalArt
         _log = context.Log;
         _cache = CacheFolder(context);
         string? plugin = OriginalPlugin.Find(context) is { } dll ? Path.GetDirectoryName(dll) : null;
-        Silhouette = Read(plugin, "ee_silhouette.bgra", SilhouetteWidth * SilhouetteHeight * 4);
-        Icons = Read(plugin, "ee_elements.bgra", ElementsWidth * ElementsHeight * 4);
+        Silhouette = Read(plugin, "ee_silhouette.bgra", SilhouetteWidth * SilhouetteHeight * 4, 150 * 228 * 4);
+        Icons = Read(plugin, "ee_elements.bgra", ElementsWidth * ElementsHeight * 4, 80 * 400 * 4);
     }
 
     /// <summary>The radar picture's file for these aptitudes (in <see cref="RadarArt.Order"/>) and main element.</summary>
     public string Radar(int[] aptitudes, Element main) =>
-        Made($"radar-{(int)main}-{string.Join('-', aptitudes)}{(Icons is null ? "-plain" : "")}", () => RadarArt.Draw(aptitudes, main, Icons));
+        Made($"radar-{(int)main}-{string.Join('-', aptitudes)}-{Icons?.Length ?? 0}", () => RadarArt.Draw(aptitudes, main, Icons));
 
     /// <summary>The figure's file for these elements.</summary>
     public string Figure(Element main, Element second, Element ward) =>
-        Made($"figure-{(int)main}-{(int)second}-{(int)ward}{(Silhouette is null ? "-plain" : "")}",
+        Made($"figure-{(int)main}-{(int)second}-{(int)ward}-{Silhouette?.Length ?? 0}",
             () => SilhouetteArt.Draw(main, second, ward, Silhouette));
 
     string Made(string key, Func<ArtCanvas> draw)
@@ -68,12 +68,18 @@ sealed class OriginalArt
         }
     }
 
-    byte[]? Read(string? folder, string name, int length)
+    byte[]? Read(string? folder, string name, int length, int compactLength)
     {
         string? path = folder is null ? null : Path.Combine(folder, name);
         try
         {
-            if (path is not null && File.Exists(path) && new FileInfo(path).Length >= length) return File.ReadAllBytes(path)[..length];
+            if (path is not null && File.Exists(path))
+            {
+                long size = new FileInfo(path).Length;
+                if (size == compactLength || size == length) return File.ReadAllBytes(path);
+                _log($"Unsupported {name} size: {size}");
+                return null;
+            }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

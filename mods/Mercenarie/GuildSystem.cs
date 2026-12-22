@@ -38,7 +38,7 @@ sealed record NegotiationView(int Index, int Percent, int Offered, string Answer
 sealed record GuildView(int RewardPercent, int Day, int Level, int Xp, int Prestige, IReadOnlyList<Contract>? Board, string BoardTown, IReadOnlyList<Contract> Active,
     IReadOnlyList<ClosedContract> History, IReadOnlyList<(string Town, int Rep)> Reputation, IReadOnlyList<GuildHouse> Houses,
     NegotiationView? Negotiation, IReadOnlySet<CharacterId> Clients, IReadOnlyList<Lease> Leases, double Hours, RentOffer? Rent,
-    IReadOnlySet<int> BarSquads);
+    IReadOnlySet<int> BarSquads, long Funds, int Salaried, long Weekly, int Payday, long Paid);
 
 /// <summary>
 /// The guild (the original's contract board and guild progress): boards drawn per town and day, accepted contracts watched in the serial step,
@@ -96,6 +96,7 @@ sealed partial class GuildSystem(ModContext context, GuildSettings settings, Pop
 
         foreach (var c in _state.Active.ToList()) Watch(world, c);
         HouseClients(world);
+        Payroll(world);
         if (_state.RentDay != _day && EstateAvailable)
         {
             _state.RentDay = _day;
@@ -105,9 +106,35 @@ sealed partial class GuildSystem(ModContext context, GuildSettings settings, Pop
         Publish(world);
     }
 
+    int _salaried;
+    long _weekly;
+
+    void Payroll(World world)
+    {
+        string name = settings.PayrollSquad.Trim();
+        var squads = Meitou.Simulation.Factions.SquadManagement.PlayerSquads(world)
+            .Where(s => s.Name.Equals(name, StringComparison.OrdinalIgnoreCase)).Take(2).ToList();
+        _salaried = name.Length == 0 || squads.Count != 1 || settings.DailyWage <= 0 ? 0 :
+            squads[0].Members.Count(id => world.Characters.TryResolveNext(id, out int slot)
+                && world.Characters.Cold(slot) is { Medical.Dead: false, Fighter.IsAnimal: false });
+        _weekly = 7L * settings.DailyWage * _salaried;
+        if (_weekly <= 0 || _state.PayrollSquad != name || _state.NextPayDay < 0)
+        {
+            _state.NextPayDay = _weekly > 0 ? _day + 7 : -1;
+            _state.PayrollSquad = name;
+            return;
+        }
+        if (_day < _state.NextPayDay || world.Player.Money < _weekly) return;
+        world.Player.Money -= _weekly;
+        _state.Paid += _weekly;
+        _state.NextPayDay = _day + 7;
+        world.Post($"Guild payroll paid {_weekly} Cats to {name}.");
+    }
+
     void Publish(World world) => View = new GuildView(settings.RewardPercent, _day, _state.Level, _state.Xp, _state.Prestige, _board is null ? null : [.. _board], _boardTown,
         [.. _state.Active.Select(c => MapSnapshot(world, c))], [.. _state.History], [.. _state.Reputation.Select(kv => (kv.Key, kv.Value))], [.. _state.Houses], _negotiation,
-        ClientIds(world), [.. _state.Leases], world.GameHours, Offer(world), BarSquads(world));
+        ClientIds(world), [.. _state.Leases], world.GameHours, Offer(world), BarSquads(world), world.Player.Money,
+        _salaried, _weekly, _state.NextPayDay, _state.Paid);
 
     /// <summary>Site <paramref name="site"/>'s ground position (X, Z); the sites never change after the load, so any thread may ask.</summary>
     internal Vector2 SiteXz(int site) => new(population.Sites[site].Position.X, population.Sites[site].Position.Z);

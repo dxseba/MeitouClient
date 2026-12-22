@@ -23,7 +23,7 @@ sealed class GateSystem(GateFixSettings settings, Action<string> log) : ITickSys
     const float NoteReach = 60;
 
     /// <summary>How many path legs ahead count as going through, and the height and width slack of a leaf (the engine's walk-through values).</summary>
-    const int LegsAhead = 3;
+    const int LegsAhead = 12;
     const float DoorHeight = 40, DoorSlack = 6;
 
     /// <summary>A noted gate: whether it was locked, since when it is held, the last tick a walker went for it, since when it is clear, closing.</summary>
@@ -37,6 +37,34 @@ sealed class GateSystem(GateFixSettings settings, Action<string> log) : ITickSys
     }
 
     readonly SortedDictionary<string, Held> _held = new(StringComparer.Ordinal);
+
+    // A closed lock can cause the pathfinder to divert the path before Scan sees it.
+    // Handle a nearby, direct crossing first. Queued orders still use the path scan.
+    public void Inputs(World world, IReadOnlyList<SimCommand> commands)
+    {
+        if (!settings.Enabled || commands.Count == 0) return;
+        var table = world.Characters;
+        foreach (var command in commands)
+        {
+            if (command is not MoveOrder { Queued: false } move) continue;
+            foreach (var id in world.Ordered(move, move.Characters))
+            {
+                if (!table.TryResolveNext(id, out int slot) ||
+                    table.Cold(slot) is not { IsPlayer: true, IsImprisoned: false, Medical.Incapacitated: false } cold ||
+                    !cold.CarriedBy.IsNone || cold.Fighter is { IsAnimal: true }) continue;
+                var at = table.Next[slot].Position;
+                var target = move.Points?.GetValueOrDefault(id, move.Target) ?? move.Target;
+                foreach (var door in world.Fixtures.All)
+                {
+                    if (!IsOwnGate(world, door) || cold.Faction != door.Owner ||
+                        world.Fixtures.DoorSpotOf(door) is not { } spot || MathF.Abs(at.Y - spot.Foot) > DoorHeight ||
+                        FromLeaf(at, spot) > NoteReach || !Crosses(at, [target], 0, spot)) continue;
+                    if (_held.TryGetValue(door.Id, out var held)) held.LastPass = world.Tick;
+                    else if (door.Motion == DoorMotion.Closed) Take(world, door);
+                }
+            }
+        }
+    }
 
     public void SlowWorld(World world)
     {
@@ -104,6 +132,7 @@ sealed class GateSystem(GateFixSettings settings, Action<string> log) : ITickSys
 
         _held[door.Id] = new Held { WasLocked = door.Lock is { Locked: true }, Since = world.Tick, LastPass = world.Tick };
         if (locked) world.Fixtures.SetLocked(door, false);
+        FixtureRegistry.OpenDoor(door);
         Note($"opening gate {door.Id} (was locked: {locked})");
     }
 
@@ -214,7 +243,7 @@ sealed class GateSystem(GateFixSettings settings, Action<string> log) : ITickSys
     }
 
     /// <summary>Whether one of the next path legs from the walker crosses the leaf's plane within its width plus a little, in X/Z.</summary>
-    static bool Crosses(Vector3 at, Vector3[] path, int cursor, DoorSpot door)
+    static bool Crosses(Vector3 at, ReadOnlySpan<Vector3> path, int cursor, DoorSpot door)
     {
         var centre = new Vector2(door.Centre.X, door.Centre.Z);
         var normal = new Vector2(door.Normal.X, door.Normal.Z);
@@ -223,7 +252,7 @@ sealed class GateSystem(GateFixSettings settings, Action<string> log) : ITickSys
         {
             var b = new Vector2(path[k].X, path[k].Z);
             float da = Vector2.Dot(a - centre, normal), db = Vector2.Dot(b - centre, normal);
-            if ((da <= 0) != (db <= 0) && Vector2.Distance(a + (b - a) * (da / (da - db)), centre) <= door.HalfWidth + DoorSlack) return true;
+            if (da != db && da * db <= 0 && Vector2.Distance(a + (b - a) * (da / (da - db)), centre) <= door.HalfWidth + DoorSlack) return true;
 
             a = b;
         }

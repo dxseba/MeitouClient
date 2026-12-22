@@ -97,7 +97,7 @@ sealed partial class Pilot
     /// </summary>
     CharacterSnapshot? AimTarget(CharacterSnapshot me)
     {
-        if (HostAccess.Session?.CurrentSnapshot is not { } snapshot) return null;
+        if (HostAccess.Client?.CurrentSnapshot is not { } snapshot) return null;
         if (!_lock.IsNone && HostAccess.Find(snapshot, _lock) is { } locked) return locked;
         if (View == View.Normal) return _hovered is { } id && HostAccess.Find(snapshot, id) is { IsPlayer: false } hovered ? hovered : null;
 

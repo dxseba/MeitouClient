@@ -93,7 +93,11 @@ static class RadarArt
                 for (int c = 0; c < Icon; c++)
                 {
                     int sx = c * OriginalArt.CellWidth / Icon + cell * OriginalArt.CellWidth, sy = r * OriginalArt.ElementsHeight / Icon;
-                    canvas.Blend(cx - Icon / 2 + c, cy - Icon / 2 + r, icons, (sy * OriginalArt.ElementsWidth + sx) * 4);
+                    // New artwork stacks five 80px icons vertically.
+                    int pixel = icons.Length == 80 * 400 * 4
+                        ? (cell * 80 + r * 80 / Icon) * 80 + c * 80 / Icon
+                        : sy * OriginalArt.ElementsWidth + sx;
+                    canvas.Blend(cx - Icon / 2 + c, cy - Icon / 2 + r, icons, pixel * 4);
                 }
             }
         }

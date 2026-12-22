@@ -64,7 +64,9 @@ sealed class Companion(string folder, SentientSettings settings, Action<string> 
                 if (_child.HasExited)
                 {
                     _child.WaitForExit();
-                    throw new IOException(missing ?? $"Server exited ({_child.ExitCode}). Check the original server logs and Python dependencies.");
+                    if (missing is not null)
+                        throw new IOException($"{missing}. Python: {python}. Verify Sentient Sands Rebirth (3819590113) and its server/python folder. Launch through Meitou.");
+                    throw new IOException( $"Server exited ({_child.ExitCode}). Check the original server logs and Python dependencies.");
                 }
                 if (await Listening()) { log("Companion ready on 127.0.0.1:5000."); return; }
             }

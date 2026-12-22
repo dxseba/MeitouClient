@@ -27,6 +27,9 @@ public sealed partial class LootSettings
     [Setting("Allow stolen items", Hint = "Also take items that are, or would become, stolen goods.")]
     public bool AllowStolen { get; set; }
 
+    [Setting("Allow theft for listed items", Hint = "Allow the required list to include stolen goods. Normal crime consequences still apply.")]
+    public bool AllowListedTheft { get; set; }
+
     [Setting("Best items first", Hint = "Take the most valuable per kilogram first.")]
     public bool BestItemsFirst { get; set; } = true;
 
@@ -42,6 +45,12 @@ public sealed partial class LootSettings
     [Setting("Always take these items", Hint = "Names or record ids split by ; or | (name: or id: to say which); they skip the category and price rules.",
         MaxLength = ModSetting.MaxTextLength)]
     public string RequiredItems { get; set; } = "";
+
+    [Setting("Harvest animals", Hint = "Take meat and hides even from unconscious animals. Taking a death item kills the animal.")]
+    public bool HarvestAnimals { get; set; }
+
+    [Setting("Allow required death items", Hint = "Take explicitly listed death items such as Execute. This kills an unconscious victim.")]
+    public bool AllowDeathItems { get; set; }
 
     [Setting("Weapons", SubGroup = "Categories")]
     public bool Weapons { get; set; } = true;

@@ -103,10 +103,15 @@ sealed partial class LootSystem
 
         int units = 0;
         bool worn = false;
-        foreach (var candidate in Ordered(Candidates(world, looter, source.Inventory, theft, victim is not null)))
+        foreach (var candidate in Ordered(Candidates(world, looter, source.Inventory, theft, victim is not null, victim?.Fighter is { IsAnimal: true })))
         {
             bool equipment = InventoryCommands.IsEquipmentSection(candidate.Item.Section);
             int moved = TakeOne(world, looter, candidate, mark);
+            if (moved > 0 && candidate.Item.Death && victim?.Medical is { Dead: false } medical)
+            {
+                medical.Butcher();
+                Meitou.Simulation.Bodies.Deaths.Report(world, table.IdOf(source.Body), table.IdOf(lead), Meitou.Simulation.Bodies.DeathSite.Butchered);
+            }
             if (moved > 0 && candidate.Item.ItemFunction != LootTransfer.MoneyFunction)
                 Remember(table.IdOf(lead), looter, candidate.Item.Record, source.Site, moved);
             units += moved;
@@ -119,10 +124,9 @@ sealed partial class LootSystem
     }
 
     /// <summary>
-    /// The loose items of an inventory and its worn bag, a body's worn gear too (never a locked-on piece, a fitted limb, a bag, or a death
-    /// item, which butchering takes), judged by the rules. <paramref name="theft"/>: taking from this body is a crime.
+    /// The loose items of an inventory and its worn bag, a body's worn gear too (never a locked-on piece, a fitted limb, a bag, or an unapproved death item), judged by the rules. <paramref name="theft"/>: taking from this body is a crime.
     /// </summary>
-    List<LootCandidate> Candidates(World world, CharacterCold looter, Inventory inventory, bool theft, bool body)
+    List<LootCandidate> Candidates(World world, CharacterCold looter, Inventory inventory, bool theft, bool body, bool animal = false)
     {
         var list = new List<LootCandidate>();
         var bag = inventory.Backpack?.Contents;
@@ -130,9 +134,12 @@ sealed partial class LootSystem
         foreach (var (item, owner) in items.ToList())
         {
             if (!Lootable(item, body)) continue;
+            if (item.Death && !(body && ((animal && Settings.HarvestAnimals)
+                || (Settings.AllowDeathItems && _required.Matches(item, data.Db))))) continue;
 
             bool stolen = theft || item.IsStolenFor(looter.Faction, data);
-            if (Judge(world, item, owner, stolen) is { } candidate) list.Add(candidate);
+            bool harvest = item.Death && animal && Settings.HarvestAnimals;
+            if (Judge(world, item, owner, stolen, harvest) is { } candidate) list.Add(candidate);
         }
 
         return list;
@@ -140,7 +147,7 @@ sealed partial class LootSystem
 
     static bool Lootable(ItemInstance item, bool body)
     {
-        if (item.LockedOn || item.Death || item.Contents is not null || InventoryCommands.IsLimbSection(item.Section)) return false;
+        if (item.LockedOn || item.Contents is not null || InventoryCommands.IsLimbSection(item.Section)) return false;
 
         return item.Section is "main" or "backpack_content" || body && InventoryCommands.IsEquipmentSection(item.Section);
     }

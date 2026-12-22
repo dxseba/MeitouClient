@@ -49,19 +49,21 @@ sealed partial class LootSystem(PopulationData data) : IPausedCommandHandler
     }
 
     /// <summary>The rules' verdict on one item; null when it is skipped.</summary>
-    LootCandidate? Judge(World world, ItemInstance item, Inventory owner, bool stolen)
+    LootCandidate? Judge(World world, ItemInstance item, Inventory owner, bool stolen, bool harvest = false)
     {
         int value = ValueOf(world, item);
-        return Passes(item, stolen, value) ? new(item, owner, value, item.UnitWeight) : null;
+        return Passes(item, stolen, value, harvest) ? new(item, owner, value, item.UnitWeight) : null;
     }
 
     bool Passes(World world, ItemInstance item, bool stolen) => Passes(item, stolen, ValueOf(world, item));
 
-    bool Passes(ItemInstance item, bool stolen, int value)
+    bool Passes(ItemInstance item, bool stolen, int value, bool harvest = false)
     {
         bool required = _required.Matches(item, data.Db);
         var category = LootRules.CategoryOf(item, data.Db);
-        var decision = LootRules.Decide(Settings, category, stolen, value, item.UnitWeight, required);
+        var decision = harvest && (!stolen || Settings.AllowStolen)
+            ? LootDecision.Loot
+            : LootRules.Decide(Settings, category, stolen, value, item.UnitWeight, required);
         BetterLootingMod.Trace(() => $"PLAN item={item.Record} category={category} value={value} weight={item.UnitWeight:0.###} stolen={stolen} " +
             $"required={required} decision={Decision(decision)}");
         return decision == LootDecision.Loot;

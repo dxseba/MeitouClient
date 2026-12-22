@@ -13,6 +13,9 @@ public sealed class ControlSettings
     /// </summary>
     public bool Classic { get; set; } = true;
 
+    [Setting("Use V instead of Shift+V", Hint = "Restart required. Free V in Controls first (Push to Talk). Custom bindings take precedence.", SubGroup = "Keys")]
+    public bool PlainV { get; set; }
+
     /// <summary>
     /// The Action RPG scheme (for its own rows).
     /// </summary>

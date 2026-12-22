@@ -119,7 +119,7 @@ sealed partial class Pilot
         var gesture = GestureOf(_gesture);
         if (gesture != Gesture.None) (_lastGesture, _gestureAt) = (gesture, _clock);
         if (_lockedGesture != Gesture.None) gesture = _lockedGesture;
-        if (HostAccess.Session?.CurrentSnapshot is { } snapshot && HostAccess.Find(snapshot, Controlled) is { } me) Attack(me, AttackCode(gesture));
+        if (HostAccess.Client?.CurrentSnapshot is { } snapshot && HostAccess.Find(snapshot, Controlled) is { } me) Attack(me, AttackCode(gesture));
     }
 
     /// <summary>
@@ -228,7 +228,7 @@ sealed partial class Pilot
             return;
         }
 
-        if (HostAccess.Session?.CurrentSnapshot is { } snapshot && HostAccess.Find(snapshot, Controlled) is { } me && AimTarget(me) is { } target)
+        if (HostAccess.Client?.CurrentSnapshot is { } snapshot && HostAccess.Find(snapshot, Controlled) is { } me && AimTarget(me) is { } target)
             _lock = target.Id;
     }
 
@@ -237,7 +237,7 @@ sealed partial class Pilot
     /// </summary>
     void FollowLock(CharacterSnapshot me)
     {
-        if (_lock.IsNone || HostAccess.Session?.CurrentSnapshot is not { } snapshot) return;
+        if (_lock.IsNone || HostAccess.Client?.CurrentSnapshot is not { } snapshot) return;
         if (HostAccess.Find(snapshot, _lock) is not { Body: not { Dead: true } } target)
         {
             _lock = CharacterId.None;
@@ -253,7 +253,7 @@ sealed partial class Pilot
     /// </summary>
     Vector3? CrosshairGround()
     {
-        if (HostAccess.Session?.CurrentSnapshot is not { } snapshot || HostAccess.Find(snapshot, Controlled) is not { } me) return null;
+        if (HostAccess.Client?.CurrentSnapshot is not { } snapshot || HostAccess.Find(snapshot, Controlled) is not { } me) return null;
 
         float reach = LookPitch < -0.05f ? MathF.Min(300, settings.OtsHeight / MathF.Tan(-LookPitch) + settings.OtsDistance * Zoom) : 100;
         var forward = new Vector3(-MathF.Sin(LookYaw), 0, -MathF.Cos(LookYaw));

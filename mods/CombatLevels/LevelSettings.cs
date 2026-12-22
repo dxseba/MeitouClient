@@ -54,6 +54,9 @@ public sealed class LevelSettings
     [Setting("Level by the pointer", Hint = "\"level-N\" beside the pointer while it is over a character.", SubGroup = Where)]
     public bool Hover { get; set; } = true;
 
+    [Setting("Only show on hover", Hint = "Hide persistent levels and show the level at the pointer.", SubGroup = Where)]
+    public bool HoverOnly { get; set; }
+
     /// <summary>
     /// <c>HoverName</c>.
     /// </summary>

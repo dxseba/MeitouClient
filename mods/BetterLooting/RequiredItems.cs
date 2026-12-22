@@ -6,8 +6,8 @@ namespace Meitou.BetterLooting;
 
 /// <summary>
 /// The fork's "Always take these items" list (its ini's <c>[Rules] RequiredItems</c>; here a text setting): exact item names or record ids that skip
-/// the category, minimum value and value-per-kg rules (never the theft rule, storage protection, range or room). Entries are split by <c>;</c>,
-/// <c>|</c> or a new line; <c>name:</c> matches the shown or base name ignoring ASCII case, <c>id:</c> the record id exactly, an entry without a
+/// the category, minimum value and value-per-kg rules (theft still requires permission). Entries are split by <c>;</c>,
+/// <c>|</c> or a new line; <c>name:</c> matches the shown or base name ignoring case, <c>id:</c> the record id exactly, an entry without a
 /// prefix either. At most 128 entries; a value over 8191 UTF-8 bytes disables the list.
 /// </summary>
 public sealed class RequiredItems
@@ -58,7 +58,7 @@ public sealed class RequiredItems
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var ids = new HashSet<string>(StringComparer.Ordinal);
         int count = 0;
-        foreach (var raw in value.Split([';', '|', '\n', '\r'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        foreach (var raw in value.Split([';', '|', ',', '\n', '\r'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             if (count == MaxEntries)
             {
@@ -66,7 +66,7 @@ public sealed class RequiredItems
                 break;
             }
 
-            Add(raw, names, ids);
+            Add(raw.Trim('"', '«', '»', '“', '”').Trim(), names, ids);
             count++;
         }
 
@@ -95,6 +95,12 @@ public sealed class RequiredItems
         if (IsEmpty) return false;
         if (_ids.Contains(item.Record) || _names.Contains(item.Name)) return true;
 
-        return db.Find(item.Record) is { } record && (_names.Contains(record.Name) || _names.Contains(record.BaseName));
+        var record = db.Find(item.Record);
+        if (record is not null && (_names.Contains(record.Name) || _names.Contains(record.BaseName))) return true;
+        // A server can have English records while the player's UI is translated.
+        if (item.ItemFunction != LootTransfer.MoneyFunction || record is null) return false;
+        string original = record.BaseName.Trim();
+        return original.Equals("Cats", StringComparison.OrdinalIgnoreCase) && _names.Contains("Каты")
+            || original.Equals("String of Cats", StringComparison.OrdinalIgnoreCase) && _names.Contains("Нитка с катами");
     }
 }

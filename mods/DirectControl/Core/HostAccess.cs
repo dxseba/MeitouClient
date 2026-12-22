@@ -51,7 +51,8 @@ static class HostAccess
         && CoveredGetter is not null && HoldPointerMethod is not null && FollowProperty is not null && StealthViewProperty is not null
         && ModalProperty is not null;
 
-    public static WorldSession? Session => Part(SessionField) as WorldSession;
+    public static ClientSession? Client => Part(SessionField) as ClientSession;
+    public static WorldSession? Session => Client as WorldSession;
 
     public static WorldCamera? Camera => Part(CameraField) as WorldCamera;
 

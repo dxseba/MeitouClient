@@ -66,7 +66,7 @@ static class LootRules
     public static LootDecision Decide(LootSettings settings, LootCategory category, bool stolen, int value, float weight, bool required = false)
     {
         if (!required && !settings.Allows(category)) return LootDecision.SkipCategory;
-        if (stolen && !settings.AllowStolen) return LootDecision.SkipStolen;
+        if (stolen && !settings.AllowStolen && !(required && settings.AllowListedTheft)) return LootDecision.SkipStolen;
         if (required) return LootDecision.Loot;
         if (value < settings.MinValue) return LootDecision.SkipMinValue;
         if (weight > 0.001f && value / weight < settings.MinValuePerKg) return LootDecision.SkipValuePerKg;

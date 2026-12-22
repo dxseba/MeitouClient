@@ -33,6 +33,17 @@ static class ArticulatedRigs
     /// <summary>Whether a body's skeleton is built like a checked one, by skeleton.</summary>
     static readonly ConditionalWeakTable<OgreSkeleton, StrongBox<bool>> ArticulatedBySkeleton = new();
 
+    static readonly ConditionalWeakTable<OgreSkeleton, OgreSkeleton> HumanSources = new();
+
+    // Preserve race and mod clips. Only fill unresolved names on verified human rigs.
+#pragma warning disable IDE1006
+    static void MissingClip(OgreSkeleton __0, string __1, int __2, ref OgreAnimation? __result)
+    {
+        if (__2 == 0 && __result is null && HumanSources.TryGetValue(__0, out var human))
+            __result = human.Animations.FirstOrDefault(a => a.Name.Equals(__1, StringComparison.OrdinalIgnoreCase));
+    }
+#pragma warning restore IDE1006
+
     static ModContext? s_context;
     static int s_logged, s_faulted;
 
@@ -42,6 +53,8 @@ static class ArticulatedRigs
     public static void Install(ModContext context)
     {
         s_context = context;
+        if (AccessTools.Method(typeof(SkeletonRig), "FindOwn", [typeof(OgreSkeleton), typeof(string), typeof(int)]) is { } find)
+            context.Harmony.Patch(find, postfix: new HarmonyMethod(typeof(ArticulatedRigs), nameof(MissingClip)));
         Type[] shapeArgs = [typeof(CharacterAppearance), typeof(SkeletonRig), typeof(BodyBuild?)];
         var shape = AccessTools.Method(typeof(CharacterRigs), "Shape", shapeArgs);
         var reshape = AccessTools.Method(typeof(CharacterRigs), nameof(CharacterRigs.Reshape));
@@ -111,8 +124,13 @@ static class ArticulatedRigs
         {
             if (rigs.Rig(file) is not { } rig) continue;
 
-            bool ok = rigs.Rig(vanilla) is { } human && Extends(rig.Skeleton, human.Skeleton);
-            if (ok) passed.Add(rig.Skeleton);
+            var human = rigs.Rig(vanilla);
+            bool ok = human is not null && Extends(rig.Skeleton, human.Skeleton);
+            if (ok)
+            {
+                passed.Add(rig.Skeleton);
+                HumanSources.GetValue(rig.Skeleton, _ => human!.Skeleton);
+            }
             notes.Add($"{file} ({rig.Skeleton.Bones.Count} bones) {(ok ? "takes the body sliders" : $"does not match {vanilla}: vanilla gate")}");
         }
 

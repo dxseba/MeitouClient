@@ -145,13 +145,33 @@ sealed class AutonomySystem(string modId, PopulationData population, GameDatabas
         if (!changed && world.Tick % 30 != 0) return;
 
         Schedule(world);
+        if (world.Tick % 30 == 0) Shop(world);
         _members = Members(world);
         View = Publish(world);
+    }
+
+    void Shop(World world)
+    {
+        var settings = SquadAutonomyMod.Settings;
+        if (!settings.AutoShop || string.IsNullOrWhiteSpace(settings.ShoppingList) ||
+            world.Systems.OfType<Meitou.Simulation.Trading.TradeSystem>().FirstOrDefault()?.PublishTrade() is not { } trade ||
+            !_plans.Keys.Any(id => world.Squads.Find(id) is { Autonomous: true } squad && squad.Members.Contains(trade.Customer))) return;
+
+        foreach (string wanted in settings.ShoppingList.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var item = trade.Stock.FirstOrDefault(i => i.Record == wanted || i.Name.Equals(wanted, StringComparison.OrdinalIgnoreCase));
+            if (item is null || item.UnitPrice < 0 || item.UnitPrice > trade.PlayerMoney - settings.Reserve) continue;
+            if (trade.Goods.Where(i => i.Record == item.Record).Sum(i => i.Quantity) >= settings.StockTarget) continue;
+            enqueue(new Meitou.Simulation.Trading.BuyItem(item.Token, 1) { Tick = world.Tick + 1, Into = trade.Customer });
+            return;
+        }
     }
 
     #region Orders
 
     // Real labour searches the squad's home town. Anchor an unassigned plan only inside its own outpost.
+    bool HasGateDuty(Plan plan) => plan.Packages.Any(p => population.Ai.Package(p.Id)?.Roles.Any(r => r.Any(g => g.Task.Type == TaskType.ManTheGate)) == true);
+
     void EnsureWorkTown(World world, Squad squad, Plan plan)
     {
         if (squad.AssignedHome is not null || (!Labours(plan) && !GuardsTown(plan)) || !world.Characters.TryResolveNext(squad.Leader, out int slot)) return;
@@ -162,8 +182,10 @@ sealed class AutonomySystem(string modId, PopulationData population, GameDatabas
             .Where(x => x.Distance <= x.Town.Radius * x.Town.Radius).OrderBy(x => x.Distance).FirstOrDefault().Town;
         if (town is null) { world.Post($"{squad.Name}: set a home building in your outpost for this assignment."); return; }
 
+        bool gateDuty = HasGateDuty(plan);
         var home = world.Buildings.All.Where(b => b.Complete && b.Owner == squad.Faction && b.Parent is null
-            && TownLookup.PlayerTownOf(world, b)?.Number == town.Number)
+            && TownLookup.PlayerTownOf(world, b)?.Number == town.Number
+            && (!gateDuty || (data.Find(b.Record) is { } record && Meitou.Data.World.TownBuildings.IsGate(data, record, new()))))
             .OrderBy(b => System.Numerics.Vector3.DistanceSquared(b.Position, pos)).ThenBy(b => b.Id, StringComparer.Ordinal).FirstOrDefault();
         if (home is null) return;
         enqueue(new SetSquadHome(squad.Id, home.Id) { Tick = world.Tick + 1 });
@@ -262,6 +284,9 @@ sealed class AutonomySystem(string modId, PopulationData population, GameDatabas
         }
 
         long tick = world.Tick + 1;
+        // The engine resolves a gate post from the home, even when selected as a workplace.
+        if (work && world.Fixtures.All.Any(f => f.IsGate && f.Building == world.Player.InspectedBuilding))
+            enqueue(new SetSquadHome(squad.Id, key) { Tick = tick });
         enqueue(work ? new SetSquadWork(squad.Id, key) { Tick = tick } : new SetSquadHome(squad.Id, key) { Tick = tick });
         world.Post($"{tr("Set")} {squad.Name} {tr(work ? "work building:" : "home building:")} {ReportName(world, key)}");
     }
@@ -362,11 +387,14 @@ sealed class AutonomySystem(string modId, PopulationData population, GameDatabas
             bool leaderInBed = table.TryResolveNext(squad.Leader, out int slot) && table.Cold(slot) is { InSomething: HeldState.Bed };
             bool relaxing = MemberStates.GoalOf(world, squad.Leader) == TaskType.RelaxInTownPackage;
             bool off = OffWork(plan, hour);
+            bool guardGate = squad.AssignedHome is { } home && HasGateDuty(plan)
+                && world.Fixtures.All.Any(f => f.IsGate && f.Building == home);
             foreach (var member in squad.Members)
             {
                 if (_states.Of(world, member) is not { } self) continue;
 
-                rules[member] = new(plan.Switches, plan.Rules, plan.Labour, off, leaderInBed, relaxing, member == squad.Leader, self);
+                rules[member] = new(plan.Switches, plan.Rules, plan.Labour, off, leaderInBed, relaxing, member == squad.Leader, self,
+                    guardGate);
             }
         }
 
@@ -458,7 +486,7 @@ sealed class AutonomySystem(string modId, PopulationData population, GameDatabas
     /// </summary>
     bool GuardsTown(Plan plan) =>
         plan.Packages.Any(p => population.Ai.Package(p.Id)?.Roles.Any(r => r.Any(g => g.Task.Type is
-            TaskType.PatrolTown or TaskType.StandAtGuardNodeHometownOutside or TaskType.StandAtGuardNodeHomebuilding
+            TaskType.ManTheGate or TaskType.PatrolTown or TaskType.StandAtGuardNodeHometownOutside or TaskType.StandAtGuardNodeHomebuilding
             or TaskType.StandAtGuardNodeHomebuildingIndoorsOnly)) == true);
 
     bool Labours(Plan plan) =>

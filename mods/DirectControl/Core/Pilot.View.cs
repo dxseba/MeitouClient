@@ -18,7 +18,7 @@ sealed partial class Pilot
 
     public void ApplyView(WorldCamera camera)
     {
-        var snapshot = HostAccess.Session?.CurrentSnapshot;
+        var snapshot = HostAccess.Client?.CurrentSnapshot;
         if (!On || snapshot is null || HostAccess.Find(snapshot, Controlled) is not { } me || View == View.Normal && !FaceCam)
         {
             RestoreFov(camera);

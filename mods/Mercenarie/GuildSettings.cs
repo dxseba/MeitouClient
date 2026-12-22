@@ -11,4 +11,11 @@ public sealed class GuildSettings
 
     [Setting("Guild House clients", Hint = "Clients walk into an operational Guild House with work to offer.")]
     public bool HouseClients { get; set; } = true;
+
+    [Setting("Payroll squad", Hint = "Exact name of one player squad. Leave blank to disable payroll.", MaxLength = 100)]
+    public string PayrollSquad { get; set; } = "";
+
+    [Setting("Daily wage per mercenary", Hint = "Deduct wages every seven game days for living squad members. Zero disables payroll.", Min = 0, Max = 10000)]
+    public int DailyWage { get; set; }
+
 }

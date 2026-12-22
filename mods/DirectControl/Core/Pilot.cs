@@ -76,7 +76,9 @@ sealed partial class Pilot(ModContext context, ControlSettings settings)
     /// <summary>
     /// The world the state belongs to: a new game or a load turns direct control off.
     /// </summary>
-    World? _world;
+    object? _world;
+    long _nextRemoteMove;
+    bool _remoteMoving;
 
     /// <summary>
     /// The last steer sent (to send only changes).
@@ -90,7 +92,7 @@ sealed partial class Pilot(ModContext context, ControlSettings settings)
     {
         if (!NoteWorld() || !On) return;
 
-        var snapshot = HostAccess.Session?.CurrentSnapshot;
+        var snapshot = HostAccess.Client?.CurrentSnapshot;
         if (snapshot is null || HostAccess.Find(snapshot, Controlled) is not { } me || !Fit(me))
         {
             TurnOff(context.Tr("Direct Control is off: your character cannot be controlled."));
@@ -110,10 +112,12 @@ sealed partial class Pilot(ModContext context, ControlSettings settings)
     /// </summary>
     bool NoteWorld()
     {
-        var world = HostAccess.Session?.World;
+        object? world = (object?)HostAccess.Session?.World ?? HostAccess.Client;
         if (ReferenceEquals(world, _world)) return true;
 
         _world = world;
+        _remoteMoving = false;
+        _nextRemoteMove = 0;
         (On, Controlled, View, Manual, LookActive) = (false, CharacterId.None, View.Normal, false, false);
         ClearCombatKeys();
         return false;
@@ -159,6 +163,21 @@ sealed partial class Pilot(ModContext context, ControlSettings settings)
         var r = new Vector2(MathF.Cos(yaw), -MathF.Sin(yaw));
         var wanted = f * forward + r * right;
         var direction = wanted == Vector2.Zero || Blocking || FaceCam ? Vector2.Zero : Quantise(Vector2.Normalize(wanted));
+        // Replica clients have no local ControlSystem. Send ordinary owned-character
+        // orders so the server validates movement and other players keep their controls.
+        if (HostAccess.Client is { HasWorld: false } remote)
+        {
+            if (direction == Vector2.Zero) StopRemote();
+            else if (!_remoteMoving || direction != _sent.Direction || remote.CommandTick >= _nextRemoteMove)
+            {
+                var target = me.Position + new Vector3(direction.X, 0, direction.Y) * 24;
+                remote.Enqueue(new MoveOrder([me.Id], target) { Tick = remote.CommandTick });
+                _sent.Direction = direction;
+                _nextRemoteMove = remote.CommandTick + 5;
+                _remoteMoving = true;
+            }
+            return;
+        }
         GetUp(me, direction);
 
         bool face = View == View.FirstPerson;
@@ -231,7 +250,23 @@ sealed partial class Pilot(ModContext context, ControlSettings settings)
         foreach (var action in taken) Patches.SetAction?.Invoke(actions, action, false, false, false);
     }
 
-    void Send(SimCommand command) => context.Enqueue(command);
+    void StopRemote()
+    {
+        if (_remoteMoving && HostAccess.Client is { HasWorld: false } remote && !Controlled.IsNone)
+            remote.Enqueue(new StopCommand([Controlled]) { Tick = remote.CommandTick });
+        _remoteMoving = false;
+    }
+
+    void Send(SimCommand command)
+    {
+        if (HostAccess.Client is { HasWorld: false } remote)
+        {
+            if (command is not (SteerCommand or ControlCommand or CombatPress or SwapWeaponCommand or StanceCommand))
+                remote.Enqueue(command with { Tick = remote.CommandTick });
+            return;
+        }
+        context.Enqueue(command);
+    }
 
     long Now => context.Tick;
 
@@ -240,6 +275,7 @@ sealed partial class Pilot(ModContext context, ControlSettings settings)
     /// </summary>
     public void TurnOn(CharacterId id)
     {
+        StopRemote();
         (On, Controlled) = (true, id);
         _sent = default;
         HostAccess.Follow = id;
@@ -258,6 +294,7 @@ sealed partial class Pilot(ModContext context, ControlSettings settings)
         if (!On) return;
 
         SetView(View.Normal);
+        StopRemote();
         (On, Manual, LookActive) = (false, false, false);
         ClearCombatKeys();
         Controlled = CharacterId.None;

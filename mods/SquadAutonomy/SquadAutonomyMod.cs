@@ -33,9 +33,26 @@ public sealed class SquadAutonomyMod : IMod
     /// </summary>
     static readonly string[] OriginalFolders = ["3800729618", "SquadAutonomy"];
 
+    static Meitou.Data.GameDatabase? s_data;
+
+    // Built homes otherwise lose the gate flag used by the guard AI.
+#pragma warning disable IDE1006
+    static void MarkGate(ref Meitou.Data.World.TownBuilding __result)
+    {
+        if (__result is { IsGate: false } && s_data?.Find(__result.BuildingId) is { } building &&
+            Meitou.Data.World.TownBuildings.IsGate(s_data, building, new()))
+            __result = __result with { IsGate = true };
+    }
+#pragma warning restore IDE1006
+
     public void Initialize(ModContext context)
     {
         AddTranslations(context);
+        s_data = context.Data;
+        var autonomy = typeof(Meitou.Simulation.Ai.SquadAutonomy);
+        var built = HarmonyLib.AccessTools.Method(autonomy, "BuiltHome") ?? HarmonyLib.AccessTools.Method(autonomy, "Built");
+        if (built is not null)
+            context.Harmony.Patch(built, postfix: new HarmonyLib.HarmonyMethod(typeof(SquadAutonomyMod), nameof(MarkGate)));
         SettingsGroup = context.AddSettings(Settings);
         AutonomyLog.Sink = context.Log;
 
@@ -90,6 +107,18 @@ public sealed class SquadAutonomyMod : IMod
 /// </summary>
 public sealed class AutonomySettings
 {
+    [Setting("Auto shopping", Hint = "Restock autonomous customers at an open shop. Uses the normal trade price and inventory checks.")]
+    public bool AutoShop { get; set; }
+
+    [Setting("Shopping list", Hint = "Item names or record IDs separated by semicolons. Example: Bread; Dried Meat", MaxLength = 400)]
+    public string ShoppingList { get; set; } = "";
+
+    [Setting("Units per item", Min = 1, Max = 100)]
+    public int StockTarget { get; set; } = 1;
+
+    [Setting("Keep this many cats", Min = 0, Max = 1000000)]
+    public int Reserve { get; set; } = 1000;
+
     /// <summary>
     /// The original's <c>ShowOnMain</c> (default true).
     /// </summary>

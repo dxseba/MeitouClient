@@ -79,6 +79,9 @@ sealed class GuildState
     public List<ClosedContract> History { get; set; } = [];
     public List<GuildHouse> Houses { get; set; } = [];
     public List<Lease> Leases { get; set; } = [];
+    public int NextPayDay { get; set; } = -1;
+    public string PayrollSquad { get; set; } = "";
+    public long Paid { get; set; }
     public int RentDay { get; set; } = -1;
     public ulong Spawns { get; set; }
 

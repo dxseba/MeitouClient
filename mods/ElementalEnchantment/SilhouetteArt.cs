@@ -41,7 +41,7 @@ static class SilhouetteArt
         {
             for (int c = 0; c < 150; c++)
             {
-                int at = ((11 + r * 1285 / 228) * OriginalArt.SilhouetteWidth + 222 + c * 852 / 150) * 4;
+                int at = figure.Length == 150 * 228 * 4 ? (r * 150 + c) * 4 : ((11 + r * 1285 / 228) * OriginalArt.SilhouetteWidth + 222 + c * 852 / 150) * 4;
                 if (figure[at + 3] != 0) canvas.Copy(5 + c, 7 + r, figure, at);
             }
         }

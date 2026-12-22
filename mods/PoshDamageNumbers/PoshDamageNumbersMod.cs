@@ -15,9 +15,11 @@ namespace Meitou.PoshDamageNumbers;
 public sealed class PoshDamageNumbersMod : IMod
 {
     #pragma warning disable IDE1006 // Harmony result parameter
-    static void FilterDamage(Meitou.Simulation.Floater f, ref bool __result)
+    static bool FilterDamage(in Meitou.Simulation.Floater __0, ref string? __result)
     {
-        if (Settings.Enabled && f.Kind == Meitou.Simulation.FloaterKind.Damage) __result = true;
+        if (!Settings.Enabled || __0.Kind != Meitou.Simulation.FloaterKind.Damage) return true;
+        __result = null;
+        return false;
     }
 
     #pragma warning restore IDE1006
@@ -44,9 +46,10 @@ public sealed class PoshDamageNumbersMod : IMod
     {
         s_language = context.Language;
         context.AddSettings(Settings);
-        var type = HarmonyLib.AccessTools.TypeByName("Meitou.Game.Ui.DamageFloaters");
-        if (type is not null && HarmonyLib.AccessTools.Method(type, "OutOfRange", [typeof(Meitou.Simulation.Floater)]) is { } range)
-            context.Harmony.Patch(range, postfix: new HarmonyLib.HarmonyMethod(typeof(PoshDamageNumbersMod), nameof(FilterDamage)));
+        var type = HarmonyLib.AccessTools.TypeByName("Meitou.Game.Effects.FloaterText");
+        if (type is not null && HarmonyLib.AccessTools.Method(type, "Format") is { } format)
+            context.Harmony.Patch(format, prefix: new HarmonyLib.HarmonyMethod(typeof(PoshDamageNumbersMod), nameof(FilterDamage)));
+        else context.Log("Cannot suppress native damage text: FloaterText.Format missing.");
         Atlas = Atlas.Load(context);
         context.AddSystem("hits", _ => new HitWatch(Settings, context.Log), SystemAnchor.End);
         context.AddFrame(Floaters.Frame);

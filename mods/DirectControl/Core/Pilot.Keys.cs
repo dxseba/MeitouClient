@@ -16,7 +16,7 @@ sealed partial class Pilot
 
     public void AddKeys()
     {
-        context.AddKeyAction("toggle", settings.Classic ? "Toggle Direct Control" : "Toggle V mode (Action RPG)", Toggle, Binding.Of(Key.V).With(KeyModifiers.Shift));
+        context.AddKeyAction("toggle", settings.Classic ? "Toggle Direct Control" : "Toggle V mode (Action RPG)", Toggle, settings.Classic && settings.PlainV ? Binding.Of(Key.V) : Binding.Of(Key.V).With(KeyModifiers.Shift));
         if (settings.Classic) AddClassicKeys();
         else AddActionKeys();
     }
@@ -25,8 +25,8 @@ sealed partial class Pilot
     {
         context.AddKeyAction("speed", "Cycle speed (Direct Control)", _ => WhenOn(CycleSpeed), Binding.Of(Key.X).With(KeyModifiers.Shift));
         context.AddKeyAction("take", "Control the character under the cursor", Take, Binding.Of(Key.G));
-        context.AddKeyAction("first-person", "First-person view", _ => WhenOn(() => Flip(View.FirstPerson)), Binding.Of(Key.O).With(KeyModifiers.Shift));
-        context.AddKeyAction("third-person", "Third-person action camera", _ => WhenOn(() => Flip(View.Shoulder)), Binding.Of(Key.U));
+        context.AddKeyAction("first-person", "First-person view", key => CameraKey(key, View.FirstPerson), Binding.Of(Key.O).With(KeyModifiers.Shift));
+        context.AddKeyAction("third-person", "Third-person action camera", key => CameraKey(key, View.Shoulder), Binding.Of(Key.U));
         context.AddKeyAction("shoulder", "Swap camera shoulder", _ => Shoulder = -Shoulder, Binding.Of(Key.N));
         context.AddKeyAction("sneak", "Toggle sneak (Direct Control)", _ => WhenOn(Sneak), Binding.Of(Key.C).With(KeyModifiers.Shift));
         context.AddKeyAction("manual", "Manual combat on / off", _ => WhenOn(ToggleManual), Binding.Of(Key.Z));
@@ -44,6 +44,12 @@ sealed partial class Pilot
     void CycleSpeed() => Send(new RunSpeedCommand([Controlled]) { Tick = Now });
 
     void Sneak() => Send(new OrdersCommand([Controlled], CharacterOrders.Sneak) { Tick = Now });
+
+    void CameraKey(ModKeyContext key, View view)
+    {
+        if (!On) Toggle(key);
+        if (On) Flip(view);
+    }
 
     void Flip(View view) => SetView(View == view ? View.Normal : view);
 
@@ -63,7 +69,13 @@ sealed partial class Pilot
             return;
         }
 
-        if (key.Selected.Count == 0 || HostAccess.Find(key.Snapshot, key.Selected[0]) is not { } c || !Fit(c)) return;
+        NoteWorld();
+        var c = key.Selected.Select(id => HostAccess.Find(key.Snapshot, id)).FirstOrDefault(candidate => candidate is not null && Fit(candidate));
+        if (c is null)
+        {
+            _notice = context.Tr("Select a conscious character you control.");
+            return;
+        }
 
         Manual = !settings.Classic;
         TurnOn(c.Id);
@@ -96,7 +108,7 @@ sealed partial class Pilot
     List<CharacterId> Mates()
     {
         var mates = new List<CharacterId>();
-        if (HostAccess.Session?.CurrentSnapshot is not { } snapshot || HostAccess.Find(snapshot, Controlled) is not { } me) return mates;
+        if (HostAccess.Client?.CurrentSnapshot is not { } snapshot || HostAccess.Find(snapshot, Controlled) is not { } me) return mates;
 
         foreach (var c in snapshot.Characters)
         {

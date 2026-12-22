@@ -38,7 +38,7 @@ sealed class StorageDisplays
             if (fill is not null)
             {
                 int count = storage.Items.Sum(item => item.Quantity);
-                int stage = fill.StartsWith("hopper", StringComparison.Ordinal) ? Math.Min(5, (count + 19) / 20) : Math.Min(30, count / 2);
+                int stage = fill.StartsWith("hopper", StringComparison.Ordinal) ? Math.Min(5, (count + 19) / 20) : Math.Min(30, (count + 1) / 2);
                 if (stage > 0) (next ??= []).Add(new(key, storage.Items[0].Record, "", site.Position, site.Rotation,
                     MeshRoot + $"vss_{fill}_{stage}.mesh", false));
                 continue;

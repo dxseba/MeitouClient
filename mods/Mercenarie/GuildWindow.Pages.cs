@@ -81,6 +81,10 @@ sealed partial class GuildWindow
     {
         string next = v.Level < 10 ? $"{v.Xp} / {Pricing.XpFor(v.Level + 1)} XP" : $"{context.Tr("Prestige")}: {v.Prestige}";
         yield return $"{context.Tr("Guild XP")}: {next}    {context.Tr("day")} {v.Day}";
+        yield return $"Funds {v.Funds} Cats    Active contracts {v.Active.Count}    Completed history {v.History.Count}";
+        if (v.Salaried > 0)
+            yield return $"Payroll {v.Salaried} members    {v.Weekly} Cats / week    Due day {v.Payday}    Paid {v.Paid} Cats"
+                + (v.Day >= v.Payday && v.Funds < v.Weekly ? "    Insufficient funds" : "");
         yield return context.Tr("YOUR GUILD HOUSES") + (v.Houses.Count == 0 ? ": " + context.Tr("No active Guild House.") : "");
         foreach (var h in v.Houses) yield return $"    {h.Name}";
 

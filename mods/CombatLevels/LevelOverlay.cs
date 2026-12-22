@@ -75,8 +75,8 @@ sealed class LevelOverlay(LevelBoard board, LevelSettings settings)
         board.Interest = new Interest(me?.Id, me?.Position ?? default, settings.Radius * UnitsPerMetre, frame.Shown, frame.Hovered);
         var levels = board.Levels;
         Mine = me is not null && levels.TryGetValue(me.Id, out var mine) ? mine : null;
-        Overheads = frame.UiVisible && me is not null ? Collect(frame, me, levels) : [];
-        Pointer = frame.UiVisible && settings.Hover ? PointerOf(frame, snapshot, levels) : null;
+        Overheads = frame.UiVisible && !settings.HoverOnly && me is not null ? Collect(frame, me, levels) : [];
+        Pointer = frame.UiVisible && (settings.Hover || settings.HoverOnly) ? PointerOf(frame, snapshot, levels) : null;
     }
 
     #region Colours

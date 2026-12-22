@@ -51,7 +51,7 @@ readonly record struct MemberState(bool HasOrders, bool Inside, bool Asleep, boo
 /// current goal <c>RELAX_IN_TOWN_PACKAGE</c>), whether it leads the squad itself, and its own state.
 /// </summary>
 readonly record struct MemberRule(CombatSwitches Switches, RestRules Rest, LabourPriorities Labour, bool OffWork, bool LeaderInBed,
-    bool LeaderRelaxing, bool IsLeader, MemberState Self);
+    bool LeaderRelaxing, bool IsLeader, MemberState Self, bool GuardGate);
 
 /// <summary>
 /// The original's score hooks (its shipped source and DLL) as a chooser desire filter on an autonomous squad's members. <c>Tasker::score</c>, on
@@ -84,6 +84,7 @@ sealed class AutonomyDesire(Func<FrozenDictionary<CharacterId, MemberRule>?> mem
         if (ask.Kind is not (GoalDesireKind.Goal or GoalDesireKind.PlanStep or GoalDesireKind.HeldScore)) return ask.Desire;
         if (members() is not { } table || !table.TryGetValue(ask.Character, out var rule)) return ask.Desire;
 
+        if (rule.GuardGate && !rule.OffWork && ask.Type == TaskType.PatrolTown) return 0;
         float score = ask.Kind == GoalDesireKind.HeldScore ? Held(ask) : ask.Type switch
         {
             TaskType.GoHomeAndGoToBed or TaskType.GoHomeAndGoToBedSecure => GoToBed(rule),

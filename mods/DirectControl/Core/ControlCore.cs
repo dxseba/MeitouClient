@@ -17,8 +17,8 @@ public static class ControlCore
         var pilot = new Pilot(context, settings);
         Pilot.Current = pilot;
         context.AddSystem("control", _ => new ControlSystem(context.RngPurpose, constants), SystemAnchor.Before(StandardParts.Movement));
-        pilot.AddKeys();
         context.AddSettings(settings).Changed += _ => Resend(pilot);
+        pilot.AddKeys();
         context.AddFrame(pilot.Frame);
         context.AddCombatHitFeed(pilot.Hits);
         context.AddUi(new ControlOverlay(context.Id + ".overlay"));
