@@ -1,0 +1,21 @@
+SlaverMod 1.1.0 - MeitouClient 0.46.2 multiplayer preview
+Server-validated recruitment, rewards and trade. Simultaneous purchases cannot charge twice for the same NPC. Rebellions are evaluated per clan. Caravans rotate between clan outposts and their leaders now offer buying and selling. Keep the original SlaverMod enabled.
+Tested in co-op and Free Clans PvP with two clients. Install matching versions on server and clients, then restart. Source included in source.zip.
+
+MeitouSlaverMod - MeitouClient 0.37.0 / 0.38.0 compatibility
+Restore trade actions for the Slaver Boss without a regular shop. Recognize Slave Traders by faction ID in translated games.
+
+MeitouSlaverMod - MeitouClient 0.37.0
+Rebuilt for MeitouClient 0.37.0 and updated the minimum client version. Updated source.zip.
+
+2026-12-15 - Meitou 0.29.0
+When Meitou marks a tracked player-owned slave as escaped, transfer the character to an NPC squad and retain the runaway record. Voluntary releases still use the submission rules.
+
+MeitouSlaverMod - MeitouClient 0.29.0
+Rebuilt for MeitouClient 0.29.0 and updated the minimum client version. Updated source.zip.
+
+SlaverMod — MeitouClient 0.28.1
+Rebuilt SlaverMod.dll for MeitouClient 0.28.1. Requires 0.28.1 or later. Included the C# project and build instructions in source.zip.
+Updated prisoner transfers to use current squad APIs with faction and capacity checks.
+
+This update was prepared with assistance from OpenAI Codex (GPT-6).

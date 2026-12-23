@@ -34,8 +34,7 @@ public sealed class KillCounterUi : IUiExtension
     {
         if (context.Character is not { } character) return null;
 
-        var id = character.LastingId;
-        var tally = id.IsNone || KillCounterSystem.Current is not { } counter ? default : counter.Published.GetValueOrDefault(id.Value);
+        var tally = KillCounterSystem.ReadScore(character);
         var root = new UiNode("kills") { Placement = UiPlacement.Fill, Pickable = false };
         Row(root, 0, "Kills", tally.Kills);
         Row(root, 1, "KO's", tally.Knockouts);

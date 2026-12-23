@@ -24,7 +24,22 @@ sealed partial class SlaverSystem
         double now = world.GameHours;
         if (c.NextAt < 0) c.NextAt = now + settings.SlaveCaravanDays * 24;
 
-        if (world.Buildings.Towns.FirstOrDefault(t => t.Owner == world.Player.Faction) is not { } town) return;
+        // Keep the announced destination through arrival and departure, even if another clan builds a town.
+        var towns = world.Buildings.Towns;
+        var town = towns.FirstOrDefault(t => t.Owner == c.Destination && t.Owner >= 0 && world.Players.Of(t.Owner) != null);
+        if (town is null)
+        {
+            if (c.Phase != CaravanPhase.None && c.Destination >= 0)
+            {
+                Gone(world, c, now);
+                return;
+            }
+            if (now < c.NextAt - 24 && c.Phase == CaravanPhase.None) return;
+            town = towns.Where(t => t.Owner >= 0 && world.Players.Of(t.Owner) != null)
+                .OrderBy(t => t.Owner <= c.LastOwner).ThenBy(t => t.Owner).FirstOrDefault();
+            if (town is null) return;
+            c.Destination = town.Owner;
+        }
 
         switch (c.Phase)
         {
@@ -101,7 +116,7 @@ sealed partial class SlaverSystem
 
         (c.Phase, c.NextAt) = (CaravanPhase.Staying, now + settings.SlaveCaravanStayHours);
         var leader = world.Characters.Cold(members[0])!;
-        world.Post($"The slave caravan arrived. Talk to {leader.Name} to buy or sell slaves.");
+        world.Post($"The slave caravan arrived. Talk to {leader.Name} at {town.Name} to buy or sell slaves.");
         Say(world, world.Characters.IdOf(members[0]), "CaravanArrive");
     }
 
@@ -131,6 +146,7 @@ sealed partial class SlaverSystem
     {
         if (world.Platoons.FindByTag(modId, c.Tag) is { } platoon) spawner!.DespawnPlatoon(world, platoon.Id);
 
+        (c.LastOwner, c.Destination) = (c.Destination, -1);
         (c.Phase, c.NextAt, c.Warned, c.Tag) = (CaravanPhase.None, now + settings.SlaveCaravanDays * 24, false, "");
     }
 

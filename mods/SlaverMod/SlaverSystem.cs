@@ -47,6 +47,12 @@ sealed partial class SlaverSystem(SlaverSettings settings, PopulationData popula
 
         foreach (var command in commands)
         {
+            if (command.Seat != 0 && command is SlaveTradeOrder or TradeConfirm or BuyKitOrder or CloseTradeWindow)
+            {
+                RemoteTrade(world, command);
+                continue;
+            }
+            if (command.Seat != 0 && command is EnslaveOrder or SlaveOrder && !Allowed(world, command)) continue;
             if (command is EnslaveOrder e) Begin(world, e);
             else if (command is SlaveOrder o) Act(world, o);
             else if (command is SlaveTradeOrder trade) OpenTrade(world, trade);
@@ -75,7 +81,7 @@ sealed partial class SlaverSystem(SlaverSettings settings, PopulationData popula
         foreach (var lasting in _state.Slaves.Keys)
             if (Resolve(world, lasting, out _, out var c)
                 && c is { IsPlayer: true, SlaveState: 2, Medical.Dead: false }
-                && c.SlaveOwner == world.Player.Faction && c.Faction == world.Player.Faction)
+                && c.SlaveOwner == c.Faction && world.Players.Of(c.Faction) != null)
                 _escaped.Add(lasting);
         foreach (var lasting in _escaped)
             if (Resolve(world, lasting, out int slot, out var c))
@@ -94,6 +100,10 @@ sealed partial class SlaverSystem(SlaverSettings settings, PopulationData popula
         }
 
         StepCaravan(world);
+        if (_windows.Count != 0 && world.Beat(30, 17))
+            foreach (int seat in _windows.Keys.ToArray())
+                if (!CanTrade(world, new BuyKitOrder { Seat = seat, Tick = world.Tick }))
+                    _windows.Remove(seat);
 
         if (world.Beat(10, 5)) Publish(world);
     }
@@ -151,7 +161,7 @@ sealed partial class SlaverSystem(SlaverSettings settings, PopulationData popula
         if (!table.TryResolveNext(ask.Target, out int t) || !PlayerSlave(table.Cold(t))) return true;
         if (!table.TryResolveNext(ask.Attacker, out int a) || table.Cold(a) is not { IsPlayer: false } attacker) return true;
 
-        return AggroSystem.IsEnemy(population.Relations, world.Player.Faction, attacker.Faction);
+        return AggroSystem.IsEnemy(population.Relations, table.Cold(t)!.Faction, attacker.Faction);
     }
 
     #endregion

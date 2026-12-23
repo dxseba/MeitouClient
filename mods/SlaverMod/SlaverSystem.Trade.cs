@@ -53,10 +53,10 @@ sealed partial class SlaverSystem
             return;
         }
 
-        var rows = order.Selling ? SellRows(world, s) : BuyRows(world, s, slaver);
+        var rows = order.Selling ? SellRows(world, s, table.Cold(p)!.Faction) : BuyRows(world, s, slaver);
         if (rows.Count == 0) world.Post(order.Selling ? "You have no slaves near the trader to sell." : "The trader has no slaves for sale here.");
 
-        Trade = new TradeView(++_tradeId, order.Player, order.Slaver, slaver.Name, order.Selling, rows, world.Player.Money,
+        Trade = new TradeView(++_tradeId, order.Player, order.Slaver, slaver.Name, order.Selling, rows, world.Players.SeatOf(order)!.Faction.Money,
             (long)settings.ShackleKitPrice);
     }
 
@@ -75,12 +75,12 @@ sealed partial class SlaverSystem
         return rows;
     }
 
-    List<TradeRow> SellRows(World world, int s)
+    List<TradeRow> SellRows(World world, int s, int faction)
     {
         var rows = new List<TradeRow>();
         foreach (var (lasting, record) in _state.Slaves)
         {
-            if (Resolve(world, lasting, out int i, out var c) && PlayerSlave(c) && Distance(world, i, s) <= settings.TradeRadius)
+            if (Resolve(world, lasting, out int i, out var c) && PlayerSlave(c) && c.Faction == faction && Distance(world, i, s) <= settings.TradeRadius)
                 rows.Add(Row(world.Characters.IdOf(i), c, record.Submission, settings.TradeSellMult));
         }
 
@@ -123,29 +123,31 @@ sealed partial class SlaverSystem
             else if (!Buy(world, view, row)) break;
         }
 
-        OpenTrade(world, new SlaveTradeOrder(view.Player, view.Slaver, view.Selling) { Tick = world.Tick });
+        OpenTrade(world, new SlaveTradeOrder(view.Player, view.Slaver, view.Selling) { Seat = confirm.Seat, Tick = world.Tick });
     }
 
     bool Buy(World world, TradeView view, TradeRow row)
     {
-        if (world.Player.Money < row.Price)
+        if (!world.Characters.TryResolveNext(view.Player, out int buyer)
+            || world.Characters.Cold(buyer) is not { IsPlayer: true } actor || world.Players.Of(actor.Faction) is not { } clan) return false;
+        if (clan.Money < row.Price)
         {
             world.Post($"Not enough money to buy {row.Name}");
             return false;
         }
 
         var table = world.Characters;
-        if (!table.TryResolveNext(row.Character, out int s) || table.Cold(s) is not { SlaveState: 1 } c) return true;
+        if (!table.TryResolveNext(row.Character, out int s) || table.Cold(s) is not { SlaveState: 1, IsPlayer: false, Medical.Dead: false } c) return true;
 
         ulong lasting = Lasting(world, row.Character);
         float start = (Race(c).Start ?? settings.SubmissionStart) + settings.TradeBoughtBonus;
-        if (!MakeSlave(world, s, c, lasting, Math.Clamp(start, 0, 100), FactionId(c.Faction)))
+        if (!MakeSlave(world, s, c, lasting, Math.Clamp(start, 0, 100), FactionId(c.Faction), clan.Index))
         {
             world.Post($"The game refused the purchase of {row.Name}");
             return true;
         }
 
-        world.Player.Money -= row.Price;
+        clan.Money -= row.Price;
         if (LockSystem.WornShackles(c) is null && population.Items.Create(settings.ShackleItem) is { Lock: not null } shackles)
         {
             shackles.Lock.Locked = true;
@@ -167,12 +169,14 @@ sealed partial class SlaverSystem
             || world.Squads.Find(slaver.SquadId) is not { } squad)
             return;
 
+        if (!table.TryResolveNext(view.Player, out int seller) || table.Cold(seller)?.Faction != c.Faction
+            || world.Players.Of(c.Faction) is not { } payee) return;
         _state.Slaves.Remove(Lasting(world, row.Character));
         Say(world, row.Character, "SoldSlave");
         JoinNpcSquad(world, s, c, slaver.Faction, squad);
         c.Role = (int)SquadRole.Slave;
         FixtureRegistry.Enslave(world, c, slaver.Faction, squad.Id);
-        world.Player.Money += row.Price;
+        payee.Money += row.Price;
         world.Post($"sold {row.Name} for {row.Price}");
     }
 
@@ -180,8 +184,10 @@ sealed partial class SlaverSystem
     {
         if (Trade is not { } view) return;
 
+        if (!world.Characters.TryResolveNext(view.Player, out int buyer)
+            || world.Characters.Cold(buyer) is not { IsPlayer: true } actor || world.Players.Of(actor.Faction) is not { } clan) return;
         long price = (long)settings.ShackleKitPrice;
-        if (world.Player.Money < price)
+        if (clan.Money < price)
         {
             world.Post("Not enough money for a shackle kit.");
             return;
@@ -195,8 +201,8 @@ sealed partial class SlaverSystem
         }
 
         inv.Add(kit);
-        world.Player.Money -= price;
+        clan.Money -= price;
         world.Post($"{world.Characters.Cold(p)!.Name} bought a shackle kit.");
-        Trade = view with { Money = world.Player.Money };
+        Trade = view with { Money = clan.Money };
     }
 }

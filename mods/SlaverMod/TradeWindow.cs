@@ -68,7 +68,11 @@ sealed class TradeWindow(ModContext context) : IUiExtension
     {
         if (SlaverSystem.Trade is not { } view) return new UiNode("sm-trade-hidden") { Visible = false };
 
-        if (view.Id != _viewId) (_viewId, _page) = (view.Id, 0);
+        if (view.Id != _viewId)
+        {
+            (_viewId, _page) = (view.Id, 0);
+            _ticked.Clear();
+        }
         _ticked.IntersectWith(view.Rows.Select(r => r.Character));
 
         var body = new UiNode("sm-trade")

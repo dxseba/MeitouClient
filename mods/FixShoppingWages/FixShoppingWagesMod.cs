@@ -22,6 +22,9 @@ public sealed class FixShoppingWagesMod : IMod
         int driedMeat = DriedMeatPrice(context.Data);
         context.Log(driedMeat > 0 ? $"Fix Shopping Wages: Dried Meat average price {driedMeat}" : "Fix Shopping Wages: no Dried Meat record");
         context.AddSystem("wages", _ => new WageSystem(settings, context.Data, context.RngPurpose, driedMeat, context.Log), SystemAnchor.End);
+        context.RegisterSnapshotExtra<WageSystem.Payroll>("payroll-v1", new PortNetwork.ViewCodec<WageSystem.Payroll>());
+        context.AddConsoleCommand("wage-status", "wage-status", "Show the server's latest daily NPC payroll.", c =>
+            c.Snapshot.Extra<WageSystem.Payroll>()?.ToString() ?? "Waiting for payroll.");
         AddHotkeys(context, settings);
     }
 

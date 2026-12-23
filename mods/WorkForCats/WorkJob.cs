@@ -32,7 +32,7 @@ internal sealed class WorkJob(WorkSystem system) : IJobSource, ITaskHandler
         var cold = world.Characters.Cold(slot)!;
         if (cold.Jobs[k].Site is not { } site) return DecisionCheck.No("no workplace");
         if (cold.Medical is { Incapacitated: true } || !cold.CarriedBy.IsNone || !cold.Carrying.IsNone) return DecisionCheck.No("cannot work now");
-        if (system.Eligible(world, site) is not { } place) return DecisionCheck.No("the workplace no longer employs");
+        if (system.Eligible(world, site, cold.Faction) is not { } place) return DecisionCheck.No("the workplace no longer employs");
         if (system.Waiting(world, slot)) return DecisionCheck.No("could not reach the workplace");
         if (Continues(world, slot, cold, k, place)) return DecisionCheck.Runs;
 
@@ -44,7 +44,7 @@ internal sealed class WorkJob(WorkSystem system) : IJobSource, ITaskHandler
     {
         var table = world.Characters;
         var cold = table.Cold(slot)!;
-        if (cold.Jobs[k].Site is not { } site || system.Eligible(world, site) is not { } place) return;
+        if (cold.Jobs[k].Site is not { } site || system.Eligible(world, site, cold.Faction) is not { } place) return;
 
         var employee = system.EmployeeOf(world, slot, site);
         if (AtWork(in table.Next[slot], place))
@@ -115,7 +115,7 @@ internal sealed class WorkJob(WorkSystem system) : IJobSource, ITaskHandler
     {
         var table = world.Characters;
         var cold = table.Cold(slot)!;
-        var place = system.Eligible(world, request.Site);
+        var place = system.Eligible(world, request.Site, cold.Faction);
         if (request.Task == CharacterTask.GoTo)
         {
             MovementSystem.GoTo(table, slot, request.Goal!.Value, request.Mode ?? cold.RunSpeed);

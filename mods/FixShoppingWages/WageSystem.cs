@@ -12,8 +12,12 @@ namespace Meitou.FixShoppingWages;
 /// after another into their shared purse, each against its own cap, as the original pays each character in turn.
 /// </summary>
 sealed partial class WageSystem(WageSettings settings, GameDatabase data, RngPurpose purpose, int driedMeat, Action<string> log)
-    : IPausedCommandHandler
+    : IPausedCommandHandler, ISnapshotSource
 {
+    internal sealed record Payroll(long Day, int Runs, int Paid, long Total, bool Enabled);
+    int _runs, _paid;
+    long _total;
+    public object Publish(World world) => new Payroll(_day, _runs, _paid, _total, settings.Enabled);
     /// <summary>
     /// The game day last seen (<see cref="long.MinValue"/> before the first).
     /// </summary>
@@ -28,6 +32,9 @@ sealed partial class WageSystem(WageSettings settings, GameDatabase data, RngPur
         _day = day;
         if (!newDay || !settings.Enabled) return;
 
+        _paid = 0;
+        _total = 0;
+        _runs++;
         PayAll(world, day);
     }
 
@@ -58,7 +65,7 @@ sealed partial class WageSystem(WageSettings settings, GameDatabase data, RngPur
     /// </summary>
     void PaySquad(World world, Squad squad, long day, int universal, PayCount? count)
     {
-        if (squad.Dead) return;
+        if (squad.Dead || world.Players.Of(squad.Faction) != null) return;
 
         foreach (var id in squad.Members)
         {
@@ -69,7 +76,12 @@ sealed partial class WageSystem(WageSettings settings, GameDatabase data, RngPur
             if (WageOf(world, cold.RecordId, id, day, universal) is { } wage)
             {
                 long capped = Math.Min(squad.Money + wage, (long)settings.MaxSavingsMultiplier * wage);
-                if (capped > squad.Money) squad.Money = capped;
+                if (capped > squad.Money)
+                {
+                    _total += capped - squad.Money;
+                    _paid++;
+                    squad.Money = capped;
+                }
             }
 
             if (count is not null) count.Note(log, Describe(cold, id), before, squad.Money);

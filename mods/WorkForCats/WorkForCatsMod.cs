@@ -26,6 +26,7 @@ public sealed class WorkForCatsMod : IMod
 
     public void Initialize(ModContext context)
     {
+        WorkSystem.Network(context);
         Captions.Load(context);
         context.AddSettings(Settings);
         context.AddJobType(JobType, "Paid work");

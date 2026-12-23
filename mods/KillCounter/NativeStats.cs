@@ -30,8 +30,7 @@ static class NativeStats
     static string WithCounts(string name, Meitou.Simulation.CharacterSnapshot? lead)
     {
         if (lead is null) return name;
-        var tally = lead.LastingId.IsNone || KillCounterSystem.Current is not { } counter
-            ? default : counter.Published.GetValueOrDefault(lead.LastingId.Value);
+        var tally = KillCounterSystem.ReadScore(lead);
         return $"{name}     Kills {tally.Kills}     KOs {tally.Knockouts}     Limbs removed {tally.Limbs}";
     }
 }

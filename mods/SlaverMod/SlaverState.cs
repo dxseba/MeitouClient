@@ -22,6 +22,8 @@ sealed class SlaveRecord
 /// </summary>
 sealed class CaravanState
 {
+    public int Destination { get; set; } = -1;
+    public int LastOwner { get; set; } = -1;
     public CaravanPhase Phase { get; set; }
     public double NextAt { get; set; } = -1;
     public string Tag { get; set; } = "";

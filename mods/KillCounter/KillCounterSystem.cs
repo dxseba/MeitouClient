@@ -20,7 +20,7 @@ public readonly record struct Tally(int Kills, int Knockouts, int Limbs = 0);
 /// state hash); a character without a tally in the mod's own data takes them from the loaded save (one made by the original) at World ready.
 /// Besides that and the lasting ids it never changes the world.
 /// </summary>
-public sealed class KillCounterSystem : ICombatHitObserver, ICharacterDeathObserver, IWorldReady, IModSaveData
+public sealed class KillCounterSystem : ICombatHitObserver, ICharacterDeathObserver, IWorldReady, IModSaveData, ISnapshotSource
 {
     /// <summary>The original's STATS record keys of the three counts.</summary>
     const string KillsKey = "kills", KnockoutsKey = "kos", LimbsKey = "limbs";
@@ -59,6 +59,27 @@ public sealed class KillCounterSystem : ICombatHitObserver, ICharacterDeathObser
 
     /// <summary>The tallies by lasting id, rebuilt in the tick when they change; safe to read from the interface thread.</summary>
     public FrozenDictionary<ulong, Tally> Published => _published;
+    internal sealed record Score(CharacterId Id, Tally Value);
+    internal sealed record Scores(Score[] Rows);
+    internal static Scores? Remote;
+    internal static bool Replica;
+    internal static Tally ReadScore(CharacterSnapshot actor) => Replica
+        ? Remote?.Rows.FirstOrDefault(x => x.Id == actor.Id)?.Value ?? default
+        : actor.LastingId.IsNone || Current == null ? default : Current.Published.GetValueOrDefault(actor.LastingId.Value);
+
+    object? ISnapshotSource.Publish(World world)
+    {
+        if (world.Players.Seats.Count < 2) return null;
+        var rows = new List<Score>();
+        foreach (var (key, value) in _published)
+        {
+            var id = world.LastingIds.Find(new LastingId(key));
+            if (!id.IsNone && world.Characters.TryResolveNext(id, out int slot) && world.Characters.Cold(slot)?.IsPlayer == true)
+                rows.Add(new(id, value));
+            if (rows.Count >= 1024) break;
+        }
+        return new Scores(rows.ToArray());
+    }
 
     public void Ready(World world, bool fromSave)
     {

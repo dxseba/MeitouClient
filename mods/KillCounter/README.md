@@ -30,3 +30,7 @@ Port specifics:
 
 Missing:
 - **Unknown**: the lines in a running stats window (font and size are the attribute rows' painted font at the UI scale, a guess).
+
+## Multiplayer (Meitou 0.46.2)
+
+Install the same version on the server and clients. The server counts combat results. Clients read the selected character’s tally from the replicated simulation.

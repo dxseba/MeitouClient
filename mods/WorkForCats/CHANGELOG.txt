@@ -1,0 +1,14 @@
+WorkForCats 1.1.0 - MeitouClient 0.46.2 multiplayer preview
+The server checks worker ownership, synchronizes job offers and pays the worker’s clan. Rival player buildings cannot be used for paid jobs. Adjusted the employment panel for small screens.
+Tested in co-op and Free Clans PvP with two clients. Install matching versions on server and clients, then restart. Source included in source.zip.
+
+WorkForCats - MeitouClient 0.37.0
+Rebuilt for MeitouClient 0.37.0 and updated the minimum client version. Updated source.zip.
+
+WorkForCats - MeitouClient 0.29.0
+Rebuilt for MeitouClient 0.29.0 and updated the minimum client version. Updated source.zip.
+
+Work for Cats — MeitouClient 0.28.1
+Rebuilt WorkForCats.dll for MeitouClient 0.28.1. Requires 0.28.1 or later. Included the C# project and build instructions in source.zip.
+
+This update was prepared with assistance from OpenAI Codex (GPT-6).

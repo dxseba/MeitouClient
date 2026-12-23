@@ -29,7 +29,7 @@ internal sealed class Employee
 /// <see cref="Cadence"/> ticks each employee standing at its workplace at the work clip earns its wage, trains the station's skill and adds
 /// relation progress for the employer; a full hour is paid into the player's money. Its state is hashed and saved.
 /// </summary>
-internal sealed partial class WorkSystem : ITickSystem, IStateHashed, IChooserOwner, ITaskOwner
+internal sealed partial class WorkSystem : ITickSystem, ISnapshotSource, IStateHashed, IChooserOwner, ITaskOwner
 {
     /// <summary>
     /// Ticks between work sweeps and view updates.
@@ -64,6 +64,7 @@ internal sealed partial class WorkSystem : ITickSystem, IStateHashed, IChooserOw
         _rules = _settings.Rules();
         foreach (var command in commands)
         {
+            if (command.Seat != 0 && command is HireOrder or QuitOrder && !Allowed(world, command)) continue;
             if (command is HireOrder hire) Hire(world, hire);
             else if (command is QuitOrder quit) Quit(world, quit.Actor);
         }
@@ -84,7 +85,7 @@ internal sealed partial class WorkSystem : ITickSystem, IStateHashed, IChooserOw
     /// </summary>
     Lookup Find(World world, string? site, CharacterId worker)
     {
-        var lookup = _finder.Find(world, site, _rules);
+        var lookup = _finder.Find(world, site, _rules, world.Characters.TryResolveNext(worker, out int slot) ? world.Characters.Cold(slot)?.Faction ?? -1 : -1);
         if (lookup.Eligible is null || site is null || !StationFull(site, worker)) return lookup;
 
         return lookup with { Refusal = "Every station here is taken." };
@@ -93,7 +94,7 @@ internal sealed partial class WorkSystem : ITickSystem, IStateHashed, IChooserOw
     /// <summary>
     /// The eligible workplace of a site now, null when it no longer employs.
     /// </summary>
-    internal Workplace? Eligible(World world, string? site) => _finder.Find(world, site, _rules).Eligible;
+    internal Workplace? Eligible(World world, string? site, int faction) => _finder.Find(world, site, _rules, faction).Eligible;
 
     /// <summary>
     /// The employee record of a character on the job at <paramref name="site"/> (made when missing).
@@ -216,7 +217,7 @@ internal sealed partial class WorkSystem : ITickSystem, IStateHashed, IChooserOw
         ref var n = ref world.Characters.Next[slot];
         if (n.Task != (byte)CharacterTask.Idle || cold.InCombat || cold.Medical is { Incapacitated: true }) return null;
         if (cold.Running is not { Row: JobType, Task: CharacterTask.Idle } || cold.ActionClip is null) return null;
-        if (Eligible(world, employee.Site) is not { } place || cold.ActionClip != place.Clip) return null;
+        if (Eligible(world, employee.Site, cold.Faction) is not { } place || cold.ActionClip != place.Clip) return null;
 
         return WorkJob.AtWork(in n, place) ? place : null;
     }
@@ -229,7 +230,7 @@ internal sealed partial class WorkSystem : ITickSystem, IStateHashed, IChooserOw
         employee.Cats += RateOf(cold, place) * hours;
 
         Train(world, cold, place.Stat, seconds);
-        if (!place.Own) Befriend(world, place.Owner, hours);
+        if (!place.Own) Befriend(world, place.Owner, hours, cold.Faction);
         if (employee.Hours >= 1) Pay(world, cold, employee, place, RateOf(cold, place));
     }
 
@@ -237,12 +238,11 @@ internal sealed partial class WorkSystem : ITickSystem, IStateHashed, IChooserOw
     /// The character's hourly wage at the workplace now.
     /// </summary>
     internal float RateOf(CharacterCold cold, Workplace place) =>
-        Wages.Hourly(_rules, cold.Stats?[place.Stat] ?? 0, RelationOf(place.Owner), place.Own);
+        Wages.Hourly(_rules, cold.Stats?[place.Stat] ?? 0, RelationOf(place.Owner, cold.Faction), place.Own);
 
-    float RelationOf(int faction)
+    float RelationOf(int faction, int player)
     {
         var relations = _data.Relations;
-        int player = relations.PlayerFaction;
         return player >= 0 && relations.Contains(faction) ? relations.Get(faction, player) : 0;
     }
 
@@ -256,7 +256,8 @@ internal sealed partial class WorkSystem : ITickSystem, IStateHashed, IChooserOw
         long cats = Math.Max(0, (long)Math.Floor(employee.Cats - overshoot * rate + 1e-8));
         employee.Cats -= cats;
         employee.Hours = overshoot;
-        world.Player.Money += cats;
+        if (world.Players.Of(cold.Faction) is not { } payee) return;
+        payee.Money += cats;
         world.Post($"{cold.Name} earned {cats} cats working at {place.Name}.");
     }
 
@@ -280,26 +281,26 @@ internal sealed partial class WorkSystem : ITickSystem, IStateHashed, IChooserOw
     /// <summary>
     /// Adds the hours to the employer's progress; every <see cref="WorkRules.RelationHours"/> combined hours raise its relation.
     /// </summary>
-    void Befriend(World world, int faction, double hours)
+    void Befriend(World world, int faction, double hours, int player)
     {
         var relations = _data.Relations;
         if (!_rules.Relations || !relations.Contains(faction) || _rules.RelationHours <= 0) return;
 
         string id = relations.Factions[faction].Id;
+        if (player != relations.PlayerFaction && relations.Contains(player)) id = relations.Factions[player].Id + "/" + id;
         double progress = _relationHours.GetValueOrDefault(id) + hours;
         while (progress >= _rules.RelationHours)
         {
             progress -= _rules.RelationHours;
-            Raise(world, faction);
+            Raise(world, faction, player);
         }
 
         _relationHours[id] = progress;
     }
 
-    void Raise(World world, int faction)
+    void Raise(World world, int faction, int player)
     {
         var relations = _data.Relations;
-        int player = relations.PlayerFaction;
         if (player < 0 || faction == player || _rules.RelationPoints <= 0) return;
 
         float now = relations.Get(faction, player);

@@ -25,3 +25,7 @@ Port of *Fix Shopping Wages* (workshop 3775703318), rebuilt from its description
   keys and labels, the hotkeys (Ctrl and Shift and T or R by `GetAsyncKeyState`, each once per press) and their actions; against the
   shipped `mod-config.json`: the defaults. **Observed** (by reading `SquadWages`): a squad with a waged member also gets the engine's daily
   `wages` pay, which sets the purse first, so it ends a day at twice its wage. **Unknown**: not checked in game (the hotkeys and log included).
+
+## Multiplayer (Meitou 0.46.2)
+
+Install the same version on the server and clients. The server runs NPC payroll once per day, excluding player clans. Use `wage-status` to check the latest payment on either client.

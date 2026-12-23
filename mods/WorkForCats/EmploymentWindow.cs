@@ -11,7 +11,7 @@ namespace Meitou.WorkForCats;
 /// </summary>
 internal sealed class EmploymentWindow(ModContext context) : IUiExtension
 {
-    const float Width = 300, Line = 20, Left = 16, Top = 120;
+    const float Width = 300, Line = 20, Left = 150, Top = 120;
 
     public string Id => "dxseba.workforcats.ui";
 
@@ -44,7 +44,7 @@ internal sealed class EmploymentWindow(ModContext context) : IUiExtension
     /// </summary>
     static UiNode? Panel(UiScreenContext context, Styles styles, string hire, string quit)
     {
-        if (WorkForCatsMod.Running?.View is not { } view || context.Building is null || context.Building != view.Site) return null;
+        if (WorkSystem.Current is not { } view || context.Building is null || context.Building != view.Site) return null;
         if (view.Refusal is not null && !view.EmployedHere) return null;
 
         var lines = Lines(view).Skip(1).ToList();
@@ -65,7 +65,7 @@ internal sealed class EmploymentWindow(ModContext context) : IUiExtension
     readonly record struct Styles(string Panel, string Text, string Button);
 
     static EmploymentView? Shown =>
-        WorkForCatsMod.Settings.ShowEmploymentWindow && WorkForCatsMod.Running?.View is { } view && (view.Refusal is null || view.EmployedHere)
+        WorkForCatsMod.Settings.ShowEmploymentWindow && WorkSystem.Current is { } view && (view.Refusal is null || view.EmployedHere)
             ? view : null;
 
     UiNode Build(Styles styles, string hire, string quit)
@@ -119,13 +119,13 @@ internal sealed class EmploymentWindow(ModContext context) : IUiExtension
 
     void Hire()
     {
-        if (WorkForCatsMod.Running?.View is { WorkerName: not null, Refusal: null } view)
+        if (WorkSystem.Current is { WorkerName: not null, Refusal: null } view)
             context.Enqueue(new HireOrder(view.Worker, view.Site) { Tick = context.Tick });
     }
 
     void Quit()
     {
-        if (WorkForCatsMod.Running?.View is { WorkerName: not null, EmployedHere: true } view)
+        if (WorkSystem.Current is { WorkerName: not null, EmployedHere: true } view)
             context.Enqueue(new QuitOrder(view.Worker) { Tick = context.Tick });
     }
 }

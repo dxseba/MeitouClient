@@ -48,15 +48,17 @@ internal sealed class WorkplaceFinder(PopulationData data)
     /// <summary>
     /// The workplace of <paramref name="key"/> judged by <paramref name="rules"/>; no place for a key that names no building with a functionality.
     /// </summary>
-    public Lookup Find(World world, string? key, WorkRules rules)
+    public Lookup Find(World world, string? key, WorkRules rules, int faction)
     {
         if (key is null || Locate(world, key) is not { } found) return default;
         if (Machine(found.Record) is not { Functionality: not null } machine) return default;
 
-        bool own = found.Owner >= 0 && found.Owner == world.Player.Faction;
+        bool own = found.Owner >= 0 && found.Owner == faction;
         var place = new Workplace(key, machine.Name, found.Position, machine.UseRange, machine.Animation, machine.Functionality,
             (StatsEnumerated)machine.Stat, found.Owner, own, machine.HungerRate);
-        return new Lookup(place, Refusal(machine, found, own, rules));
+        return new Lookup(place, !own && found.Owner >= 0 && world.Players.Of(found.Owner) is not null
+            ? "This workplace belongs to another player faction."
+            : Refusal(machine, found, own, rules));
     }
 
     /// <summary>

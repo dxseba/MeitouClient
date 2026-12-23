@@ -56,7 +56,7 @@ static class VetoPatches
     {
         if (SlaverSystem.Running is not { Settings: { Enabled: true, ProtectSlaves: true } }) return false;
 
-        return !looker.IsPlayer && SlaverSystem.PlayerSlave(world.Characters.Cold(slot)) && looker.Faction != world.Player.Faction;
+        return !looker.IsPlayer && SlaverSystem.PlayerSlave(world.Characters.Cold(slot)) && looker.Faction != world.Characters.Cold(slot)?.Faction;
     }
 
 #pragma warning disable IDE1006 // Harmony injects the result by this name
@@ -96,9 +96,9 @@ static class VetoPatches
 
         try
         {
-            if (!SlaverSystem.PlayerSlave(world.Characters.Cold(__result)) || gc.IsPlayer || gc.Faction == world.Player.Faction) return;
+            if (!SlaverSystem.PlayerSlave(world.Characters.Cold(__result)) || gc.IsPlayer || gc.Faction == world.Characters.Cold(__result)?.Faction) return;
 
-            if (!AggroSystem.IsEnemy(running.Relations, world.Player.Faction, gc.Faction)) __result = -1;
+            if (!AggroSystem.IsEnemy(running.Relations, world.Characters.Cold(__result)!.Faction, gc.Faction)) __result = -1;
         }
         catch (Exception e)
         {

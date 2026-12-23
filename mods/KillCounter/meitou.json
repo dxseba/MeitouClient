@@ -1,7 +1,10 @@
 {
   "id": "dxseba.killcounter",
-  "apiVersion": 2,
-  "assemblies": ["KillCounter.dll"],
+  "apiVersion": 9,
+  "assemblies": [
+    "KillCounter.dll"
+  ],
   "entry": "Meitou.KillCounter.KillCounterMod",
-  "gameVersion": ">=0.37.0"
+  "gameVersion": ">=0.46.2",
+  "version": "1.1.0"
 }

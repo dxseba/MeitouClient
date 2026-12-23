@@ -1,3 +1,6 @@
+using Meitou.Simulation.Player;
+using Meitou.Modding;
+using Meitou.PortNetwork;
 using System.Globalization;
 using Meitou.Simulation;
 using static Meitou.WorkForCats.WorkForCatsMod;
@@ -20,17 +23,67 @@ internal sealed partial class WorkSystem
     /// </summary>
     public EmploymentView? View => _view;
 
-    void Publish(World world)
+    sealed record Offer(int Seat, EmploymentView Job);
+    sealed record Offers(Offer[] Rows);
+    Offers? _offers;
+    static EmploymentView? s_remote;
+    static bool s_replica;
+    internal static EmploymentView? Current => s_replica ? s_remote : Running?.View;
+
+    static bool Allowed(World world, SimCommand command) => command switch
     {
-        var lookup = Find(world, world.Player.InspectedBuilding, Worker(world)?.Item1 ?? CharacterId.None);
-        _view = lookup.Place is { } place ? ViewOf(world, place, lookup.Refusal) : null;
+        HireOrder h => h.Site is { Length: > 0 and <= 512 } && Peer.Owns(world, h, h.Actor)
+            && world.Players.SeatOf(h)?.InspectedBuilding == h.Site,
+        QuitOrder q => Peer.Owns(world, q, q.Actor),
+        _ => false
+    };
+
+    internal static void Network(ModContext context)
+    {
+        context.RegisterSnapshotExtra<Offers>("jobs-v1", new ViewCodec<Offers>());
+        context.RegisterCommand<HireOrder>("hire-v1", new RequestCodec<HireOrder>((h,t) =>
+            new HireOrder(h.Actor, h.Site) { Tick = t }), Allowed);
+        context.RegisterCommand<QuitOrder>("quit-v1", new RequestCodec<QuitOrder>((q,t) =>
+            new QuitOrder(q.Actor) { Tick = t }), Allowed);
+        context.AddFrame(frame =>
+        {
+            s_replica = Peer.Replica(frame);
+            s_remote = s_replica ? frame.Snapshot.Extra<Offers>()?.Rows.FirstOrDefault(x =>
+                x.Seat == frame.Snapshot.Viewer.SeatId)?.Job : null;
+        });
+        context.AddConsoleCommand("work-cats", "work-cats [hire|quit]", "Inspect a workplace or change the selected worker's job.", c =>
+        {
+            if (c.Selected.Count == 0) return "Select a worker.";
+            var id = c.Selected[0];
+            var job = Current;
+            if (c.Arguments.LastOrDefault() == "quit") c.Enqueue(new QuitOrder(id) { Tick = c.Tick });
+            if (c.Arguments.LastOrDefault() == "hire" && job is { Refusal: null } && id == job.Worker)
+                c.Enqueue(new HireOrder(id, job.Site) { Tick = c.Tick });
+            return job?.ToString() ?? "Inspect a workplace.";
+        });
     }
 
-    EmploymentView ViewOf(World world, Workplace place, string? refusal)
+    object? ISnapshotSource.Publish(World world) => _offers;
+
+    void Publish(World world)
+    {
+        _view = Inspect(world, world.Player.Seat);
+        _offers = world.Players.Seats.Count > 1 ? new Offers(world.Players.Seats
+            .Where(s => s.Id != 0 && !s.Away && s.InspectedBuilding != null).Take(64)
+            .Select(s => Inspect(world, s) is { } job ? new Offer(s.Id, job) : null).OfType<Offer>().ToArray()) : null;
+    }
+
+    EmploymentView? Inspect(World world, PlayerSeat seat)
+    {
+        var lookup = Find(world, seat.InspectedBuilding, Worker(world, seat)?.Item1 ?? CharacterId.None);
+        return lookup.Place is { } place ? ViewOf(world, place, lookup.Refusal, seat) : null;
+    }
+
+    EmploymentView ViewOf(World world, Workplace place, string? refusal, PlayerSeat seat)
     {
         string employer = place.Own ? "You" : _data.Relations.Contains(place.Owner) ? _data.Relations.Factions[place.Owner].Name : "Nobody";
         string skill = SkillName(place.Stat.ToString());
-        if (Worker(world) is not { } worker)
+        if (Worker(world, seat) is not { } worker)
             return new EmploymentView(place.Key, place.Name, employer, refusal, CharacterId.None, null, skill, 0, 0, false, "");
 
         var (id, slot, cold) = worker;
@@ -43,10 +96,10 @@ internal sealed partial class WorkSystem
     /// <summary>
     /// The first selected living player character.
     /// </summary>
-    static (CharacterId, int, CharacterCold)? Worker(World world)
+    static (CharacterId, int, CharacterCold)? Worker(World world, PlayerSeat seat)
     {
         var table = world.Characters;
-        foreach (var id in world.Player.Selection)
+        foreach (var id in seat.Selection)
         {
             if (table.TryResolveNext(id, out int slot) && table.Cold(slot) is { IsPlayer: true, Medical.Dead: false } cold) return (id, slot, cold);
         }

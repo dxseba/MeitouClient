@@ -43,6 +43,13 @@ sealed partial class SlaverSystem
 
         if (!table.TryResolveNext(order.Owner, out int o) || table.Cold(o) is not { IsPlayer: true } owner || PlayerSlave(owner)) return;
 
+        if (world.Players.Of(owner.Faction) is not { } clan ||
+            SquadManagement.CappedHeads(world, clan) >= SquadManagement.HeadCap(world, clan, population.Bodies.MaxFactionSize))
+        {
+            world.Post("Cannot recruit: faction size limit reached.");
+            return;
+        }
+        if (_state.Pending.ContainsKey(Lasting(world, order.Target))) return;
         if (settings.RequireShackles && !UseKit(world, o))
         {
             world.Post("Cannot enslave: no shackle kit: buy one from a slave trader");
@@ -55,7 +62,7 @@ sealed partial class SlaverSystem
 
         if (LockSystem.CarriedShackles(owner) is null && (settings.GiveShackles || settings.RequireShackles)) GiveShackles(owner);
 
-        world.Defer(new PutShacklesOrder([order.Owner], order.Target) { Tick = world.Tick + 1 });
+        world.Defer(new PutShacklesOrder([order.Owner], order.Target) { Seat = order.Seat, Tick = world.Tick + 1 });
     }
 
     void GiveShackles(CharacterCold owner)
@@ -76,6 +83,7 @@ sealed partial class SlaverSystem
         for (int i = 0; i < table.Next.Length; i++)
         {
             if (table.Cold(i) is not { IsPlayer: true, Inventory: { } inv } m || PlayerSlave(m)) continue;
+            if (m.Faction != table.Cold(owner)?.Faction) continue;
             if (i != owner && Distance(world, i, owner) > settings.SupervisionRange) continue;
 
             if (LockSystem.CarriedShackles(m) is not null) return true;
@@ -108,7 +116,8 @@ sealed partial class SlaverSystem
         bool prisoner = c.IsImprisoned || LockSystem.Chained(c);
         bool recaptured = _state.Runaways.TryGetValue(lasting, out var ran);
         string origin = recaptured && ran!.Origin.Length > 0 ? ran.Origin : FactionId(c.Faction);
-        if (!MakeSlave(world, slot, c, lasting, StartSubmission(c, prisoner, lasting), origin)) return;
+        if (!world.Characters.TryResolveNext(owner, out int o) || world.Characters.Cold(o) is not { IsPlayer: true } actor
+            || c.IsPlayer || !MakeSlave(world, slot, c, lasting, StartSubmission(c, prisoner, lasting), origin, actor.Faction)) return;
 
         if (!owner.IsNone) Say(world, owner, recaptured ? "RecaptureMaster" : "EnslaveMaster");
         if (c.Medical is not { Incapacitated: true }) Say(world, world.Characters.IdOf(slot), "EnslaveSlave");
@@ -120,9 +129,16 @@ sealed partial class SlaverSystem
     /// The character joins the slave squad (the recruit path, <c>PopulationSystem.JoinPlayerSquad</c>) and becomes a slave of the player's
     /// faction obeying that squad. False when the game refuses it (the squad or faction caps).
     /// </summary>
-    bool MakeSlave(World world, int slot, CharacterCold c, ulong lasting, float submission, string origin)
+    bool MakeSlave(World world, int slot, CharacterCold c, ulong lasting, float submission, string origin, int? ownerFaction = null)
     {
-        if (spawner is null || SlaveSquad(world, slot) is not { } squad) return false;
+        int owner = ownerFaction ?? world.Player.Faction;
+        if (world.Players.Of(owner) is not { } clan || spawner is null) return false;
+        if (SquadManagement.CappedHeads(world, clan) >= SquadManagement.HeadCap(world, clan, population.Bodies.MaxFactionSize))
+        {
+            world.Post("Cannot recruit: faction size limit reached.");
+            return false;
+        }
+        if (SlaveSquad(world, slot, owner) is not { } squad) return false;
 
         if (!(c.IsImprisoned ? JoinPrisoner(world, slot, c, squad) : spawner.JoinPlayerSquad(world, world.Characters.IdOf(slot), squad.Id)))
         {
@@ -130,7 +146,7 @@ sealed partial class SlaverSystem
             return false;
         }
 
-        FixtureRegistry.Enslave(world, c, world.Player.Faction, squad.Id);
+        FixtureRegistry.Enslave(world, c, squad.Faction, squad.Id);
         _state.Slaves[lasting] = new SlaveRecord { Submission = submission, Origin = origin };
         _state.Runaways.Remove(lasting);
         _state.Rebels.Remove(lasting);
@@ -144,8 +160,8 @@ sealed partial class SlaverSystem
     bool JoinPrisoner(World world, int slot, CharacterCold c, Squad squad)
     {
         if (JoinMethod is null || world.Characters.Phase == TablePhase.Parallel || c.IsPlayer || c.DiedTick >= 0
-            || !SquadManagement.PlayerSquads(world).Contains(squad) || squad.Members.Count >= population.Bodies.MaxSquadSize
-            || world.Players.Of(squad.Faction) is not { } faction || faction.Index != world.Player.Faction) return false;
+            || world.Players.Of(squad.Faction) is not { } faction || !SquadManagement.PlayerSquads(world, faction).Contains(squad)
+            || squad.Members.Count >= SquadManagement.SquadSizeCap(world, population.Bodies.MaxSquadSize)) return false;
         if (!squad.Uncounted && SquadManagement.CappedHeads(world, faction) >= SquadManagement.HeadCap(world, faction, population.Bodies.MaxFactionSize))
             return false;
 
@@ -162,15 +178,16 @@ sealed partial class SlaverSystem
     }
 
     /// <summary>The player's squad named after the setting with room, else a new one of that name where the slave lies.</summary>
-    Squad? SlaveSquad(World world, int slot)
+    Squad? SlaveSquad(World world, int slot, int owner)
     {
-        int max = population.Bodies.MaxSquadSize;
-        var squad = SquadManagement.PlayerSquads(world).FirstOrDefault(s => s.Name == settings.SquadName && s.Members.Count < max);
+        if (world.Players.Of(owner) is not { } clan) return null;
+        int max = SquadManagement.SquadSizeCap(world, population.Bodies.MaxSquadSize);
+        var squad = SquadManagement.PlayerSquads(world, clan).FirstOrDefault(s => s.Name == settings.SquadName && s.Members.Count < max);
         if (squad is not null) return squad;
 
         var relations = population.Relations;
-        string faction = relations.Contains(world.Player.Faction) ? relations.Factions[world.Player.Faction].Name : "Nameless";
-        squad = SquadManagement.NewSquad(world, population.Db, world.Characters.Next[slot].Position, faction);
+        string faction = relations.Contains(owner) ? relations.Factions[owner].Name : "Nameless";
+        squad = SquadManagement.NewSquad(world, clan, population.Db, world.Characters.Next[slot].Position, faction);
         squad.Name = settings.SquadName;
         return squad;
     }
@@ -214,9 +231,9 @@ sealed partial class SlaverSystem
     bool GoHome(World world, int slot, CharacterCold c, string origin)
     {
         int faction = population.Relations.IndexOf(origin);
-        if (faction < 0 || faction == world.Player.Faction) faction = population.Relations.IndexOf(settings.EscapeFaction);
-        if (faction < 0 || faction == world.Player.Faction) faction = population.Relations.IndexOf("51707-rebirth.mod");
-        if (faction < 0 || faction == world.Player.Faction || LeaveMethod is null) return false;
+        if (faction < 0 || world.Players.Of(faction) != null) faction = population.Relations.IndexOf(settings.EscapeFaction);
+        if (faction < 0 || world.Players.Of(faction) != null) faction = population.Relations.IndexOf("51707-rebirth.mod");
+        if (faction < 0 || world.Players.Of(faction) != null || LeaveMethod is null) return false;
         JoinNpcSquad(world, slot, c, faction, NewNpcSquad(world, slot, faction, FreedTemplate));
         return true;
     }
@@ -265,7 +282,7 @@ sealed partial class SlaverSystem
 
         var me = world.Characters.IdOf(slot);
         LeaveMethod.Invoke(null, [world, me, c]);
-        world.Player.Selection.Remove(me);
+        foreach (var seat in world.Players.Seats) seat.Selection.Remove(me);
         c.Save = null;   // out of the player's platoon file: kept, the next save wrote the character there and it loaded as the player's
         c.IsPlayer = false;
         c.Faction = faction;

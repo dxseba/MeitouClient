@@ -100,3 +100,9 @@ required item: its `SlaverMod.mod` (collar, shackle kit, the caravan squads and 
   escape faction), runaways, rebels, night cages and caravan are lost.
 - **Unknown**: in game only enslaving, punishing, freeing, the weapon ban, saving and loading were checked; the rest was not (escapes,
   rebels and sales share the freeing fix but were not run). A faction with no town of its own gets the nearest town of any faction.
+
+## Multiplayer (Meitou 0.46.2)
+
+Install the same version on the server and clients. The server validates orders against the issuing player and faction capacity. Trade windows are tracked per seat. Caravans rotate among clans with towns, visiting each clan’s first town.
+
+Verified on Meitou 0.46.2 with SlaverMod.mod. Squad 6 names 95766-rebirth.mod as leader. Spawning that record returned Slaver Caravan Boss. Its order menu needs explicit trade actions even without an item shop.

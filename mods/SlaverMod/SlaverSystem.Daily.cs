@@ -69,13 +69,13 @@ sealed partial class SlaverSystem
             return;
         }
 
-        if (world.Player.Money < (long)settings.RewardCost)
+        if (world.Players.Of(c.Faction) is not { } clan || clan.Money < (long)settings.RewardCost)
         {
             world.Post("Not enough cats.");
             return;
         }
 
-        world.Player.Money -= (long)settings.RewardCost;
+        clan.Money -= (long)settings.RewardCost;
         record.RewardedAt = world.GameHours;
         Raise(record, settings.RewardSubmission * Race(c).Gain, 100);
         Say(world, order.Owner, "RewardMaster");
@@ -125,7 +125,7 @@ sealed partial class SlaverSystem
         var table = world.Characters;
         for (int i = 0; i < table.Next.Length; i++)
         {
-            if (i == s || table.Cold(i) is not { IsPlayer: true, Medical.Incapacitated: false } m || PlayerSlave(m)) continue;
+            if (i == s || table.Cold(i) is not { IsPlayer: true, Medical.Incapacitated: false } m || PlayerSlave(m) || m.Faction != table.Cold(s)?.Faction) continue;
             if (Distance(world, i, s) <= settings.SupervisionRange) return true;
         }
 

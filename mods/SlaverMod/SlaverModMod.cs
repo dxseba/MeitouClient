@@ -15,6 +15,7 @@ public sealed class SlaverModMod : IMod
     {
         var settings = new SlaverSettings();
         context.AddSettings(settings);
+        SlaverSystem.Network(context);
 
         string? original = OriginalFiles.Folder(context.Folder);
         if (original is null) context.Log($"the original (Workshop {OriginalFiles.Item}) is not installed: no race table or lines");

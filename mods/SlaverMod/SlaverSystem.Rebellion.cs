@@ -26,7 +26,7 @@ sealed partial class SlaverSystem
         if (day < _state.NextRebellionDay) return;
 
         _state.NextRebellionDay = day + (int)settings.RebellionDays;
-        CheckRebellion(world);
+        foreach (var clan in world.Players.Factions) CheckRebellion(world, clan.Index);
     }
 
     #region Rebellion
@@ -37,15 +37,15 @@ sealed partial class SlaverSystem
     /// <c>RebellionMaxChance</c>). Rebels are the slaves strong enough for their submission (<c>RebelMinStrengthDefiant</c> at 0 rising to
     /// <c>RebelMinStrength</c> near <c>RebelMaxSubmission</c>).
     /// </summary>
-    void CheckRebellion(World world)
+    void CheckRebellion(World world, int clan)
     {
-        var (freeCount, freeTop) = Weigh(world, slaves: false);
-        var (slaveCount, slaveTop) = Weigh(world, slaves: true);
+        var (freeCount, freeTop) = Weigh(world, clan, slaves: false);
+        var (slaveCount, slaveTop) = Weigh(world, clan, slaves: true);
         float free = freeCount * freeTop, slaves = slaveCount * slaveTop;
         if (slaves <= free || slaves <= 0)
         {
             string word = slaveCount == 0 ? "The slaves thought about rising up, but they are too submissive." : "The slaves are under control";
-            if (_state.Slaves.Count > 0) world.Post(word);
+            if (_state.Slaves.Keys.Any(key => Resolve(world, key, out _, out var member) && member.Faction == clan && PlayerSlave(member))) world.Post(word);
             return;
         }
 
@@ -56,10 +56,10 @@ sealed partial class SlaverSystem
             return;
         }
 
-        Rise(world);
+        Rise(world, clan);
     }
 
-    (int Count, float Top) Weigh(World world, bool slaves)
+    (int Count, float Top) Weigh(World world, int clan, bool slaves)
     {
         var table = world.Characters;
         int count = 0;
@@ -67,7 +67,7 @@ sealed partial class SlaverSystem
         for (int i = 0; i < table.Next.Length; i++)
         {
             if (table.Cold(i) is not { IsPlayer: true, Medical.Dead: false, Stats: { } stats } c) continue;
-            if (slaves != PlayerSlave(c)) continue;
+            if (c.Faction != clan || slaves != PlayerSlave(c)) continue;
             if (slaves && Submission(world, i) >= settings.RebelMaxSubmission) continue;
             if (!slaves && c.Medical is { Incapacitated: true }) continue;
 
@@ -80,7 +80,7 @@ sealed partial class SlaverSystem
 
     float Submission(World world, int slot) => _state.Slaves.GetValueOrDefault(Lasting(world, world.Characters.IdOf(slot)))?.Submission ?? 0;
 
-    void Rise(World world)
+    void Rise(World world, int clan)
     {
         int faction = population.Relations.IndexOf(settings.RebelFaction);
         if (faction < 0) return;
@@ -89,7 +89,7 @@ sealed partial class SlaverSystem
         foreach (var (lasting, record) in _state.Slaves.ToList())
         {
             if (Resolve(world, lasting, out int s, out var c) && PlayerSlave(c) && c.Medical is not { Incapacitated: true }
-                && record.Submission < settings.RebelMaxSubmission && c.Stats?.Strength >= RebelStrength(record.Submission))
+                && c.Faction == clan && record.Submission < settings.RebelMaxSubmission && c.Stats?.Strength >= RebelStrength(record.Submission))
                 rebels.Add((s, c, lasting));
         }
 
@@ -99,7 +99,7 @@ sealed partial class SlaverSystem
             return;
         }
 
-        if (settings.RebellionHostile && world.Player.Faction >= 0) population.Relations.DeclareWar(faction, world.Player.Faction);
+        if (settings.RebellionHostile && clan >= 0) population.Relations.DeclareWar(faction, clan);
 
         var squad = NewNpcSquad(world, rebels[0].Slot, faction, FreedTemplate);
         foreach (var (s, c, lasting) in rebels) Rebel(world, s, c, lasting, faction, squad);
@@ -170,7 +170,7 @@ sealed partial class SlaverSystem
         var table = world.Characters;
         var at = table.Next[slot].Position;
         var cage = world.Fixtures.CageSpots(table)
-            .Where(c => c.Owner == world.Player.Faction && c.Occupant.IsNone && !c.Locked
+            .Where(c => c.Owner == table.Cold(slot)?.Faction && c.Occupant.IsNone && !c.Locked
                 && System.Numerics.Vector3.Distance(c.Position, at) <= settings.CageSearchRange)
             .OrderBy(c => System.Numerics.Vector3.DistanceSquared(c.Position, at)).ThenBy(c => c.Id, StringComparer.Ordinal).FirstOrDefault();
         if (cage is null)
@@ -179,7 +179,7 @@ sealed partial class SlaverSystem
             return false;
         }
 
-        world.Defer(new GetInCageOrder([table.IdOf(slot)], cage.Id) { Tick = world.Tick + 1 });
+        world.Defer(new GetInCageOrder([table.IdOf(slot)], cage.Id) { Seat = world.Players.Seats.FirstOrDefault(x => x.Faction.Index == cage.Owner)?.Id ?? 0, Tick = world.Tick + 1 });
         _state.Caged.Add(lasting);
         return true;
     }
@@ -192,7 +192,7 @@ sealed partial class SlaverSystem
         if (spot is null) return false;
 
         if (spot.Locked && world.Fixtures.Find(spot.Id) is { } cage) world.Fixtures.SetLocked(cage, false);
-        world.Defer(new GetOutOrder([id]) { Tick = world.Tick + 1 });
+        world.Defer(new GetOutOrder([id]) { Seat = world.Players.Seats.FirstOrDefault(x => x.Faction.Index == world.Characters.Cold(id.Slot)?.Faction)?.Id ?? 0, Tick = world.Tick + 1 });
         _state.Caged.Remove(lasting);
         return true;
     }

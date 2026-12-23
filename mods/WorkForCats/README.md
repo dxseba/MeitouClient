@@ -56,3 +56,7 @@ Port of *Work for Cats - Get Hired at NPC Workbenches* (workshop 3802290991, GPL
 - The approach: the original walks to within 3 units of the building's position marker and then hands over to the native operate order (retries
   after 0.5 or 2 s); Meitou walks to the use range, with a 60 s wait after three short walks, since its employee does not run the native
   operate action (that would make products and take the game's own XP).
+
+## Multiplayer (Meitou 0.46.2)
+
+Install the same version on the server and clients. The server validates worker ownership and credits the employing worker’s clan. Other player clans cannot be used as employers. Use `work-cats` to inspect the selected job.

@@ -39,7 +39,7 @@ sealed class SlaverUi(ModContext context, SlaverSettings settings) : IUiExtensio
         }
 
         // The base Slaver Boss sells characters through dialogue even without an item shop.
-        bool boss = target.RecordId == "54572-rebirth.mod";
+        bool boss = SlaverSystem.IsTradeBoss(target.RecordId);
         if (!target.IsPlayer && !target.Imprisoned && target.Body is { Dead: false, Unconscious: false }
             && (boss || target.IsTrader && SlaveTrader(target.Faction)))
         {
