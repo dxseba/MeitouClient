@@ -159,8 +159,8 @@ records, 139 `nitoryu ...` settings on GLOBAL CONSTANTS, the Pair Training Dummi
 - `CombatSystem.FollowArms` (transpiler: `Fighter.SetArms` goes through the port): left-hand fighting.
 - `Meitou.Simulation.Production.ProductionSystem.TrainingXp` (prefix, skipping it at a pair dummy): the Pair Training Dummies.
 - `Meitou.Game.Rendering.Characters.CharacterRenderer.Repose` (prefix, transpiler: the character, its layers and its clock) and
-  `Meitou.Data.Characters.PoseScratch.Derive` (prefix): the pose engine on the local pose; `PoseScratch._rig` and the renderer's `_layers`
-  and `_motionSeconds` by reflection.
+  `Meitou.Data.Characters.PoseScratch.Derive` (prefix): the pose engine edits local bone transforms.
+  Meitou 0.46.2 uses per-thread animation layers and packed BoneLanes. Older builds use separate rotation and position arrays.
 - `Meitou.Game.Host.HiddenHatLooks.WorldLook` (postfix): the second blade's look; `CharacterRenderer.IsPrepared` / `Warm`,
   `CharacterRenderer._content` and `CharacterContent.Fetched` by reflection.
 - `Meitou.Game.Rendering.Characters.CharacterContent.AddSway` (prefix): the held blade stays out of the optional gear sway.
