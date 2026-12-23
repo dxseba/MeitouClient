@@ -25,6 +25,8 @@ internal sealed class StockProgression(GameConstants constants, BodyOptions opti
     static readonly ConditionalWeakTable<World, StockProgression> worlds = new();
     readonly ConditionalWeakTable<CharacterCold, Actor> retained = new();
     readonly Dictionary<CharacterId, Actor> live = [];
+    // Parallel platoon saves must resolve the actor and move its handle as one operation.
+    readonly System.Threading.Lock saveGate = new();
     readonly Dictionary<Hand, Actor> durable = [];
     readonly bool trace = Environment.GetEnvironmentVariable("MEITOU_BRUTALITY_TRACE_HITS") == "1";
     readonly float xpMultiplier = MathF.Max(0, constants.ExpGainMultiplier);
@@ -185,17 +187,25 @@ internal sealed class StockProgression(GameConstants constants, BodyOptions opti
         if (__result.Handle.IsNull) return;
         var progression = For(world) ?? world.Systems.OfType<StockProgression>().FirstOrDefault();
         if (progression is null) return;
-        var actor = progression.ForCold(world, cold);
-        if (actor.Key is { } old && old != __result.Handle && progression.durable.TryGetValue(old, out var previous)
-            && ReferenceEquals(previous, actor)) progression.durable.Remove(old);
-        actor.Key = __result.Handle;
-        progression.durable[__result.Handle] = actor;
+        lock (progression.saveGate)
+        {
+            var actor = progression.ForCold(world, cold);
+            if (actor.Key is { } old && old != __result.Handle && progression.durable.TryGetValue(old, out var previous)
+                && ReferenceEquals(previous, actor)) progression.durable.Remove(old);
+            actor.Key = __result.Handle;
+            progression.durable[__result.Handle] = actor;
+        }
     }
 
     public void Write(Stream stream)
     {
-        if (durable.Count > MaxSavedActors) throw new InvalidDataException("Too many saved Brutality actors.");
-        WriteRows(stream, durable.Count, SavedRows().Select(row => (row.Key, row.Value.Progress.Experience)));
+        (Hand Key, float Experience)[] rows;
+        lock (saveGate)
+        {
+            if (durable.Count > MaxSavedActors) throw new InvalidDataException("Too many saved Brutality actors.");
+            rows = SavedRows().Select(row => (row.Key, row.Value.Progress.Experience)).ToArray();
+        }
+        WriteRows(stream, rows.Length, rows);
     }
 
     internal static byte[] MigrationBytes(IEnumerable<(Hand Key, float Experience)> source)

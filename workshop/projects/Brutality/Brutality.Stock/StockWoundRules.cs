@@ -100,6 +100,8 @@ internal sealed class StockWoundRules(Func<ChestHoleRule> punchSettings, Func<bo
         toeCutPreview = StockBrokenFingers.PreviewMask("MEITOU_BRUTALITY_STOCK_TOE_CUT_PREVIEW");
     readonly ConditionalWeakTable<CharacterCold, Actor> retained = new();
     readonly Dictionary<CharacterId, Actor> active = [];
+    // Parallel platoon saves must resolve the actor and move its handle as one operation.
+    readonly System.Threading.Lock saveGate = new();
     readonly Dictionary<Hand, Actor> saved = [];
     readonly Queue<Frame> history = new();
     volatile Frame[] frames = [];
@@ -760,15 +762,19 @@ internal sealed class StockWoundRules(Func<ChestHoleRule> punchSettings, Func<bo
     static void CharacterWritten(World world, CharacterCold cold, SaveCharacter __result)
     {
         if (__result.Handle.IsNull || For(world) is not { } state || !state.retained.TryGetValue(cold, out var actor)) return;
-        if (actor.Owner is { } old && old != __result.Handle && ReferenceEquals(state.saved.GetValueOrDefault(old), actor))
-            state.saved.Remove(old);
-        actor.Owner = __result.Handle;
-        state.saved[__result.Handle] = actor;
+        lock (state.saveGate)
+        {
+            if (actor.Owner is { } old && old != __result.Handle && ReferenceEquals(state.saved.GetValueOrDefault(old), actor))
+                state.saved.Remove(old);
+            actor.Owner = __result.Handle;
+            state.saved[__result.Handle] = actor;
+        }
     }
 
     public void Write(Stream stream)
     {
-        var rows = SavedRows().Take(SaveLimit + 1).ToArray();
+        SavedWound[] rows;
+        lock (saveGate) rows = SavedRows().Take(SaveLimit + 1).ToArray();
         if (rows.Length > SaveLimit) throw new InvalidDataException("Too many saved Brutality wounds.");
         JsonSerializer.Serialize(stream, new Document(1, rows), json);
     }
