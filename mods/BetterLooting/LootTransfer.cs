@@ -39,13 +39,13 @@ static class LootTransfer
     /// Money into the player's purse (<c>PlayerState.Money</c>) as the engine's own cash step does: the stack's units at the record's
     /// <c>value</c>, with its notice "{N} cats added."; false when the item is no longer there.
     /// </summary>
-    public static bool Cash(World world, PopulationData data, Inventory owner, ItemInstance item)
+    public static bool Cash(World world, LootRequest request, PopulationData data, Inventory owner, ItemInstance item)
     {
         if (!owner.Items.Contains(item)) return false;
 
         long cats = (long)(data.Items.Info(item.Record)?.Value ?? 0) * item.Quantity;
-        world.Player.Money += cats;
-        world.Post($"{cats} cats added.");
+        world.Players.SeatOf(request)!.Faction.Money += cats;
+        world.Post(request, $"{cats} cats added.");
         owner.Remove(item);
         return true;
     }

@@ -18,11 +18,19 @@ public sealed class PoshDamageNumbersMod : IMod
     static bool FilterDamage(in Meitou.Simulation.Floater __0, ref string? __result)
     {
         if (!Settings.Enabled || __0.Kind != Meitou.Simulation.FloaterKind.Damage) return true;
+        if (Remote && (!__0.TargetIsPlayer || Settings.ShowOwnSquadDamage))
+        {
+            var d = __0.Damage;
+            float total = d.Cut + d.Blunt + d.Pierce + d.ExtraStun;
+            if (float.IsFinite(total) && total > 0 && total >= Settings.MinDamage * 0.5f && HitWatch.Queue.Count < 512)
+                HitWatch.Queue.Enqueue(new DamageShown(__0.Target, total, 0.2f, __0.TargetIsPlayer));
+        }
         __result = null;
         return false;
     }
 
     #pragma warning restore IDE1006
+    internal static bool Remote { get; set; }
     internal static readonly DamageSettings Settings = new();
 
     /// <summary>The installed original's number and word images; null: text labels.</summary>
@@ -51,6 +59,7 @@ public sealed class PoshDamageNumbersMod : IMod
             context.Harmony.Patch(format, prefix: new HarmonyLib.HarmonyMethod(typeof(PoshDamageNumbersMod), nameof(FilterDamage)));
         else context.Log("Cannot suppress native damage text: FloaterText.Format missing.");
         Atlas = Atlas.Load(context);
+        context.RegisterSnapshotExtra<HealTotals>("heals-v1", new HealCodec());
         context.AddSystem("hits", _ => new HitWatch(Settings, context.Log), SystemAnchor.End);
         context.AddFrame(Floaters.Frame);
         context.AddUi(new NumbersUi());

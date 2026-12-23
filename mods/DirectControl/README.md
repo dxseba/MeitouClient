@@ -84,4 +84,12 @@ The hand-to-wound pose suppression, the stair eye lift and the look smoothing an
 
 - The Metal host's mouse buttons are not taken from the world in the Action RPG scheme: its button handlers are lambdas (compiler-named
   closures), not patchable by name. Its `DrawPointer` takes no frame pointer, so the held pointer still shows there.
-- **Unknown**: this port is not checked in game; the shared pointer hold and hide are observed through the Action RPG port.
+- **Unknown**: pointer hold and hide on a multiplayer client.
+
+## Multiplayer preview (Meitou 0.46.2)
+
+Use the toggle hotkey (Shift+V) or `direct-control`. Movement and stop use native orders. The camera stays local. Z toggles manual melee. The defaults are E for attack, F for block and Q for dodge. Each remote seat controls one fighter. The server validates ownership, controls timing and releases inactive sessions after five seconds. In co-op, avoid driving the same character at once. Custom stances and weapon swaps remain local-only.
+
+The console supports `direct-input` followed by w, a, s, d, stop, manual, attack, block, release or dodge. A step lasts ten command ticks. Use this when hotkeys conflict.
+
+**Observed** on Meitou 0.46.2 with two Free Clans clients. Console steps moved both fighters. The server reported attacks in both directions and a parry. Physical key bindings and timed perfect dodges remain unverified.

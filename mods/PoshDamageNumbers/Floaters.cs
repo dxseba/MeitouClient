@@ -154,7 +154,16 @@ static class Floaters
         double now = Clock.Elapsed.TotalSeconds;
         float dt = (float)Math.Clamp(now - s_lastFrame, 0, 0.25);
         s_lastFrame = now;
+        PoshDamageNumbersMod.Remote = PortNetwork.Peer.Replica(frame);
         Watchlist.Scan(frame, Settings);
+        if (PoshDamageNumbersMod.Remote && RemoteVitals.Scan(frame, Settings))
+        {
+            Active.Clear();
+            Healing.Clear();
+            LastOf.Clear();
+            LastSide.Clear();
+            HitWatch.Queue.Clear();
+        }
         Take();
         EndHealing(now);
         if (!Settings.Enabled || Active.Count == 0)

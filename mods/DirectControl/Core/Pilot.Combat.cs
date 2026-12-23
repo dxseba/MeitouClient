@@ -53,8 +53,11 @@ sealed partial class Pilot
     /// </summary>
     bool Blocking => !settings.Classic && _blockSince >= 0;
 
+    bool _consoleBlock;
+
     void ClearCombatKeys()
     {
+        _consoleBlock = false;
         _hitAt = long.MinValue;
         (Drawing, _blockSince, _gesture, _lock) = (false, -1, Vector2.Zero, CharacterId.None);
     }
@@ -82,7 +85,11 @@ sealed partial class Pilot
         var block = KeyOf(settings.BlockKey, Key.F);
         if (input.WasPressed(block) && Fresh(block)) BlockDown(me, 0);
         bool tooLong = _blockSince >= 0 && _clock - _blockSince > settings.BlockHoldMs / 1000.0;
-        if (_blockSince >= 0 && (!input.IsDown(block) || tooLong)) BlockUp(me);
+        if (_blockSince >= 0 && ((!input.IsDown(block) && !_consoleBlock) || tooLong))
+        {
+            _consoleBlock = false;
+            BlockUp(me);
+        }
     }
 
     void ActionKeys(ActionState actions, CharacterSnapshot me)
@@ -172,6 +179,8 @@ sealed partial class Pilot
 
         _attackReady = _clock + settings.AttackRecoveryMs / 1000.0;
         var target = AimTarget(me);
+        if (RemotePilot && target is null && HostAccess.Client is { } remote)
+            target = Attacker(remote.CurrentSnapshot, me);
         if (Shoot(me, target)) return;
 
         if (target is { } t) Send(new AttackOrder([me.Id], t.Id) { Tick = Now });

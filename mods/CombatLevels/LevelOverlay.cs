@@ -73,6 +73,11 @@ sealed class LevelOverlay(LevelBoard board, LevelSettings settings)
         var me = MeOf(frame, snapshot);
         Me = me?.Id;
         board.Interest = new Interest(me?.Id, me?.Position ?? default, settings.Radius * UnitsPerMetre, frame.Shown, frame.Hovered);
+        if (PortNetwork.Peer.Replica(frame))
+        {
+            if (snapshot.Extra<LevelPacket>() is { } packet) board.Levels = packet.Rows;
+            else board.Clear();
+        }
         var levels = board.Levels;
         Mine = me is not null && levels.TryGetValue(me.Id, out var mine) ? mine : null;
         Overheads = frame.UiVisible && !settings.HoverOnly && me is not null ? Collect(frame, me, levels) : [];
@@ -147,9 +152,21 @@ sealed class LevelOverlay(LevelBoard board, LevelSettings settings)
 
         near.Sort((a, b) => a.Distance.CompareTo(b.Distance));
         var shown = new List<Overhead>();
+        bool remote = PortNetwork.Peer.Replica(frame);
+        float spacing = MathF.Max(34, frame.ScreenSize.Y * 0.036f);
         foreach (var (c, level, _) in near.Take(MaxOverheads))
         {
-            if (TagPoint(frame, c) is { } at) shown.Add(OverheadOf(c, level, at));
+            if (TagPoint(frame, c) is not { } at) continue;
+            if (remote)
+            {
+                // Leave the native name, peer name and rising damage visible.
+                at.Y -= spacing * 1.5f;
+                for (int row = 0; row < 3 && shown.Any(other =>
+                    MathF.Abs(other.At.X - at.X) < spacing * 2 && MathF.Abs(other.At.Y - at.Y) < spacing - 1); row++)
+                    at.Y -= spacing;
+                if (at.Y < spacing / 2) continue;
+            }
+            shown.Add(OverheadOf(c, level, at));
         }
 
         return shown;

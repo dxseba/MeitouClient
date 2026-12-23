@@ -26,7 +26,7 @@ enum Word { Knockout, Severed, Killed }
 /// animals), KILLED at its death. Only characters that concern you: your people, those within Fight range of one of them (10 world units a
 /// metre) and those that fought them in the last 10 seconds (a hit between them, the original's "fighting your people" mark).
 /// </summary>
-sealed class HitWatch(DamageSettings settings, Action<string> log) : IHealthChangeObserver, ICombatHitObserver, ICharacterDeathObserver
+sealed class HitWatch(DamageSettings settings, Action<string> log) : ISnapshotSource, IHealthChangeObserver, ICombatHitObserver, ICharacterDeathObserver
 {
     const float UnitsPerMetre = 10, UnknownRatio = 0.2f, EngagedSeconds = 10, SampleSeconds = 0.05f;
     const int Pruned = 30 * 60, DebugLines = 60;
@@ -77,11 +77,20 @@ sealed class HitWatch(DamageSettings settings, Action<string> log) : IHealthChan
     {
         var table = world.Characters;
         bool words = settings.Enabled && settings.ShowWords;
+        bool share = world.Players.Mode == Simulation.Player.PlayerMode.SharedCoop && world.Players.Seats.Count > 1;
+        if (share)
+            foreach (var old in _baseline.Keys)
+                if (!IsPlayer(world, old))
+                {
+                    _baseline.Remove(old);
+                    _changed |= _restored.Remove(old);
+                }
         for (int slot = 0; slot < table.HighWater; slot++)
         {
             if (!table.Next[slot].Alive || table.Cold(slot) is not { Medical: { } medical } cold) continue;
 
             var id = table.IdOf(slot);
+            if (share && cold.IsPlayer) SampleHealing(id, medical);
             if (!words || !Concerns(world, id, cold, table.Next[slot].Position))
             {
                 _knockedOut.Remove(id);
@@ -92,6 +101,28 @@ sealed class HitWatch(DamageSettings settings, Action<string> log) : IHealthChan
             if (_knockedOut.TryGetValue(id, out bool was) && ko && !was) Enqueue(new WordShown(id, Word.Knockout));
             _knockedOut[id] = ko;
         }
+    }
+
+    readonly Dictionary<CharacterId, float> _restored = [];
+    HealTotals? _totals;
+    bool _changed;
+
+    // Share cumulative healing only in co-op. A lost snapshot cannot replay or lose a heal.
+    public object? Publish(World world)
+    {
+        if (world.Players.Mode != Simulation.Player.PlayerMode.SharedCoop || world.Players.Seats.Count < 2)
+        {
+            _baseline.Clear();
+            _restored.Clear();
+            _totals = null;
+            return null;
+        }
+        if (_changed || _totals is null)
+        {
+            _totals = new HealTotals(new(_restored));
+            _changed = false;
+        }
+        return _totals;
     }
 
     public void HealthChanged(World world, in HealthChange change)
@@ -109,6 +140,28 @@ sealed class HitWatch(DamageSettings settings, Action<string> log) : IHealthChan
         };
         if (hit > 0) _hits[change.Part] = _hits.GetValueOrDefault(change.Part) + hit;
         if (change.Value == HealthValue.Flesh && change.Delta > 0) _healed += change.Delta;
+    }
+
+    // Bulk healing can set flesh directly without generating a health-change notification.
+    readonly Dictionary<CharacterId, float[]> _baseline = [];
+    void SampleHealing(CharacterId id, MedicalState medical)
+    {
+        if (!_baseline.TryGetValue(id, out var previous) || previous.Length != medical.Parts.Count)
+        {
+            if (_baseline.Count >= HealTotals.Max) return;
+            _baseline[id] = medical.Parts.Select(p => p.Flesh).ToArray();
+            return;
+        }
+        float gain = 0;
+        for (int i = 0; i < previous.Length; i++)
+        {
+            float flesh = medical.Parts[i].Flesh;
+            gain += MathF.Max(0, flesh - previous[i]);
+            previous[i] = flesh;
+        }
+        if (gain <= 0 || medical.Dead) return;
+        _restored[id] = _restored.GetValueOrDefault(id) + gain;
+        _changed = true;
     }
 
     /// <summary>A hit between your people and another marks the other as fighting them.</summary>

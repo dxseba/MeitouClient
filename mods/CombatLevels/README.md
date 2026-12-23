@@ -38,3 +38,7 @@ the installed original (a required item); without it the framed box falls back t
 - Leveling tweaks past 100 (`LimitToughnessKO`, `ToughnessHealthPerLevel`, `LimitAthleticsSwimming`, `LimitMartialArtsCut`,
   `MartialArtsCutLimit`, `BlockSpeedLimit`): not ported. `Debug`: none. No Harmony patches.
 - Settings use the port's own labels (the original has no catalogues).
+
+## Shared co-op preview (Meitou 0.46.2)
+
+The server shares trained and effective levels for up to 2,048 active characters per scan. Each client draws its own visible labels. Remote labels leave space for peer names and hit numbers. Use only in trusted co-op because the level packet is shared across seats.

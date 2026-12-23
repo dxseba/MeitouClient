@@ -1,0 +1,18 @@
+MeitouClient 0.46.2 multiplayer preview. The server validates character control, applies its own loot and deposit rules, and credits the acting faction. Tested simultaneous co-op requests without duplicate loot. Install matching versions on server and clients. Source included.
+
+BetterLooting - Meitou 0.45.0 follow-up
+Use Shift+Y as a second inventory shortcut. Ground pickup now accepts explicitly listed currency. Fixed the message when only ground items were queued.
+
+BetterLooting - Meitou 0.45.0 preview
+Required names accept commas and quotes. Added Russian Cats aliases. Harvest animals, Allow required death items and Allow theft for listed items are opt-in. Death items can kill unconscious targets.
+
+MeitouBetterLooting - MeitouClient 0.37.0
+Rebuilt for MeitouClient 0.37.0 and updated the minimum client version. Updated source.zip.
+
+MeitouBetterLooting - MeitouClient 0.29.0
+Rebuilt for MeitouClient 0.29.0 and updated the minimum client version. Looting uses Ctrl+Shift+O. Hold Alt as well to deposit. Updated source.zip.
+
+Better Looting — MeitouClient 0.28.1
+Rebuilt BetterLooting.dll for MeitouClient 0.28.1. Requires 0.28.1 or later. Included the C# project and build instructions in source.zip.
+
+This update was prepared with assistance from OpenAI Codex (GPT-6).

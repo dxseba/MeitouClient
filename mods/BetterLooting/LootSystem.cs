@@ -36,13 +36,25 @@ sealed partial class LootSystem(PopulationData data) : IPausedCommandHandler
         }
     }
 
+    readonly Dictionary<int, long> _lastPress = [];
+    LootRequest _request = null!;
+    Meitou.Simulation.Player.PlayerFaction _faction = null!;
+
     void Run(World world, LootRequest request)
     {
         var table = world.Characters;
         if (!Settings.Enabled || !table.TryResolveNext(request.Lead, out int lead)) return;
         if (table.Cold(lead) is not { IsPlayer: true, Inventory: not null, Medical: not { Unconscious: true } and not { Dead: true } } cold) return;
 
-        _required = request.Required;
+        if (!PortNetwork.Peer.Owns(world, request, request.Lead)) return;
+        if (request.Seat != 0)
+        {
+            if (_lastPress.TryGetValue(request.Seat, out long last) && world.Tick - last < 5) return;
+            _lastPress[request.Seat] = world.Tick;
+        }
+        _request = request;
+        _faction = world.Players.SeatOf(request)!.Faction;
+        _required = request.Seat == 0 ? request.Required : RequiredItems.Parse(Settings.RequiredItems, _ => { });
         TraceRules();
         if (request.Deposit) Deposit(world, lead, cold);
         else Collect(world, lead, cold);
@@ -107,10 +119,10 @@ sealed partial class LootSystem(PopulationData data) : IPausedCommandHandler
     }
 
     /// <summary>A storage building of the player's faction, complete, within the radius of <paramref name="at"/>; its distance.</summary>
-    static float? PlayerStorage(World world, Meitou.Simulation.Production.Machine machine, Vector3 at)
+    float? PlayerStorage(World world, Meitou.Simulation.Production.Machine machine, Vector3 at)
     {
         if (!machine.Data.IsStorage || machine.Storage is null || machine.Closed) return null;
-        if (world.Buildings.Find(machine.Site) is not { Complete: true } site || site.Owner != world.Player.Faction) return null;
+        if (world.Buildings.Find(machine.Site) is not { Complete: true } site || site.Owner != _faction.Index) return null;
 
         float distance = Vector3.Distance(machine.Position, at);
         return distance <= Settings.RadiusUnits ? distance : null;

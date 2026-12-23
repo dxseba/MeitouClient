@@ -31,7 +31,7 @@ sealed partial class LootSystem
         if (stores.Count == 0)
         {
             BetterLootingMod.Trace(() => "STORE_ALL END no storage targets");
-            world.Post($"{owner.Name} has no storage of yours within {Settings.LootRadius:0} m.");
+            world.Post(_request, $"{owner.Name} has no storage of yours within {Settings.LootRadius:0} m.");
             return;
         }
 
@@ -41,7 +41,7 @@ sealed partial class LootSystem
         int units = carried.Sum(c => StoreBack(id, c, stores, used));
         int left = carried.Count(c => c.Owner.Items.Contains(c.Item));
         BetterLootingMod.Trace(() => $"deposit by {owner.Name}: {units} item(s) put away, {left} left (no room)");
-        world.Post(units > 0
+        world.Post(_request, units > 0
             ? $"{owner.Name} stored {Plural(units, "item")} in {Plural(used.Count, "storage")}."
             : $"{owner.Name} had nothing to store.");
     }
@@ -140,7 +140,7 @@ sealed partial class LootSystem
 
         var id = world.Characters.IdOf(lead);
         foreach (var pick in picks)
-            world.Commands.Enqueue(new PickUpItemOrder([id], pick.Id) { Tick = world.Tick, Queued = true, Alt = Settings.AllowStolen });
+            world.Commands.Enqueue(new PickUpItemOrder([id], pick.Id) { Tick = world.Tick, Seat = _request.Seat, Queued = true, Alt = Settings.AllowStolen });
 
         return picks.Count;
     }
@@ -176,5 +176,5 @@ sealed partial class LootSystem
         !item.Death && (item.ItemFunction != LootTransfer.MoneyFunction || _required.Matches(item, data.Db)) && item.Contents is not { Items.Count: > 0 };
 
     bool GroundStolen(World world, GroundItem ground, CharacterCold looter) =>
-        ground.OwnedBy >= 0 && ground.OwnedBy != world.Player.Faction || ground.Item.IsStolenFor(looter.Faction, data);
+        ground.OwnedBy >= 0 && ground.OwnedBy != _faction.Index || ground.Item.IsStolenFor(looter.Faction, data);
 }

@@ -82,6 +82,9 @@ sealed partial class ControlSystem(RngPurpose purpose, CombatConstants constants
 
     public void Inputs(World world, IReadOnlyList<SimCommand> commands)
     {
+#if DIRECT_NETWORK
+        ReadNetwork(world, commands);
+#endif
         foreach (var command in commands)
         {
             switch (command)
@@ -165,6 +168,16 @@ sealed partial class ControlSystem(RngPurpose purpose, CombatConstants constants
 
     public void Hash(ref StateHasher hasher)
     {
+#if DIRECT_NETWORK
+        foreach (var (seat, state) in _fighters)
+        {
+            hasher.Add(seat);
+            hasher.Add(state._expires);
+            hasher.Add(state._nextAttack);
+            hasher.Add(state._nextBlock);
+            state.Hash(ref hasher);
+        }
+#endif
         hasher.Add(Controlled);
         hasher.Add(Manual);
         hasher.Add(_steering);

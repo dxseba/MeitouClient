@@ -1,0 +1,19 @@
+MeitouClient 0.46.2 multiplayer preview. Adds per-player manual melee, server control checks, PvP targeting and short movement orders. Use Z for manual combat. Custom stances and weapon swaps remain local-only. Install matching versions on server and clients. Source included.
+
+DirectControl - Meitou 0.45.0 follow-up
+Retain Shift+V when the optional plain V binding conflicts with Push to Talk. Free V in Controls before enabling plain V.
+
+DirectControl - Meitou 0.45.0 preview
+Optional V toggle (release the push-to-talk binding and restart). Camera shortcuts can activate control. Multiplayer clients use standard movement and stop commands. Manual combat is local only.
+
+DirectControl - MeitouClient 0.37.0
+Rebuilt for MeitouClient 0.37.0 and updated the minimum client version. Default controls now use Shift+V to toggle, Shift+O for first person and Shift+X for speed. Third person uses U. Updated source.zip.
+
+DirectControl - MeitouClient 0.29.0
+Rebuilt for MeitouClient 0.29.0 and updated the minimum client version. Updated source.zip.
+
+Direct Control — MeitouClient 0.28.1
+Rebuilt DirectControl.dll for MeitouClient 0.28.1. Requires 0.28.1 or later. Included the C# project and build instructions in source.zip.
+Updated locked cursor movement and physical button tracking.
+
+This update was prepared with assistance from OpenAI Codex (GPT-6).

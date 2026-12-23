@@ -79,6 +79,7 @@ sealed partial class Pilot(ModContext context, ControlSettings settings)
     object? _world;
     long _nextRemoteMove;
     bool _remoteMoving;
+    static bool RemotePilot => HostAccess.Client is { HasWorld: false };
 
     /// <summary>
     /// The last steer sent (to send only changes).
@@ -102,6 +103,9 @@ sealed partial class Pilot(ModContext context, ControlSettings settings)
         LookActive = View != View.Normal && !HostAccess.InterfaceBusy && !HostAccess.Covered && !actions.Input.IsDown(Key.LeftAlt)
             && !actions.Input.IsDown(Key.RightAlt);
         Look(actions);
+#if DIRECT_NETWORK
+        if (RemotePilot) RefreshControl();
+#endif
         Steer(actions, me);
         TakeCameraKeys(actions);
         CombatKeys(actions, me);
@@ -118,6 +122,9 @@ sealed partial class Pilot(ModContext context, ControlSettings settings)
         _world = world;
         _remoteMoving = false;
         _nextRemoteMove = 0;
+#if DIRECT_NETWORK
+        _stepUntil = _refreshAt = 0;
+#endif
         (On, Controlled, View, Manual, LookActive) = (false, CharacterId.None, View.Normal, false, false);
         ClearCombatKeys();
         return false;
@@ -126,7 +133,9 @@ sealed partial class Pilot(ModContext context, ControlSettings settings)
     /// <summary>
     /// A character direct control can drive: the player's, alive and awake.
     /// </summary>
-    static bool Fit(CharacterSnapshot c) => c.IsPlayer && c.Body is not { Dead: true } and not { Unconscious: true };
+    static bool Fit(CharacterSnapshot c) => c.IsPlayer
+        && (!RemotePilot || HostAccess.Client!.CurrentSnapshot.PlayerSquads.Any(s => s.Id == c.SquadId && s.Members.Contains(c.Id)))
+        && c.Body is not { Dead: true } and not { Unconscious: true };
 
     /// <summary>
     /// The mouse turns the view while it is held (in the Action RPG scheme not while a swing direction is being drawn).
@@ -162,14 +171,20 @@ sealed partial class Pilot(ModContext context, ControlSettings settings)
         var f = new Vector2(-MathF.Sin(yaw), -MathF.Cos(yaw));
         var r = new Vector2(MathF.Cos(yaw), -MathF.Sin(yaw));
         var wanted = f * forward + r * right;
+#if DIRECT_NETWORK
+        if (RemotePilot && HostAccess.Client!.CommandTick < _stepUntil && wanted == Vector2.Zero)
+            wanted = f * _step.Y + r * _step.X;
+#endif
         var direction = wanted == Vector2.Zero || Blocking || FaceCam ? Vector2.Zero : Quantise(Vector2.Normalize(wanted));
         // Replica clients have no local ControlSystem. Send ordinary owned-character
         // orders so the server validates movement and other players keep their controls.
         if (HostAccess.Client is { HasWorld: false } remote)
         {
             if (direction == Vector2.Zero) StopRemote();
-            else if (!_remoteMoving || direction != _sent.Direction || remote.CommandTick >= _nextRemoteMove)
+            else if (!_remoteMoving || remote.CommandTick >= _nextRemoteMove ||
+                     (remote.CommandTick >= _nextRemoteMove - 3 && Vector2.Dot(direction, _sent.Direction) < 0.98f))
             {
+                // Bound travel on lost input and avoid an order per frame while turning.
                 var target = me.Position + new Vector3(direction.X, 0, direction.Y) * 24;
                 remote.Enqueue(new MoveOrder([me.Id], target) { Tick = remote.CommandTick });
                 _sent.Direction = direction;
@@ -261,6 +276,12 @@ sealed partial class Pilot(ModContext context, ControlSettings settings)
     {
         if (HostAccess.Client is { HasWorld: false } remote)
         {
+#if DIRECT_NETWORK
+            if (command is ControlCommand control && !Controlled.IsNone)
+                remote.Enqueue(new FightInput(Controlled, control.Manual ? (byte)1 : (byte)0) { Tick = remote.CommandTick });
+            if (command is CombatPress press && Manual)
+                remote.Enqueue(new FightInput(press.Character, (byte)(2 + (int)press.Kind + (press.Approach ? 4 : 0))) { Tick = remote.CommandTick });
+#endif
             if (command is not (SteerCommand or ControlCommand or CombatPress or SwapWeaponCommand or StanceCommand))
                 remote.Enqueue(command with { Tick = remote.CommandTick });
             return;
@@ -276,6 +297,9 @@ sealed partial class Pilot(ModContext context, ControlSettings settings)
     public void TurnOn(CharacterId id)
     {
         StopRemote();
+#if DIRECT_NETWORK
+        _stepUntil = _refreshAt = 0;
+#endif
         (On, Controlled) = (true, id);
         _sent = default;
         HostAccess.Follow = id;
@@ -294,11 +318,13 @@ sealed partial class Pilot(ModContext context, ControlSettings settings)
         if (!On) return;
 
         SetView(View.Normal);
+        if (_blockSince >= 0 && HostAccess.Client is { } client && HostAccess.Find(client.CurrentSnapshot, Controlled) is { } actor)
+            BlockUp(actor);
         StopRemote();
         (On, Manual, LookActive) = (false, false, false);
         ClearCombatKeys();
-        Controlled = CharacterId.None;
         SendControl();
+        Controlled = CharacterId.None;
         if (notice is not null) Notify(notice);
     }
 

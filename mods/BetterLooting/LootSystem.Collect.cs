@@ -37,7 +37,7 @@ sealed partial class LootSystem
         BetterLootingMod.Trace(() => $"RADIAL_RUN END processed={places} total={sources.Count} units={units}");
 
         int queued = Settings.GroundPickup ? QueueGround(world, lead, looter) : 0;
-        world.Post(Report(looter.Name, units, places, queued));
+        world.Post(_request, Report(looter.Name, units, places, queued));
     }
 
     static string Report(string name, int units, int places, int queued)
@@ -77,7 +77,7 @@ sealed partial class LootSystem
     static bool CarriedByPlayer(CharacterTable table, CharacterCold body) =>
         !body.CarriedBy.IsNone && table.TryResolveNext(body.CarriedBy, out int carrier) && table.Cold(carrier) is { IsPlayer: true };
 
-    static void AddStorage(World world, Vector3 at, List<LootSource> list)
+    void AddStorage(World world, Vector3 at, List<LootSource> list)
     {
         foreach (var machine in world.Machines.All)
         {
@@ -86,7 +86,7 @@ sealed partial class LootSystem
 
         foreach (var fixture in world.Fixtures.All)
         {
-            if (fixture.Contents is not { Items.Count: > 0 } contents || fixture.Owner != world.Player.Faction) continue;
+            if (fixture.Contents is not { Items.Count: > 0 } contents || fixture.Owner != _faction.Index) continue;
 
             float distance = Vector3.Distance(fixture.Position, at);
             if (distance <= Settings.RadiusUnits) list.Add(new(contents, -1, distance));
@@ -157,8 +157,8 @@ sealed partial class LootSystem
     int TakeOne(World world, CharacterCold looter, LootCandidate candidate, StolenMark? mark)
     {
         var item = candidate.Item;
-        if (item.ItemFunction == LootTransfer.MoneyFunction && looter.Faction == world.Player.Faction)
-            return LootTransfer.Cash(world, data, candidate.Owner, item) ? 1 : 0;   // a stack of money counts as one item
+        if (item.ItemFunction == LootTransfer.MoneyFunction && looter.Faction == _faction.Index)
+            return LootTransfer.Cash(world, _request, data, candidate.Owner, item) ? 1 : 0;   // a stack of money counts as one item
 
         var before = item.Mark;
         if (mark is { } arriving && before == StolenMark.None) item.Mark = arriving;

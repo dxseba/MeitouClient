@@ -1,6 +1,6 @@
 {
   "id": "dxseba.betterlooting",
-  "apiVersion": 2,
+  "apiVersion": 9,
   "assemblies": ["BetterLooting.dll"],
   "entry": "Meitou.BetterLooting.BetterLootingMod",
   "gameVersion": ">=0.37.0"

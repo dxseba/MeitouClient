@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
+    <DefineConstants>$(DefineConstants);DIRECT_NETWORK</DefineConstants>
     <AssemblyName>DirectControl</AssemblyName>
     <RootNamespace>Meitou.DirectControl</RootNamespace>
     <EnableDynamicLoading>true</EnableDynamicLoading>
@@ -12,5 +13,8 @@
   </ItemGroup>
   <ItemGroup>
     <None Update="meitou.json;README.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../Multiplayer/PortNetwork.cs" Link="Multiplayer/PortNetwork.cs" />
   </ItemGroup>
 </Project>

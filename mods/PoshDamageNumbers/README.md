@@ -52,3 +52,9 @@ script (**Verified**, read), implemented anew.
 
 - Nothing known. The original's debug probes (camera, test number, console commands `DamageNumbers.status()` / `test()`) have no
   counterpart beyond the Debug log.
+
+## Multiplayer preview (Meitou 0.46.2)
+
+Keep native damage floaters enabled. Remote damage uses the replicated total with a fixed severity ratio of 0.2. Enable Show healing on each client. Shared co-op uses cumulative server healing for player characters. Free Clans clients use the health details the game shares with their seat. No enemy health stream is broadcast. Words use changes in visible body and limb state, so transitions between snapshots or outside watch range can be missed.
+
+**Observed** on Meitou 0.46.2 with two Free Clans clients. Knockout and limb loss appeared on both screens. Healing appeared on the owning client. In Shared Co-op both clients displayed +31 for the same heal.

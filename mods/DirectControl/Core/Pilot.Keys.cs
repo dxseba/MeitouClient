@@ -61,7 +61,7 @@ sealed partial class Pilot
     /// <summary>
     /// V: direct control on the selected character (the first selected), or off.
     /// </summary>
-    void Toggle(ModKeyContext key)
+    public void Toggle(ModKeyContext key)
     {
         if (On)
         {
@@ -77,7 +77,7 @@ sealed partial class Pilot
             return;
         }
 
-        Manual = !settings.Classic;
+        Manual = !settings.Classic && !RemotePilot;
         TurnOn(c.Id);
     }
 
@@ -96,6 +96,8 @@ sealed partial class Pilot
 
     void ToggleManual()
     {
+        if (_blockSince >= 0 && HostAccess.Client is { } client && HostAccess.Find(client.CurrentSnapshot, Controlled) is { } actor)
+            BlockUp(actor);
         Manual = !Manual;
         ClearCombatKeys();
         SendControl();

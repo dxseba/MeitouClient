@@ -60,6 +60,7 @@ static class AttackGate
         {
             s_direction = 0;
             if (Of(world) is not { } system) return true;
+            system = system.ForSlot(i);
             if (!system.MaySwing(world, i)) return false;
 
             s_direction = system.SwingDirection(world, i);
@@ -77,7 +78,7 @@ static class AttackGate
         try
         {
             s_direction = 0;
-            if (s.AttackTech >= 0 && s.AttackStart == now) Of(world)?.Swung(world, i);
+            if (s.AttackTech >= 0 && s.AttackStart == now) Of(world)?.ForSlot(i).Swung(world, i);
         }
         catch (Exception e)
         {

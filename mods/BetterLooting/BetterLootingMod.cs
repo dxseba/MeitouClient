@@ -35,7 +35,17 @@ public sealed class BetterLootingMod : IMod
         if (OriginalFolder.Find(context) is { } original) context.AddTranslations("better_looting", original);
 
         Settings.Group = context.AddSettings(Settings);
+        context.RegisterCommand<LootRequest>("loot-v1",
+            new PortNetwork.ActorCodec<LootRequest>(c => c.Lead, c => c.Deposit ? (byte)1 : (byte)0,
+                (id, kind, tick) => new LootRequest(id, kind == 1, RequiredItems.None) { Tick = tick }, 1),
+            (world, request) => Settings.Enabled && PortNetwork.Peer.Owns(world, request, request.Lead));
         context.AddSystem("looting", build => new LootSystem(build.Data), SystemAnchor.End);
+        context.AddConsoleCommand("better-loot", "better-loot", "Collect nearby loot for the selected character using server rules.", command =>
+        {
+            if (!Settings.Enabled || command.Selected.Count == 0) return "Select a character and enable Better Looting.";
+            command.Enqueue(new LootRequest(command.Selected[0], false, RequiredItems.Parse(Settings.RequiredItems, s_log)) { Tick = command.Tick });
+            return "Loot requested.";
+        });
         context.AddKeyAction("loot", "Looting key", Pressed, Binding.Of(Key.O).With(KeyModifiers.Ctrl | KeyModifiers.Shift), Binding.Of(Key.Y).With(KeyModifiers.Shift));   // with Alt: the deposit
         context.Log("Better Looting initialized");
     }

@@ -22,10 +22,12 @@ static class Watchlist
     static double s_nextScan;
     static bool s_scanned;
 
+    public static bool Watches(CharacterId victim) => !s_scanned || s_watched.Contains(victim);
+
     /// <summary>Whether a hit, a heal or a word on <paramref name="victim"/> is read; it also keeps the victim watched for a while.</summary>
     public static bool Reads(CharacterId victim)
     {
-        bool read = !s_scanned || s_watched.Contains(victim);
+        bool read = Watches(victim);
         if (read) HitUntil[victim] = Clock.Elapsed.TotalSeconds + KeepAfterHitSeconds;
         return read;
     }

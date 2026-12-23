@@ -1,0 +1,15 @@
+MeitouClient 0.46.2 multiplayer preview. Synchronizes trained and effective levels from the server. Separates overhead labels from names and damage numbers. Use in trusted co-op only. Level data is shared across seats, up to 2,048 active characters. Install matching versions on server and clients. Source included.
+
+CombatLevels - Meitou 0.45.0 preview
+Enable Only show on hover to hide persistent levels.
+
+MeitouCombatLevels - MeitouClient 0.37.0
+Rebuilt for MeitouClient 0.37.0 and updated the minimum client version. Updated source.zip.
+
+MeitouCombatLevels - MeitouClient 0.29.0
+Rebuilt for MeitouClient 0.29.0 and updated the minimum client version. Updated source.zip.
+
+Combat Levels — MeitouClient 0.28.1
+Rebuilt CombatLevels.dll for MeitouClient 0.28.1. Requires 0.28.1 or later. Included the C# project and build instructions in source.zip.
+
+This update was prepared with assistance from OpenAI Codex (GPT-6).

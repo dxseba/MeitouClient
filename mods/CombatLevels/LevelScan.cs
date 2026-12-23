@@ -18,7 +18,7 @@ namespace Meitou.CombatLevels;
 /// (<c>EffectiveDodge</c>) when it makes sense and is lower than the injured dodge.</item>
 /// </list>
 /// </summary>
-sealed class LevelScan(LevelBoard board) : ITickSystem
+sealed class LevelScan(LevelBoard board) : ISnapshotSource
 {
     /// <summary>
     /// The time between scans.
@@ -29,6 +29,8 @@ sealed class LevelScan(LevelBoard board) : ITickSystem
     /// The tick of the next scan.
     /// </summary>
     long _nextScan;
+    LevelPacket? _packet;
+    public object? Publish(World world) => _packet;
 
     /// <summary>
     /// Scans every 0.2 s; before the first frame the board is emptied.
@@ -38,6 +40,13 @@ sealed class LevelScan(LevelBoard board) : ITickSystem
         if (world.Tick < _nextScan) return;
 
         _nextScan = world.Tick + Math.Max(1, (long)MathF.Round(ScanSeconds / world.TickSeconds));
+        _packet = null;
+        if (world.Players.Seats.Count > 1)
+        {
+            board.Levels = Scan(world, null).ToFrozenDictionary();
+            _packet = new LevelPacket(board.Levels);
+            return;
+        }
         if (board.Interest is not { } wanted)
         {
             board.Clear();
@@ -50,7 +59,7 @@ sealed class LevelScan(LevelBoard board) : ITickSystem
     /// <summary>
     /// The levels of the characters the frame wants.
     /// </summary>
-    static Dictionary<CharacterId, Levels> Scan(World world, Interest wanted)
+    static Dictionary<CharacterId, Levels> Scan(World world, Interest? wanted)
     {
         var table = world.Characters;
         var next = table.Next;
@@ -62,10 +71,11 @@ sealed class LevelScan(LevelBoard board) : ITickSystem
             if (cold.Medical?.Dead == true) continue;
 
             var id = table.IdOf(slot);
-            bool asked = cold.IsPlayer || id == wanted.Me || id == wanted.Shown || id == wanted.Hovered;
-            if (!asked && (wanted.Me is null || Vector3.Distance(next[slot].Position, wanted.Centre) > wanted.Reach)) continue;
+            if (wanted is null && levels.Count >= LevelPacket.Max) break;
+            bool asked = wanted is null || cold.IsPlayer || id == wanted.Me || id == wanted.Shown || id == wanted.Hovered;
+            if (!asked && wanted is not null && (wanted.Me is null || Vector3.Distance(next[slot].Position, wanted.Centre) > wanted.Reach)) continue;
 
-            bool now = cold.IsPlayer || id == wanted.Me || id == wanted.Shown;
+            bool now = wanted is null || cold.IsPlayer || id == wanted.Me || id == wanted.Shown;
             levels[id] = new Levels(CombatMath.Level(Trained(stats)), now ? CombatMath.Level(Now(world, slot, cold, stats)) : null);
         }
 
@@ -108,5 +118,39 @@ sealed class LevelScan(LevelBoard board) : ITickSystem
 
         bool sensible = effective >= 0 && effective <= stats.Stored(StatsEnumerated.Dodge) * 2 + 100;
         return sensible && effective < injured ? effective : injured;
+    }
+}
+
+sealed record LevelPacket(FrozenDictionary<CharacterId, Levels> Rows)
+{
+    internal const int Max = 2048;
+}
+
+sealed class LevelCodec : Simulation.Network.ISnapshotExtraCodec<LevelPacket>
+{
+    public void Write(BinaryWriter writer, LevelPacket extra)
+    {
+        writer.Write(extra.Rows.Count);
+        foreach (var (id, level) in extra.Rows)
+        {
+            PortNetwork.Peer.WriteId(writer, id);
+            writer.Write(level.True);
+            writer.Write(level.Now ?? level.True);
+        }
+    }
+
+    public LevelPacket Read(BinaryReader reader)
+    {
+        int count = reader.ReadInt32();
+        if (count is < 0 or > LevelPacket.Max) throw new InvalidDataException();
+        var rows = new Dictionary<CharacterId, Levels>(count);
+        for (int i = 0; i < count; i++)
+        {
+            var id = PortNetwork.Peer.ReadId(reader);
+            float trained = reader.ReadSingle(), current = reader.ReadSingle();
+            if (!float.IsFinite(trained) || !float.IsFinite(current)) throw new InvalidDataException();
+            rows[id] = new Levels(trained, current);
+        }
+        return new LevelPacket(rows.ToFrozenDictionary());
     }
 }

@@ -69,3 +69,7 @@ Port of *Better Looting* (workshop 3816121198, MCM fork release 8; rules and def
     Chinese: the catalogue's hint texts are the author's, not copied.
 - **Unknown**: in-play behaviour (window detection, paused application, crime and marks, refresh, pickup orders, the presets page, the
   translations, the carry-off guard) until tested in game.
+
+## Shared co-op preview (Meitou 0.46.2)
+
+Use the inventory hotkey or better-loot in the console. The server checks control of the actor, applies server loot and deposit settings, and credits the acting faction. Results are shared with that faction.

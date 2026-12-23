@@ -99,10 +99,13 @@ sealed partial class Pilot
     {
         if (HostAccess.Client?.CurrentSnapshot is not { } snapshot) return null;
         if (!_lock.IsNone && HostAccess.Find(snapshot, _lock) is { } locked) return locked;
-        if (View == View.Normal) return _hovered is { } id && HostAccess.Find(snapshot, id) is { IsPlayer: false } hovered ? hovered : null;
+        if (View == View.Normal) return _hovered is { } id && HostAccess.Find(snapshot, id) is { } hovered && Targetable(me, hovered) ? hovered : null;
 
         return Nearest(snapshot, me);
     }
+
+    static bool Targetable(CharacterSnapshot me, CharacterSnapshot c) =>
+        c.Id != me.Id && (!c.IsPlayer || (c.Faction != me.Faction && c.HostileToPlayer));
 
     CharacterSnapshot? Nearest(WorldSnapshot snapshot, CharacterSnapshot me)
     {
@@ -112,7 +115,7 @@ sealed partial class Pilot
         float bestDot = cone;
         foreach (var c in snapshot.Characters)
         {
-            if (c.IsPlayer || c.Body is { Dead: true }) continue;
+            if (!Targetable(me, c) || c.Body is { Dead: true }) continue;
 
             var to = new Vector2(c.Position.X - me.Position.X, c.Position.Z - me.Position.Z);
             float d = to.Length();
@@ -153,7 +156,7 @@ sealed partial class Pilot
         float bestDistance = 40;
         foreach (var c in snapshot.Characters)
         {
-            if (c.IsPlayer || !c.FightsPlayer || !c.InCombat) continue;
+            if (!Targetable(me, c) || !c.HostileToPlayer || !c.InCombat) continue;
 
             float d = Vector3.Distance(c.Position, me.Position);
             if (d < bestDistance) (best, bestDistance) = (c, d);
@@ -175,7 +178,7 @@ sealed partial class Pilot
 
         foreach (var c in frame.Snapshot.Characters)
         {
-            bool swinging = !c.IsPlayer && c.Attacking && c.FightsPlayer && Vector3.Distance(c.Position, me.Position) < 40;
+            bool swinging = Targetable(me, c) && c.Attacking && c.HostileToPlayer && Vector3.Distance(c.Position, me.Position) < 40;
             if (!swinging)
             {
                 _swinging.Remove(c.Id);

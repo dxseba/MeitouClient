@@ -11,7 +11,20 @@ public sealed class DirectControlMod : IMod
 {
     public void Initialize(ModContext context)
     {
-        ControlCore.Start(context, new ControlSettings());
+        var settings = new ControlSettings();
+        ControlCore.Start(context, settings);
+        ControlSystem.ServerSettings = settings;
+        context.RegisterCommand<FightInput>("fight-v1", new PortNetwork.ActorCodec<FightInput>(
+            c => c.Actor, c => c.Action, (id, action, tick) => new FightInput(id, action) { Tick = tick }, 6),
+            (world, input) => PortNetwork.Peer.Owns(world, input, input.Actor));
+        context.AddConsoleCommand("direct-input", "direct-input w|a|s|d|stop|manual|attack|block|release|dodge",
+            "Take one short step or use manual combat in multiplayer.", c => Pilot.Current?.Input(c.Arguments.LastOrDefault()) ?? "Unavailable");
+        context.AddConsoleCommand("direct-control", "direct-control", "Toggle control of the selected character.", command =>
+        {
+            if (Pilot.Current is not { } pilot) return "Direct Control unavailable.";
+            pilot.Toggle(new Game.Host.Input.ModKeyContext(command.Snapshot, command.Selected, command.Tick, command.Enqueue));
+            return pilot.On ? $"Driving {pilot.Controlled}" : "Direct Control off";
+        });
         context.Log("Direct Control initialized");
     }
 }

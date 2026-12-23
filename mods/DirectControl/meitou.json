@@ -1,6 +1,6 @@
 {
   "id": "dxseba.directcontrol",
-  "apiVersion": 2,
+  "apiVersion": 9,
   "assemblies": ["DirectControl.dll"],
   "entry": "Meitou.DirectControl.DirectControlMod",
   "gameVersion": ">=0.37.0",

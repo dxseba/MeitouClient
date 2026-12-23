@@ -46,8 +46,18 @@ sealed partial class ControlSystem : ICombatDefenceFilter
         if (world.Characters.TryResolveNext(Controlled, out int slot) && slot == i) _attackTick = Never;
     }
 
+    internal ControlSystem ForSlot(int slot)
+    {
+#if DIRECT_NETWORK
+        if (_bySlot.TryGetValue(slot, out var fighter)) return fighter;
+#endif
+        return this;
+    }
+
     public int Defence(World world, in DefenceChoiceAsk ask)
     {
+        var controller = ForSlot(ask.Defender.Slot);
+        if (controller != this) return controller.Defence(world, ask);
         if (!Manual || ask.Defender != Controlled || ask.Stumbling || CombatOf(world) is not { } combat) return ask.Technique;
         if (_sheathed) return -1;
         if (world.Characters.Cold(ask.Defender.Slot) is not { Fighter: { } fighter, Medical: { } medical }) return ask.Technique;

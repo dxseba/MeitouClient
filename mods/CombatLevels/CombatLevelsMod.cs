@@ -26,6 +26,7 @@ public sealed class CombatLevelsMod : IMod
         string? original = OriginalFolder.Find(context);
         var group = context.AddSettings(Settings);
         var board = new LevelBoard();
+        context.RegisterSnapshotExtra<LevelPacket>("levels-v1", new LevelCodec());
         context.AddSystem("levels", _ => Scan(board), SystemAnchor.End);
 
         var overlay = new LevelOverlay(board, Settings);
