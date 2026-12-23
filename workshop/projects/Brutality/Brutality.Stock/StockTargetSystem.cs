@@ -16,7 +16,7 @@ namespace Meitou.Brutality;
 internal sealed record StockTargetOrder(IReadOnlyList<CharacterId> Attackers, CharacterId Target, int Part, string? Template) : OrderCommand;
 
 /// <summary>The stock task owner for an explicit melee order against a living helpless enemy.</summary>
-internal sealed class StockTargetSystem(CombatSystem combat) : ITickSystem, IOrderOwner, IStateHashed, ICombatHitObserver
+internal sealed class StockTargetSystem(CombatSystem combat) : ITickSystem, IOrderOwner, IStateHashed, ISnapshotSource, ICombatHitObserver
 {
     internal sealed record Focus(int Part, string? Template);
     internal readonly record struct MenuPart(string Template, string Name, bool Present);
@@ -35,8 +35,23 @@ internal sealed class StockTargetSystem(CombatSystem combat) : ITickSystem, IOrd
 
     internal IReadOnlyList<MenuPart> MenuParts(CharacterId target) => published.TryGetValue(target, out var parts) ? parts : [];
 
+    internal sealed record TargetMenu(CharacterId Id, MenuPart[] Parts);
+    internal sealed record TargetMenus(TargetMenu[] Rows);
+
+    object? ISnapshotSource.Publish(World value) => value.Players.Mode == PlayerMode.SharedCoop
+        ? new TargetMenus(published.Take(64).Select(k => new TargetMenu(k.Key, k.Value)).ToArray()) : null;
+
+    static bool Allow(World value, SimCommand request) => value.Players.Mode == PlayerMode.SharedCoop
+        && request is StockTargetOrder { Attackers.Count: > 0 and <= 32, Part: >= -1 and < 64 } order
+        && order.Attackers.Distinct().Count() == order.Attackers.Count
+        && order.Attackers.All(id => PortNetwork.Peer.Owns(value, order, id))
+        && (order.Part == -1 ? order.Template is null : order.Template is { Length: > 0 and <= 256 });
+
     internal static void Install(ModContext context)
     {
+        context.RegisterSnapshotExtra<TargetMenus>("targets-v1", new PortNetwork.ViewCodec<TargetMenus>());
+        context.RegisterCommand<StockTargetOrder>("focus-v1", new PortNetwork.RequestCodec<StockTargetOrder>((p,t) =>
+            new StockTargetOrder(p.Attackers,p.Target,p.Part,p.Template) { Tick = t }), Allow);
         StockTargetSave.Install(context);
         context.AddSystem("targeting", build =>
             new StockTargetSystem(build.Find<CombatSystem>() ?? throw new InvalidOperationException("No stock combat system.")),
@@ -114,6 +129,7 @@ internal sealed class StockTargetSystem(CombatSystem combat) : ITickSystem, IOrd
         var table = value.Characters;
         foreach (var command in commands.OfType<StockTargetOrder>())
         {
+            if (command.Seat != 0 && !Allow(value, command)) continue;
             if (!table.TryResolveNext(command.Target, out int target)
                 || table.Cold(target)?.Medical is not { } medical
                 || command.Part != -1 && (uint)command.Part >= (uint)medical.Parts.Count) continue;

@@ -26,3 +26,7 @@ pwsh -File scripts/package-gore-mod.ps1 -OutputDirectory dist/Brutality -Assembl
 ```
 
 The script creates `Brutality.mod` for discovery and includes the manifest, bundled anatomy, effects and licence notices. Install the resulting `dist/Brutality` folder. `Brutality` contains the shared source and assets. The engine is a separate MeitouClient checkout (see the repository README).
+
+## Shared co-op (Meitou 0.46.2)
+
+Install matching builds on the server and clients. Observed a remote body-part attack against a downed enemy and matching blood impact counts on two clients. In Free Clans, a PvP hit awarded XP visible in Stats after reconnect. The server sends cut geometry and seed data for torsos, limbs and heads. Remote physics uses terrain height and local rendering, so exact resting poses and indoor collisions can differ. Body-part targeting stays co-op only. Use `brutality-xp` to inspect the selected fighter and fragment counts.

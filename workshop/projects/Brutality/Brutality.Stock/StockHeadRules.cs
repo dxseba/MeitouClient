@@ -60,6 +60,29 @@ internal static class StockHeadRules
         if (trace) Console.WriteLine(FormattableString.Invariant($"Brutality stock head launch target={victim} nativePush={raw.Push.Length():F1}->{push.Length():F1} bodySpeed={speed.Length():F1} headSpeed={cold.Knockdown.Length():F1}"));
     }
 
+    internal sealed record RemoteHead(CharacterId Owner, CutRequest Cut, bool Attached);
+
+    internal static RemoteHead[] Recent(World world)
+    {
+        var rows = new List<RemoteHead>();
+        if (worlds.TryGetValue(world, out var requests))
+            foreach (var hit in requests.Hits.Take(64)) rows.Add(new(hit.Key, hit.Value, false));
+        if (StockWoundRules.FrameAt(world, world.Tick) is { } frame)
+            foreach (var (owner, view) in frame.Actors)
+                if (view.AttachedHead is { } shape && rows.Count < 128)
+                    rows.Add(new(owner, new(frame.Tick, 0, shape), true));
+        return rows.ToArray();
+    }
+
+    internal static bool TryGet(Game.Host.ClientSession shown, CharacterId id, out CutRequest request)
+    {
+        if (shown is Game.Host.WorldSession local) return TryGet(local.World, id, shown.ShownTick, out request);
+        request = default;
+        if (shown.CurrentSnapshot.Extra<StockProgression.CombatView>()?.Heads.FirstOrDefault(x => x.Owner == id && !x.Attached) is not { } row) return false;
+        request = row.Cut;
+        return shown.ShownTick >= request.Tick && shown.ShownTick - request.Tick <= RequestLifetime;
+    }
+
     internal static bool TryGet(World world, CharacterId id, long shownTick, out CutRequest request)
     {
         request = default;

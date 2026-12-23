@@ -79,3 +79,7 @@ packages) arrives with it as a required item.
 - **Observed** (2026-11-19, headless sandbox fight, earlier version): loads, 3000 ticks without a fault. The package slots, the goal scores,
   the filters, the squad-screen button and the original's packages are not checked in game; squad ids across a save and load are matched by
   name as a fallback.
+
+## Shared co-op (Meitou 0.46.2)
+
+Install matching builds on the server and clients. In shared co-op the server checks squad permissions and publishes plans. Observed the same package and autonomy switch on both clients. Original package data is still required for custom jobs. Free Clans filters the panel to the local faction. Orders require squad control. Only the editing client retains a private plan preview. After reconnect, replacing a private plan resets its schedule.

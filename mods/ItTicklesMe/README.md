@@ -14,3 +14,7 @@ Hook: an `IBlowReactionFilter` answers `None` for a melee blow the game reacts t
   path is the only light one.
 - **Observed** (2026-11-18, windowed sandbox, user play, with the earlier Harmony version of the same rule): weak hits no longer stagger; with the
   filter off they do. The hook version is not checked in game.
+
+## Shared co-op (Meitou 0.46.2)
+
+Install matching builds on the server and clients. The server determines stagger reactions. Both clients observed the same threshold ratio and suppressed hit count with `tickles-status`, including a filtered hit in Free Clans PvP.

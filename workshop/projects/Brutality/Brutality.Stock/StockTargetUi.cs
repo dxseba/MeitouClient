@@ -47,7 +47,7 @@ internal static class StockTargetUi
     static bool CanTarget(CharacterSnapshot target) => !target.IsPlayer && target.HostileToPlayer
         && target.CarriedBy.IsNone && !target.Imprisoned && target.Prison is null && StockTargetSystem.Helpless(target);
 
-    static CharacterId[] Attackers(WorldSession active, CharacterSnapshot target) => active.CurrentSnapshot.Characters
+    static CharacterId[] Attackers(ClientSession active, CharacterSnapshot target) => active.CurrentSnapshot.Characters
         .Where(actor => actor.Selected && actor.IsPlayer && !actor.Animal && actor.Id != target.Id && actor.CarriedBy.IsNone
             && !actor.Imprisoned && actor.Turret is null && actor.Body is { Dead: false, Unconscious: false, Coma: false })
         .Select(actor => actor.Id).ToArray();
@@ -55,14 +55,15 @@ internal static class StockTargetUi
     static void TargetVerbs(object __instance, CharacterSnapshot target, List<(string Caption, Action Give)> __result)
     {
         if (!CanTarget(target) || player?.GetValue(__instance) is not { } ui
-            || session?.GetValue(ui) is not WorldSession active || Attackers(active, target).Length == 0) return;
+            || session?.GetValue(ui) is not ClientSession active || Attackers(active, target).Length == 0) return;
+        if (!active.HasWorld && active.CurrentSnapshot.Extra<StockTargetSystem.TargetMenus>() is null) return;
         __result.RemoveAll(verb => verb.Caption is "Attack Target" or "Attack All" or "Attack Unprovoked");
         __result.Add(("Attack body part...", () => Open(__instance, target.Id)));
     }
 
     static void Open(object window, CharacterId id)
     {
-        if (player?.GetValue(window) is not { } ui || session?.GetValue(ui) is not WorldSession active
+        if (player?.GetValue(window) is not { } ui || session?.GetValue(ui) is not ClientSession active
             || active.CurrentSnapshot.Characters.FirstOrDefault(actor => actor.Id == id) is not { } target || !CanTarget(target)) return;
         var attackers = Attackers(active, target);
         if (attackers.Length == 0) return;
@@ -70,7 +71,7 @@ internal static class StockTargetUi
         void Add(string caption, int part, string? template = null) => entries.Add((caption, () =>
         {
             if (ReferenceEquals(session?.GetValue(ui), active))
-                active.World.Commands.Enqueue(new StockTargetOrder(attackers, id, part, template) { Tick = active.World.Tick });
+                active.Enqueue(new StockTargetOrder(attackers, id, part, template) { Tick = active.CommandTick });
         }));
         Add("Any body part", -1);
         if (target.HealthParts.Count != 0)
@@ -81,9 +82,11 @@ internal static class StockTargetUi
                 if (part.Limb != LimbState.Stump) Add(part.Name.Length != 0 ? part.Name : part.Type.ToString(), index, part.Id);
             }
         }
-        else if (active.World.Systems.OfType<StockTargetSystem>().FirstOrDefault() is { } targeting)
+        else
         {
-            var parts = targeting.MenuParts(id);
+            IReadOnlyList<StockTargetSystem.MenuPart> parts = active is WorldSession local
+                ? local.World.Systems.OfType<StockTargetSystem>().FirstOrDefault()?.MenuParts(id) ?? []
+                : active.CurrentSnapshot.Extra<StockTargetSystem.TargetMenus>()?.Rows.FirstOrDefault(r => r.Id == id)?.Parts ?? [];
             for (int index = 0; index < parts.Count; index++)
                 if (parts[index].Present) Add(parts[index].Name, index, parts[index].Template);
         }

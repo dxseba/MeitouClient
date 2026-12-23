@@ -42,7 +42,7 @@ sealed record Plan(string SquadName, IReadOnlyList<PlannedPackage> Packages, str
 /// One player squad as the window shows it: its home and work buildings' names, and whether a package of its plan has the labour goal (the
 /// original shows the Labour options only then).
 /// </summary>
-sealed record SquadRow(int Id, string Name, bool Autonomous, string? Package, string Home, string Work, bool Labours, Plan? Plan);
+sealed record SquadRow(int Id, string Name, bool Autonomous, string? Package, string Home, string Work, bool Labours, Plan? Plan, Guid Revision = default, bool PrivatePlan = false);
 
 /// <summary>
 /// What the window shows: the squads, the hour, and the building the HUD inspects (its name; null: none).
@@ -57,7 +57,7 @@ sealed record AutonomyView(IReadOnlyList<SquadRow> Squads, int Hour, string? Ins
 /// (<see cref="AutonomyChoices"/>). Messages go through the mod's catalogues (<paramref name="tr"/>).
 /// </summary>
 sealed class AutonomySystem(string modId, PopulationData population, GameDatabase data, Action<SimCommand> enqueue, Func<string, string> tr)
-    : IChooserOwner, IWorldReady, IModSaveData, IBedFilter, IJobScoreFilter
+    : ISnapshotSource, IChooserOwner, IWorldReady, IModSaveData, IBedFilter, IJobScoreFilter
 {
     /// <summary>
     /// The save format: 5 adds paid beds, the labour priorities and the gate rules, 4 the rest rules, 3 the combat switches, 2 holds the package
@@ -100,7 +100,25 @@ sealed class AutonomySystem(string modId, PopulationData population, GameDatabas
     /// <summary>
     /// The window's view; null before the first publish.
     /// </summary>
+    readonly Dictionary<int, Guid> _revisions = [];
     public volatile AutonomyView? View;
+    object? ISnapshotSource.Publish(World world) =>
+        world.Players.Seats.Count < 2 ? null :
+        world.Players.Mode == Simulation.Player.PlayerMode.SharedCoop ? View :
+        new AutonomyView(world.Players.Factions.SelectMany(f => SquadManagement.PlayerSquads(world, f))
+            .Select(s => new SquadRow(s.Id, "", s.Autonomous, null, "", "", false, null, _revisions.GetValueOrDefault(s.Id), _plans.ContainsKey(s.Id))).ToArray(), Hour(world), null);
+
+    // Native orders are evaluated against the issuing seat's faction.
+    void Send(World world, Squad squad, SimCommand order)
+    {
+        if (world.Players.Seats.Count < 2) { enqueue(order); return; }
+        foreach (var seat in world.Players.Seats)
+            if (!seat.Away && seat.Faction.Index == squad.Faction && seat.Faction.Roles.MayControl(squad.Id, seat.MemberKey))
+            {
+                world.Commands.Enqueue(order with { Seat = seat.Id });
+                return;
+            }
+    }
 
     /// <summary>
     /// The members of autonomous squads with a plan, for the desire filter; null before the first schedule.
@@ -188,7 +206,7 @@ sealed class AutonomySystem(string modId, PopulationData population, GameDatabas
             && (!gateDuty || (data.Find(b.Record) is { } record && Meitou.Data.World.TownBuildings.IsGate(data, record, new()))))
             .OrderBy(b => System.Numerics.Vector3.DistanceSquared(b.Position, pos)).ThenBy(b => b.Id, StringComparer.Ordinal).FirstOrDefault();
         if (home is null) return;
-        enqueue(new SetSquadHome(squad.Id, home.Id) { Tick = world.Tick + 1 });
+        Send(world, squad, new SetSquadHome(squad.Id, home.Id) { Tick = world.Tick + 1 });
         world.Post($"{squad.Name}: assigned a home in the current outpost for this assignment.");
     }
 
@@ -198,17 +216,18 @@ sealed class AutonomySystem(string modId, PopulationData population, GameDatabas
     /// </summary>
     void Apply(World world, SimCommand order)
     {
+        if (order.Seat != 0 && !SquadNetwork.Allowed(world, order)) return;
         switch (order)
         {
             case SquadPlanOrder plan when world.Squads.Find(plan.SquadId) is { } squad:
                 SetPlan(world, squad, plan);
                 break;
             case SquadHomeOrder home when world.Squads.Find(home.SquadId) is { } squad:
-                Home(world, squad, home.Clear, home.Work);
+                Home(world, squad, home.Clear, home.Work, world.Players.SeatOf(home)?.InspectedBuilding);
                 break;
             case AutonomySwitchOrder change when world.Squads.Find(change.SquadId) is { } squad:
                 if (change.On && _plans.TryGetValue(squad.Id, out var saved)) EnsureWorkTown(world, squad, saved);
-                enqueue(new SetSquadAutonomy(squad.Id, change.On, Owner: modId) { Tick = world.Tick + 1 });
+                Send(world, squad, new SetSquadAutonomy(squad.Id, change.On, Owner: modId) { Tick = world.Tick + 1 });
                 world.Post(squad.Name + (change.On ? ": Autonomy enable" : ": Autonomy disable"));
                 AutonomyLog.Write(LogSeverity.Info, squad.Name + (change.On ? ": Autonomy enable" : ": Autonomy disable"));
                 _sentAt.Remove(squad.Id);
@@ -222,11 +241,12 @@ sealed class AutonomySystem(string modId, PopulationData population, GameDatabas
     void SetPlan(World world, Squad squad, SquadPlanOrder plan)
     {
         var gate = plan.Gate & SquadConduct.All;
+        _revisions[squad.Id] = plan.Revision;
         _plans[squad.Id] = new(squad.Name, [.. plan.Packages], plan.Rest, Hour(plan.StartHour), Hour(plan.EndHour), plan.Switches,
             Clamp(plan.Resting), Clamp(plan.Labouring), gate);
         _sentAt.Remove(squad.Id);
         if (squad.Autonomous) EnsureWorkTown(world, squad, _plans[squad.Id]);
-        if (squad.Conduct != gate) enqueue(new SetSquadConduct(squad.Id, gate) { Tick = world.Tick + 1 });
+        if (squad.Conduct != gate) Send(world, squad, new SetSquadConduct(squad.Id, gate) { Tick = world.Tick + 1 });
 
         AutonomyLog.Write(LogSeverity.Info, $"{squad.Name}: plan set, {plan.Packages.Count} packages, work {plan.StartHour}-{plan.EndHour}");
     }
@@ -261,23 +281,23 @@ sealed class AutonomySystem(string modId, PopulationData population, GameDatabas
     /// Sets the squad's home or work building to the inspected building, or clears both, with the original's messages ("Set &lt;squad&gt; home
     /// building: &lt;building&gt;, &lt;town&gt;").
     /// </summary>
-    void Home(World world, Squad squad, bool clear, bool work)
+    void Home(World world, Squad squad, bool clear, bool work, string? inspected)
     {
         if (clear)
         {
-            enqueue(new SetSquadHome(squad.Id, null) { Tick = world.Tick + 1 });
-            enqueue(new SetSquadWork(squad.Id, null) { Tick = world.Tick + 1 });
+            Send(world, squad, new SetSquadHome(squad.Id, null) { Tick = world.Tick + 1 });
+            Send(world, squad, new SetSquadWork(squad.Id, null) { Tick = world.Tick + 1 });
             world.Post(tr("Buildings cleared"));
             return;
         }
 
-        if (string.IsNullOrEmpty(world.Player.InspectedBuilding))
+        if (string.IsNullOrEmpty(inspected))
         {
             world.Post(tr("No object selected!"));
             return;
         }
 
-        if (HomeKey(world, world.Player.InspectedBuilding) is not { } key)
+        if (HomeKey(world, inspected) is not { } key)
         {
             world.Post(tr("Select a building!"));
             return;
@@ -285,9 +305,9 @@ sealed class AutonomySystem(string modId, PopulationData population, GameDatabas
 
         long tick = world.Tick + 1;
         // The engine resolves a gate post from the home, even when selected as a workplace.
-        if (work && world.Fixtures.All.Any(f => f.IsGate && f.Building == world.Player.InspectedBuilding))
-            enqueue(new SetSquadHome(squad.Id, key) { Tick = tick });
-        enqueue(work ? new SetSquadWork(squad.Id, key) { Tick = tick } : new SetSquadHome(squad.Id, key) { Tick = tick });
+        if (work && world.Fixtures.All.Any(f => f.IsGate && f.Building == inspected))
+            Send(world, squad, new SetSquadHome(squad.Id, key) { Tick = tick });
+        Send(world, squad, work ? new SetSquadWork(squad.Id, key) { Tick = tick } : new SetSquadHome(squad.Id, key) { Tick = tick });
         world.Post($"{tr("Set")} {squad.Name} {tr(work ? "work building:" : "home building:")} {ReportName(world, key)}");
     }
 
@@ -349,7 +369,7 @@ sealed class AutonomySystem(string modId, PopulationData population, GameDatabas
         if (squad.Ai is { } board && Holds(board, packages)) return;
         if (_sentAt.TryGetValue(squad.Id, out long at) && world.Tick - at < ResendTicks) return;
 
-        enqueue(new SetSquadPackages(squad.Id, packages) { Tick = world.Tick + 1 });
+        Send(world, squad, new SetSquadPackages(squad.Id, packages) { Tick = world.Tick + 1 });
         _sentAt[squad.Id] = world.Tick;
         string sent = string.Join(", ", packages.Select(p => $"{p.PackageId} ({p.Slot})"));
         AutonomyLog.Write(LogSeverity.Info, $"{squad.Name}: packages {sent}");
@@ -592,11 +612,11 @@ sealed class AutonomySystem(string modId, PopulationData population, GameDatabas
     void Rebind(World world)
     {
         _rebind = false;
-        var squads = SquadManagement.PlayerSquads(world);
+        var squads = world.Players.Factions.SelectMany(f => SquadManagement.PlayerSquads(world, f)).ToArray();
         var moved = new Dictionary<int, Plan>();
         foreach (var (id, plan) in _plans.OrderBy(p => p.Key))
         {
-            var squad = squads.FirstOrDefault(s => s.Id == id && s.Name == plan.SquadName) ?? squads.FirstOrDefault(s => s.Name == plan.SquadName);
+            var squad = squads.FirstOrDefault(s => s.Id == id && s.Name == plan.SquadName) ?? (world.Players.Factions.Count == 1 ? squads.FirstOrDefault(s => s.Name == plan.SquadName) : null);
             if (squad is not null) moved[squad.Id] = plan;
         }
 

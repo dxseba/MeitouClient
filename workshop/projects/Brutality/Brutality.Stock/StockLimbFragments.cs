@@ -31,12 +31,21 @@ internal sealed class StockLimbFragments
     readonly Type stateType;
     readonly bool trace = Environment.GetEnvironmentVariable("MEITOU_BRUTALITY_TRACE_HITS") == "1";
 
-    sealed class Display(World world, int epoch, object renderer)
+    internal static int RemoteCount { get; private set; }
+    internal static StockLimbRules.Request[]? Cuts(ClientSession shown, CharacterId id)
     {
-        public readonly World World = world;
+        if (shown is WorldSession local) return StockLimbRules.For(local.World, id);
+        var cuts = shown.CurrentSnapshot.Extra<StockProgression.CombatView>()?.Limbs;
+        if (cuts == null || !Array.Exists(cuts, c => c.Owner == id)) return null;
+        return Array.FindAll(cuts, c => c.Owner == id);
+    }
+
+    sealed class Display(World? world, int epoch, object renderer, object host)
+    {
+        public readonly World? World = world;
         public readonly int Epoch = epoch;
         public readonly object Renderer = renderer;
-        public readonly IRagdollEnvironment Ground = new WalkabilityEnvironment(world.Walkability);
+        public readonly IRagdollEnvironment Ground = world is null ? new StockTorsoFragments.ReplicaGround(host) : new WalkabilityEnvironment(world.Walkability);
         public readonly AdvancedFragmentScene Physics = new();
         public readonly Dictionary<CharacterId, Retained> Owners = [];
         public readonly Dictionary<CharacterId, (CharacterAppearance Appearance, StockLimbRules.Request[] Cuts, int Healed)> Attempted = [];
@@ -152,24 +161,28 @@ internal sealed class StockLimbFragments
 
     void Draw(object host, CharacterDrawList list)
     {
-        if (!StockLimbRules.Enabled || session.GetValue(host) is not WorldSession shown
-            || (!displays.TryGetValue(host, out _) && !StockLimbRules.HasCuts(shown.World))
+        if (!StockLimbRules.Enabled || session.GetValue(host) is not ClientSession shown) return;
+        var simulation = (shown as WorldSession)?.World;
+        bool hasCuts = simulation != null ? StockLimbRules.HasCuts(simulation)
+            : shown.CurrentSnapshot.Extra<StockProgression.CombatView>() is { Limbs.Length: > 0 };
+        if ((!displays.TryGetValue(host, out _) && !hasCuts)
             || renderer.Invoke(host, null) is not { } chars || states.GetValue(chars) is not IDictionary drawn) return;
         int generation = StockHostParts.WorldEpoch(host);
         if (!displays.TryGetValue(host, out var display) || display.Epoch != generation || !ReferenceEquals(display.Renderer, chars)
-            || !ReferenceEquals(display.World, shown.World))
+            || !ReferenceEquals(display.World, simulation))
         {
             Reset(host);
-            display = new(shown.World, generation, chars);
+            display = new(simulation, generation, chars, host);
             displays.Add(host, display);
         }
         var actors = shown.CurrentSnapshot.Characters;
+        if (display.World == null) RemoteCount = display.Detached.Count;
         var ground = shown.CurrentSnapshot.GroundItems;
-        double time = (shown.ShownTick + (shown.TimeScale > 0 ? shown.SimulationAlpha : 0)) * shown.World.TickSeconds;
+        double time = (shown.ShownTick + (shown.TimeScale > 0 ? shown.SimulationAlpha : 0)) * (simulation?.TickSeconds ?? shown.Ticks.TickSeconds);
         if (display.PreviousTime is { } before && shown.TimeScale > 0 && time > before && display.Detached.Any(limb => !limb.Piece.Frozen))
         {
             float delta = (float)Math.Min(time - before, .10);
-            display.Physics.SyncNativeContacts(shown.World, shown.ShownTick, StockNativeRagdollContacts.Scene.Limb,
+            if (simulation != null) display.Physics.SyncNativeContacts(simulation, shown.ShownTick, StockNativeRagdollContacts.Scene.Limb,
                 id => display.Detached.Any(limb => limb.Cut.Owner == id));
             display.Physics.Step(RagdollPhysics.StepOf(delta, (float)shown.TimeScale), display.Ground, shown.ShownTick, delta);
         }
@@ -183,7 +196,7 @@ internal sealed class StockLimbFragments
             if (detached.Item >= 0 ? !ground.Any(item => item.Id == detached.Item) : time >= detached.Expires)
             {
                 Release(host, display, detached, drawn);
-                if (detached.Item >= 0) StockLimbSave.Remove(display.World, detached.Item);
+                if (display.World != null && detached.Item >= 0) StockLimbSave.Remove(display.World, detached.Item);
                 display.Detached.RemoveAt(i);
             }
             else
@@ -197,7 +210,7 @@ internal sealed class StockLimbFragments
             var actor = actors.FirstOrDefault(character => character.Id == owner);
             if (actor is null || !retained.Cuts.All(cut => HasStump(actor, cut.Shape.LimbSlot))
                 || actor.Appearance?.Headless != retained.Source.Headless
-                || StockTorsoRules.TryGet(shown.World, owner, shown.ShownTick, out _))
+                || StockTorsoFragments.Cut(shown, owner, out _))
             {
                 StockHeadMeshes.Retire(retained.Look);
                 display.Owners.Remove(owner);
@@ -209,32 +222,32 @@ internal sealed class StockLimbFragments
                 list.Items[index] = list.Items[index] with { Appearance = retained.Look };
         }
         if (display.Attempted.Count > MaxOwners * 2)
-            foreach (var owner in display.Attempted.Keys.Where(id => StockLimbRules.For(shown.World, id) is null).ToArray())
+            foreach (var owner in display.Attempted.Keys.Where(id => Cuts(shown, id) is null).ToArray())
             {
                 display.Attempted.Remove(owner);
                 display.Spawned.Remove(owner);
             }
         if (display.Pending is not null) Prepare(host, display, list, shown, drawn, time);
         else Begin(host, display, list, shown, drawn);
-        StockNativeLimbLabels.Publish(shown.World, display.NativeLabels);
-        StockPartLabels.Publish(shown.World, "limbs", display.LooseLabels);
+        if (simulation != null) StockNativeLimbLabels.Publish(simulation, display.NativeLabels);
+        if (simulation != null) StockPartLabels.Publish(simulation, "limbs", display.LooseLabels);
     }
 
     static bool HasStump(CharacterSnapshot actor, int slot) => (LimbState)((actor.LimbBits >> (slot * 2)) & 3) == LimbState.Stump;
 
-    void Begin(object host, Display display, CharacterDrawList list, WorldSession shown, IDictionary drawn)
+    void Begin(object host, Display display, CharacterDrawList list, ClientSession shown, IDictionary drawn)
     {
         if (rigs.Invoke(display.Renderer, null) is not CharacterRigs setup) return;
         foreach (var actor in shown.CurrentSnapshot.Characters)
         {
             if (actor.Appearance is not { } original || actor.Carry is not null
-                || StockLimbRules.For(shown.World, actor.Id) is not { } requests) continue;
-            bool detachedOnly = StockTorsoRules.TryGet(shown.World, actor.Id, shown.ShownTick, out _);
+                || Cuts(shown, actor.Id) is not { } requests) continue;
+            bool detachedOnly = StockTorsoFragments.Cut(shown, actor.Id, out _);
             var cuts = requests.Where(cut => cut.Tick < shown.ShownTick && HasStump(actor, cut.Shape.LimbSlot)
-                && (!detachedOnly || cut.Restoring && StockLimbSave.For(shown.World, cut) is not null)).ToArray();
-            int healed = StockLimbRules.HealedStumps(shown.World, actor.Id);
+                && (!detachedOnly || cut.Restoring && display.World != null && StockLimbSave.For(display.World, cut) is not null)).ToArray();
+            int healed = display.World == null ? 0 : StockLimbRules.HealedStumps(display.World, actor.Id);
             if (cuts.Length == 0 || display.Attempted.TryGetValue(actor.Id, out var attempted)
-                && ReferenceEquals(attempted.Appearance, original) && cuts.SequenceEqual(attempted.Cuts) && attempted.Healed == healed) continue;
+                && ReferenceEquals(attempted.Appearance, original) && cuts.Length == attempted.Cuts.Length && cuts.Zip(attempted.Cuts).All(p => p.First.Tick == p.Second.Tick && p.First.Shape == p.Second.Shape) && attempted.Healed == healed) continue;
             if (drawKey.Invoke(StockHostParts.Target(host, drawKey), [actor.Id]) is not long key || !list.Items.Exists(item => item.Key == key && !item.Hidden)
                 || lastDrawn.Invoke(display.Renderer, [key, "Bip01 Pelvis"]) is not ValueTuple<Matrix4x4, CharacterAppearance, Vector3> last
                 || drawn[key] is not { } source || bones.GetValue(source) is not Matrix4x4[] { Length: > 0 } palette) continue;
@@ -256,7 +269,7 @@ internal sealed class StockLimbFragments
             var old = display.Spawned.TryGetValue(actor.Id, out var existing) ? new HashSet<(int Slot, long Tick)>(existing) : [];
             // An old cut can rebuild the stump. Only a positively identified saved ground item can replace its old native limb.
             foreach (var cut in cuts)
-                if (cut.Restoring ? StockLimbSave.For(shown.World, cut) is null : shown.ShownTick - cut.Tick > 90)
+                if (cut.Restoring ? display.World == null || StockLimbSave.For(display.World, cut) is null : shown.ShownTick - cut.Tick > 90)
                     old.Add((cut.Shape.LimbSlot, cut.Tick));
             var cancellation = new CancellationTokenSource();
             var token = cancellation.Token;
@@ -266,7 +279,7 @@ internal sealed class StockLimbFragments
         }
     }
 
-    void Prepare(object host, Display display, CharacterDrawList list, WorldSession shown, IDictionary drawn, double time)
+    void Prepare(object host, Display display, CharacterDrawList list, ClientSession shown, IDictionary drawn, double time)
     {
         var pending = display.Pending!;
         if (pending.Abandoned)
@@ -278,7 +291,7 @@ internal sealed class StockLimbFragments
         var actor = shown.CurrentSnapshot.Characters.FirstOrDefault(character => character.Id == pending.Owner);
         if (index < 0 || actor is null || !ReferenceEquals(actor.Appearance, pending.Source)
             || !pending.Cuts.All(cut => HasStump(actor, cut.Shape.LimbSlot))
-            || StockTorsoRules.TryGet(shown.World, pending.Owner, shown.ShownTick, out _) != pending.DetachedOnly
+            || StockTorsoFragments.Cut(shown, pending.Owner, out _) != pending.DetachedOnly
             || pending.Timer.Elapsed.TotalSeconds > 6)
         {
             Abandon(display);
@@ -338,6 +351,7 @@ internal sealed class StockLimbFragments
             Abandon(display);
             return;
         }
+        if (display.World == null) RemoteCount = display.Detached.Count;
         var ground = shown.CurrentSnapshot.GroundItems;
         if (!display.Spawned.TryGetValue(pending.Owner, out var spawned))
             display.Spawned[pending.Owner] = spawned = [];
@@ -345,7 +359,7 @@ internal sealed class StockLimbFragments
         {
             if (stage.Piece is not { } piece) continue;
             var request = piece.Cut;
-            var saved = request.Restoring ? StockLimbSave.For(shown.World, request) : null;
+            var saved = request.Restoring && display.World != null ? StockLimbSave.For(display.World, request) : null;
             int item = request.Restoring
                 ? saved is { } known && ground.Any(g => g.Id == known.Id && request.Records.Contains(g.Record)) ? known.Id : -1
                 : FindItem(ground, request);
@@ -399,8 +413,8 @@ internal sealed class StockLimbFragments
             {
                 StockRobotDebris.BeginLimb(host, request, pending.Source, build.Rig, piece.Plane,
                     pending.World, pending.Birth, physics, () => display.Detached.Contains(limb), time);
-                if (!request.Robot)
-                    StockDetachedPools.Limb(host, shown, item, stage.Key, pending.Source.Race, request.Shape.LimbSlot >= 2,
+                if (!request.Robot && shown is WorldSession local)
+                    StockDetachedPools.Limb(host, local, item, stage.Key, pending.Source.Race, request.Shape.LimbSlot >= 2,
                         () => display.Physics.PoolContact(physics, display.Ground), () => display.Detached.Contains(limb));
             }
             else if (trace) Console.WriteLine($"Brutality stock restored detached limb owner={request.Owner} slot={request.Shape.LimbSlot} item={item}");
@@ -444,7 +458,7 @@ internal sealed class StockLimbFragments
 
     static void PublishPose(Display display, Detached limb, double time)
     {
-        if (limb.Item < 0 || limb.SavedFrozen || time < limb.NextSave && !limb.Piece.Frozen) return;
+        if (display.World == null || limb.Item < 0 || limb.SavedFrozen || time < limb.NextSave && !limb.Piece.Frozen) return;
         StockLimbSave.Publish(display.World, limb.Item, limb.Cut, new(limb.World, limb.Birth,
             display.Physics.Capture(limb.Piece, 10 + limb.Cut.Shape.LimbSlot, "stock-limb", limb.Rig)));
         limb.NextSave = time + .5;
@@ -545,7 +559,7 @@ internal sealed class StockLimbFragments
             _ = pending.Work.ContinueWith(task => { _ = task.Exception; pending.Cancellation.Dispose(); }, TaskScheduler.Default);
         foreach (var retained in display.Owners.Values) StockHeadMeshes.Retire(retained.Look);
         bool sameWorld = StockHostParts.WorldEpoch(host) == display.Epoch
-            && session.GetValue(host) is WorldSession shown && ReferenceEquals(shown.World, display.World);
+            && session.GetValue(host) is ClientSession shown && ReferenceEquals((shown as WorldSession)?.World, display.World);
         if (states.GetValue(display.Renderer) is IDictionary drawn)
             foreach (var detached in display.Detached) Release(host, display, detached, drawn, sameWorld);
         display.Physics.Dispose();

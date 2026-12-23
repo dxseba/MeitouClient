@@ -36,12 +36,30 @@ internal sealed class StockTorsoFragments
     readonly bool trace = Environment.GetEnvironmentVariable("MEITOU_BRUTALITY_TRACE_HITS") == "1";
     bool anatomyWarmRequested;
 
-    sealed class Display(World world, int epoch, object renderer)
+    internal static int RemoteCount { get; private set; }
+
+    internal sealed class ReplicaGround(object host) : IRagdollEnvironment
     {
-        public readonly World World = world;
+        public bool Buildings(Vector3 min, Vector3 max, List<Vector3> triangles) { triangles.Clear(); return true; }
+        public float GroundHeight(float x, float z, float nearY) => MasterImpactFeed.GroundFor(host, x, z, nearY);
+    }
+
+    internal static bool Cut(ClientSession shown, CharacterId id, out StockTorsoRules.CutRequest request)
+    {
+        if (shown is WorldSession local) return StockTorsoRules.TryGet(local.World, id, shown.ShownTick, out request);
+        request = default;
+        if (shown.CurrentSnapshot.Extra<StockProgression.CombatView>() is not { } view) return false;
+        foreach (var cut in view.Cuts)
+            if (cut.Victim == id && shown.ShownTick > cut.Tick) { request = cut; return true; }
+        return false;
+    }
+
+    sealed class Display(World? world, int epoch, object renderer, object host)
+    {
+        public readonly World? World = world;
         public readonly int Epoch = epoch;
         public readonly object Renderer = renderer;
-        public readonly IRagdollEnvironment Ground = new WalkabilityEnvironment(world.Walkability);
+        public readonly IRagdollEnvironment Ground = world is null ? new ReplicaGround(host) : new WalkabilityEnvironment(world.Walkability);
         public readonly AdvancedFragmentScene Physics = new();
         public readonly List<Split> Active = [];
         public readonly HashSet<CharacterId> Attempted = [];
@@ -170,31 +188,34 @@ internal sealed class StockTorsoFragments
 
     void Draw(object host, CharacterDrawList list)
     {
-        if (session.GetValue(host) is not WorldSession shown) return;
+        if (session.GetValue(host) is not ClientSession shown) return;
         if (!anatomyWarmRequested)
         {
             anatomyWarmRequested = true;
             StockTorsoBuild.WarmAnatomy(context.Folder);
         }
-        bool hasCuts = StockTorsoRules.HasCuts(shown.World);
+        var simulation = (shown as WorldSession)?.World;
+        bool hasCuts = simulation != null ? StockTorsoRules.HasCuts(simulation)
+            : shown.CurrentSnapshot.Extra<StockProgression.CombatView>() is { Cuts.Length: > 0 };
         if (!hasCuts && !displays.TryGetValue(host, out _)) return;
         if (renderer.Invoke(host, null) is not { } chars || states.GetValue(chars) is not IDictionary drawn) return;
         int currentEpoch = StockHostParts.WorldEpoch(host);
         if (displays.TryGetValue(host, out var display)
-            && (!ReferenceEquals(display.Renderer, chars) || !ReferenceEquals(display.World, shown.World) || display.Epoch != currentEpoch))
+            && (!ReferenceEquals(display.Renderer, chars) || !ReferenceEquals(display.World, simulation) || display.Epoch != currentEpoch))
         {
             Reset(host);
             display = null;
         }
         if (display is null && !hasCuts) return;
-        display ??= displays.GetValue(host, _ => new(shown.World, currentEpoch, chars));
+        display ??= displays.GetValue(host, _ => new(simulation, currentEpoch, chars, host));
+        if (simulation == null) RemoteCount = display.Active.Count;
         var actors = shown.CurrentSnapshot.Characters;
-        double time = (shown.ShownTick + (shown.TimeScale > 0 ? shown.SimulationAlpha : 0)) * shown.World.TickSeconds;
+        double time = (shown.ShownTick + (shown.TimeScale > 0 ? shown.SimulationAlpha : 0)) * (simulation?.TickSeconds ?? shown.Ticks.TickSeconds);
         if (display.PreviousTime is { } before && shown.TimeScale > 0 && time > before
             && display.Active.Any(split => split.Pieces.Any(piece => !piece.Physics.Frozen)))
         {
             float delta = (float)Math.Min(time - before, .10);
-            display.Physics.SyncNativeContacts(shown.World, shown.ShownTick, StockNativeRagdollContacts.Scene.Torso,
+            if (simulation != null) display.Physics.SyncNativeContacts(simulation, shown.ShownTick, StockNativeRagdollContacts.Scene.Torso,
                 id => display.Active.Any(split => split.Owner == id));
             display.Physics.Step(RagdollPhysics.StepOf(delta, (float)shown.TimeScale), display.Ground, shown.ShownTick, delta);
         }
@@ -232,7 +253,7 @@ internal sealed class StockTorsoFragments
         {
             display.HiddenDormant.Clear();
             foreach (var (owner, dormant) in display.DormantCuts.ToArray())
-                if (!StockTorsoRules.TryGetSaved(shown.World, owner, out _)) display.DormantCuts.Remove(owner);
+                if (!Cut(shown, owner, out _)) display.DormantCuts.Remove(owner);
                 else display.HiddenDormant.Add(dormant.Key);
             foreach (var actor in actors)
                 if (!actor.CarriedBy.IsNone && display.DormantCuts.TryGetValue(actor.Id, out var held))
@@ -268,16 +289,16 @@ internal sealed class StockTorsoFragments
                     : positive ? "Body half 1" : "Body half 2";
                 display.Labels.Add(new(split.Owner, key, name, piece.Physics.Pose[definition.Root].Position));
             }
-        StockPartLabels.Publish(display.World, "torso", display.Labels);
+        if (display.World != null) StockPartLabels.Publish(display.World, "torso", display.Labels);
     }
 
-    void Begin(object host, Display display, CharacterDrawList list, WorldSession shown, bool allowDormant)
+    void Begin(object host, Display display, CharacterDrawList list, ClientSession shown, bool allowDormant)
     {
         if (rigs.Invoke(display.Renderer, null) is not CharacterRigs setup) return;
         if (display.Attempted.Count + display.Retries.Count > 128)
         {
-            display.Attempted.RemoveWhere(id => !StockTorsoRules.TryGetSaved(shown.World, id, out _));
-            foreach (var id in display.Retries.Keys.Where(id => !StockTorsoRules.TryGetSaved(shown.World, id, out _)).ToArray())
+            display.Attempted.RemoveWhere(id => !Cut(shown, id, out _));
+            foreach (var id in display.Retries.Keys.Where(id => !Cut(shown, id, out _)).ToArray())
                 display.Retries.Remove(id);
         }
         var candidates = new List<Candidate>();
@@ -285,11 +306,11 @@ internal sealed class StockTorsoFragments
         var eye = buildEye.GetValue(display.Renderer) is Vector3 viewer ? viewer : Vector3.Zero;
         bool routineRestorePending = display.Pending.Any(pending => pending.Dormant && !pending.Carried);
         bool freshCutPending = display.Pending.Any(pending => !pending.Dormant && !pending.Request.Restoring);
-        var wounds = StockWoundRules.FrameAt(shown.World, shown.ShownTick)?.Actors;
+        var wounds = display.World == null ? null : StockWoundRules.FrameAt(display.World, shown.ShownTick)?.Actors;
         foreach (var actor in actors)
         {
             if (actor is not { Body.Dead: true } || display.Attempted.Contains(actor.Id)
-                || !StockTorsoRules.TryGet(shown.World, actor.Id, shown.ShownTick, out var request)
+                || !Cut(shown, actor.Id, out var request)
                 || drawKey.Invoke(StockHostParts.Target(host, drawKey), [actor.Id]) is not long key) continue;
             bool retry = display.Retries.TryGetValue(actor.Id, out var previous);
             if (retry && Stopwatch.GetElapsedTime(previous.Started).TotalSeconds < .5 * previous.Count) continue;
@@ -315,14 +336,14 @@ internal sealed class StockTorsoFragments
             var victim = candidate.Request.Victim;
             freshCutPending |= !candidate.Dormant && !candidate.Request.Restoring;
             var actor = candidate.Actor;
-            var limbs = StockLimbRules.For(shown.World, victim)?.Where(cut => cut.Tick < shown.ShownTick
+            var limbs = StockLimbFragments.Cuts(shown, victim)?.Where(cut => cut.Tick < shown.ShownTick
                 && (LimbState)((actor.LimbBits >> (cut.Shape.LimbSlot * 2)) & 3) == LimbState.Stump).ToArray() ?? [];
             var marks = wounds?.GetValueOrDefault(victim);
             StockTorsoBuild.Prior? prior = limbs.Length == 0 && marks is null ? null : new(limbs, marks);
             display.Attempted.Add(victim);
             var cancel = new CancellationTokenSource();
             var token = cancel.Token;
-            var saved = candidate.Request.Restoring || candidate.Dormant ? StockTorsoSave.For(display.World, victim) : null;
+            var saved = display.World != null && (candidate.Request.Restoring || candidate.Dormant) ? StockTorsoSave.For(display.World, victim) : null;
             var work = Task.Run(() => StockTorsoPhysics.Build(context.Folder, setup, candidate.Look, candidate.Request.Shape,
                 token, prior, saved), token);
             var pending = new Pending(candidate.Request, candidate.Key, candidate.Look, work, cancel, candidate.Dormant, candidate.Carried)
@@ -434,7 +455,7 @@ internal sealed class StockTorsoFragments
 
         var rig = ready.Cut.Rig;
         var request = pending.Dormant ? pending.Request with { Restoring = true } : pending.Request;
-        var restore = request.Restoring ? StockTorsoSave.For(display.World, request.Victim) : null;
+        var restore = display.World != null && request.Restoring ? StockTorsoSave.For(display.World, request.Victim) : null;
         Matrix4x4 world, inverse;
         Matrix4x4[] skin;
         Meitou.Brutality.Physics.RigidTransform[] birth;
@@ -484,7 +505,7 @@ internal sealed class StockTorsoFragments
             if (restore is { } savedPose && display.Physics.Restore(physical, stage.Side > 0 ? savedPose.Positive : savedPose.Negative) && trace)
                 Console.WriteLine($"Brutality stock restored torso side={stage.Side}");
             if (stage.Side < 0 && restore is null && pending.Request.Restoring
-                && StockTorsoProxySave.MigratedLowerPosition(display.World, pending.Request.Victim) is { } imported)
+                && display.World != null && StockTorsoProxySave.MigratedLowerPosition(display.World, pending.Request.Victim) is { } imported)
                 display.Physics.MoveStockGrip(physical, physical.Pose[definition.Root].Position, imported, Quaternion.Identity);
             var asset = loaded[stage.Look]!;
             var attachments = ((IList)parts.GetValue(asset)!).Cast<object>()
@@ -520,7 +541,7 @@ internal sealed class StockTorsoFragments
 
     static void PublishSavePose(Display display, Split split, double time)
     {
-        if (split.SavedFrozen || time < split.NextSave) return;
+        if (display.World == null || split.SavedFrozen || time < split.NextSave) return;
         var positive = split.Pieces.First(piece => piece.Look.Side > 0).Physics;
         var negative = split.Pieces.First(piece => piece.Look.Side < 0).Physics;
         StockTorsoSave.Publish(display.World, split.Owner, new(split.World, split.Birth,
@@ -557,7 +578,7 @@ internal sealed class StockTorsoFragments
     {
         var original = index >= 0 ? list.Items[index] : split.Template;
         if (index >= 0) list.Items.RemoveAt(index);
-        var frame = StockTorsoProxies.For(display.World)?.Frame;
+        var frame = display.World == null ? null : StockTorsoProxies.For(display.World)?.Frame;
         foreach (var piece in split.Pieces)
         {
             var target = piece.Look.Side > 0 ? split.Owner
@@ -598,11 +619,11 @@ internal sealed class StockTorsoFragments
             piece.HasRestingPalette = resting;
             long key = !target.IsNone && drawKey.Invoke(StockHostParts.Target(host, drawKey), [target]) is long characterKey ? characterKey : piece.Look.Key;
             if (piece.DrawKey != key) drawn.Remove(piece.DrawKey);
-            if (piece.Target != target && !piece.Target.IsNone) StockTorsoProxies.ForgetDrawn(display.World, piece.Target);
+            if (piece.Target != target && !piece.Target.IsNone) if (display.World != null) StockTorsoProxies.ForgetDrawn(display.World, piece.Target);
             piece.DrawKey = key;
             piece.Target = target;
             if (!target.IsNone)
-                StockTorsoProxies.PublishDrawn(display.World, target, piece.Physics.Pose[piece.Physics.Definition.Root].Position);
+                if (display.World != null) StockTorsoProxies.PublishDrawn(display.World, target, piece.Physics.Pose[piece.Physics.Definition.Root].Position);
             if (drawn[key] is not { } state || frozen.GetValue(state) is not true)
             {
                 state = Activator.CreateInstance(stateType, nonPublic: true)!;
@@ -690,9 +711,9 @@ internal sealed class StockTorsoFragments
         split.SavedFrozen = false;
     }
 
-    static bool Carried(IReadOnlyList<CharacterSnapshot> actors, World world, CharacterId owner)
+    static bool Carried(IReadOnlyList<CharacterSnapshot> actors, World? world, CharacterId owner)
     {
-        var lower = StockTorsoProxies.For(world)?.Frame.TryProxy(owner, out var proxy) == true ? proxy : CharacterId.None;
+        var lower = world != null && StockTorsoProxies.For(world)?.Frame.TryProxy(owner, out var proxy) == true ? proxy : CharacterId.None;
         return actors.Any(actor => (actor.Id == owner || actor.Id == lower) && !actor.CarriedBy.IsNone);
     }
 
@@ -720,7 +741,7 @@ internal sealed class StockTorsoFragments
         foreach (var piece in old.Pieces) display.Physics.Freeze(piece.Physics);
         old.NextSave = 0;
         PublishSavePose(display, old, time);
-        if (StockTorsoSave.For(display.World, old.Owner) is null) return false;
+        if (display.World != null && StockTorsoSave.For(display.World, old.Owner) is null) return false;
         foreach (var piece in old.Pieces)
             list.Items.RemoveAll(item => item.Key == piece.DrawKey && ReferenceEquals(item.Appearance, piece.Look.Look));
         Release(display, old, drawn);
@@ -749,7 +770,7 @@ internal sealed class StockTorsoFragments
         foreach (var piece in split.Pieces)
         {
             drawn.Remove(piece.DrawKey);
-            if (!piece.Target.IsNone) StockTorsoProxies.ForgetDrawn(display.World, piece.Target);
+            if (!piece.Target.IsNone) if (display.World != null) StockTorsoProxies.ForgetDrawn(display.World, piece.Target);
             display.Physics.Remove(piece.Physics);
             StockHeadMeshes.Retire(piece.Look.Look);
         }
@@ -767,7 +788,7 @@ internal sealed class StockTorsoFragments
         if (states.GetValue(display.Renderer) is IDictionary drawn)
             foreach (var split in display.Active) Release(display, split, drawn);
         display.Physics.Dispose();
-        StockPartLabels.Publish(display.World, "torso", []);
+        if (display.World != null) StockPartLabels.Publish(display.World, "torso", []);
         displays.Remove(host);
     }
 

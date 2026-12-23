@@ -137,9 +137,8 @@ internal sealed class StockStatsRow
     BrutalityProgress Progress(object ui)
     {
         float experience = 0;
-        if (session.GetValue(ui) is WorldSession shown && selected.Invoke(ui, null) is IReadOnlyList<CharacterSnapshot> { Count: > 0 } chosen
-            && StockProgression.For(shown.World) is { } progression)
-            progression.TryExperience(chosen[0].Id, out experience);
+        if (session.GetValue(ui) is ClientSession shown && selected.Invoke(ui, null) is IReadOnlyList<CharacterSnapshot> { Count: > 0 } chosen)
+            experience = StockProgression.Experience(shown, chosen[0].Id);
         return new(experience);
     }
 }

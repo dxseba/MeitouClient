@@ -1,0 +1,29 @@
+Brutality 24.1.0 - MeitouClient 0.46.2 multiplayer preview
+Server-authoritative progression and remote skill display. PvP XP survives reconnect. Replicate torso, limb and head cuts and prevent duplicate head fragments. Body-part targeting is co-op only. Fragment poses can vary, especially indoors. Persistence of cut corpses after loading is unconfirmed.
+Install matching builds on the server and all clients. Restart after updating. Updated source.zip included.
+
+Brutality 24.0.4 - Meitou parallel save fix
+Synchronize character handle updates for progression and wounds during parallel platoon capture. Snapshot saved rows before serialization. Existing save format unchanged. Restart the game after updating.
+
+Brutality 24.0.3 - Meitou 0.44.1 and 0.45 compatibility
+Use the native skeleton for torso cuts when physics mods append extra bones.
+Restore tissue vertex colours on clients with the new vertex shader signature.
+Fix startup by supporting the optional portrait and handle arguments when saving cut corpses. Keep support for older clients.
+
+Brutality 24.0.1 - Meitou 0.39.1 and LEAF compatibility
+Restore torso bisection when LEAF loads first by resolving generated meshes in the asset locator. Support the renamed order lookup on 0.39.1 and the previous name on 0.37.0.
+
+Brutality - MeitouClient 0.37.0
+Rebuilt for MeitouClient 0.37.0 and updated the minimum client version. Updated head physics, torso rendering and debug skill edits. Unrestricted gore shows the effective chance and permits lethal blade thrusts dealing at least full part HP in cut damage. Reduced mesh budgets and parallel geometry work. Updated source.zip.
+
+2026-12-15 - Meitou 0.29.0
+Brutality now appears under Melee in the Combat column in both Meitou and Faithful. The mod retains its XP curve and Faithful description.
+
+Brutality - MeitouClient 0.29.0
+Rebuilt for MeitouClient 0.29.0 and updated the minimum client version. Updated source.zip.
+
+Brutality - gore and dismemberment — MeitouClient 0.28.1
+Rebuilt Brutality.dll for MeitouClient 0.28.1. Requires 0.28.1 or later. Included the C# project and build instructions in source.zip.
+Updated capture, container, HUD, shader and debris integration. Wet pools reuse terrain samples and simplify distant meshes.
+
+This update was prepared with assistance from OpenAI Codex (GPT-6).

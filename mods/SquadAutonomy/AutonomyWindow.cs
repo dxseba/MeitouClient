@@ -139,7 +139,7 @@ sealed partial class AutonomyWindow(ModContext context, PackageList packages) : 
         var root = new UiNode("aut") { Placement = UiPlacement.Fill, Pickable = false };
         if (SquadAutonomyMod.Settings.ShowButton) root.Children.Add(AutButton(frame));
 
-        if (_open && SquadAutonomyMod.Running?.View is { } view)
+        if (_open && SquadNetwork.Current is { } view)
         {
             _scale = Math.Clamp(frame.Viewport.Height / 960f, 1, Math.Max(1, frame.Viewport.Width / Width));
             _frame = frame;
@@ -254,6 +254,12 @@ sealed partial class AutonomyWindow(ModContext context, PackageList packages) : 
     {
         var plan = squad.Plan ?? Plan.Default(squad.Name);
         var lines = new List<UiNode> { EnableLine(squad), BuildingsLine(squad), HomeLine(squad, view) };
+        if (squad.PrivatePlan && squad.Plan == null)
+        {
+            lines.Add(Text("aut-private", "Private clan plan. Replacing it resets the existing schedule.", _styles.Dim));
+            lines.Add(Button("replace-plan", "Replace with empty plan", 230, () => Save(squad, Plan.Default(squad.Name))));
+            return lines;
+        }
         lines.AddRange(PackageLines(plan));
         lines.Add(PriorityLine(squad, plan));
         lines.Add(CategoryLine(squad));
@@ -506,7 +512,7 @@ sealed partial class AutonomyWindow(ModContext context, PackageList packages) : 
     /// </summary>
     void Save(SquadRow squad, Plan plan) =>
         context.Enqueue(new SquadPlanOrder(squad.Id, plan.Packages, plan.Rest, plan.StartHour, plan.EndHour, plan.Switches, plan.Resting,
-            plan.Labouring, plan.Gate)
+            plan.Labouring, plan.Gate, SquadNetwork.Remember(squad.Id, plan))
         {
             Tick = context.Tick,
         });

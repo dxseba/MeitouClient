@@ -61,6 +61,7 @@ public sealed class SquadAutonomyMod : IMod
         var packages = PackageList.Load(context.Records(72), configs);
         context.Log($"Squad Autonomy: {packages.Featured.Count} listed packages, {packages.All.Count} in all");
 
+        SquadNetwork.Install(context, packages);
         context.AddSystem("autonomy", _ => Running = new AutonomySystem(context.Id, context.Population, context.Data, context.Enqueue,
             text => context.Tr(text)), SystemAnchor.End);
         var window = new AutonomyWindow(context, packages);
@@ -268,7 +269,7 @@ public readonly record struct PlannedPackage(string Id, int Priority);
 /// </summary>
 public sealed record SquadPlanOrder(int SquadId, IReadOnlyList<PlannedPackage> Packages, string? Rest, int StartHour, int EndHour,
     CombatSwitches Switches = CombatSwitches.Default, RestRules? Resting = null, LabourPriorities? Labouring = null,
-    SquadConduct Gate = SquadConduct.None) : SimCommand;
+    SquadConduct Gate = SquadConduct.None, Guid Revision = default) : SimCommand;
 
 /// <summary>
 /// The squad's home (or with <paramref name="Work"/> its work building) becomes the building the HUD inspects (none inspected: no change), or

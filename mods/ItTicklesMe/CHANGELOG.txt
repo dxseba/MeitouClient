@@ -1,0 +1,14 @@
+ItTicklesMe 1.1.0 - MeitouClient 0.46.2 multiplayer preview
+The server decides which weak melee staggers to filter. Both clients can inspect the effective settings and suppressed hit count with tickles-status. Tested in shared co-op and Free Clans PvP.
+Install matching builds on the server and all clients. Restart after updating. Updated source.zip included.
+
+ItTicklesMe - MeitouClient 0.37.0
+Rebuilt for MeitouClient 0.37.0 and updated the minimum client version. Updated source.zip.
+
+ItTicklesMe - MeitouClient 0.29.0
+Rebuilt for MeitouClient 0.29.0 and updated the minimum client version. Updated source.zip.
+
+It. Tickles. Me. — MeitouClient 0.28.1
+Rebuilt ItTicklesMe.dll for MeitouClient 0.28.1. Requires 0.28.1 or later. Included the C# project and build instructions in source.zip.
+
+This update was prepared with assistance from OpenAI Codex (GPT-6).

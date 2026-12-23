@@ -1,0 +1,24 @@
+Nitoryu 1.1.0 - MeitouClient 0.46.2 multiplayer preview
+Synchronize dual wield and any-weapon toggles, off-hand poses and blade state. Server checks character permissions. Tested dual strikes in Free Clans PvP. Enable the original Nitoryu data on all peers.
+Install matching builds on the server and all clients. Restart after updating. Updated source.zip included.
+
+Nitoryu - Meitou 0.46.2 compatibility
+Restored the off-hand pose engine for dual wielding. The mod now reads per-thread animation layers and packed bone transforms on 0.46.2 while retaining the older renderer path. Tested in combat with a katana and wakizashi. Updated source.zip included.
+
+Nitoryu - Meitou 0.39.1
+Nitoryu Path now appears alongside Dual Wielding in the stats window. Hover over the row to see how equipment and skills affect Path for the selected character. Updated source.zip.
+
+MeitouNitoryu - MeitouClient 0.37.0 UI update
+Show stance marks and tooltips on Meitou portraits.
+
+MeitouNitoryu - MeitouClient 0.37.0
+Rebuilt for MeitouClient 0.37.0 and updated the minimum client version. Expose Path as a native mod skill. Updated source.zip.
+
+MeitouNitoryu - MeitouClient 0.29.0
+Rebuilt for MeitouClient 0.29.0 and updated the minimum client version. Updated source.zip.
+
+Nitoryu — MeitouClient 0.28.1
+Rebuilt Nitoryu.dll for MeitouClient 0.28.1. Requires 0.28.1 or later. Included the C# project and build instructions in source.zip.
+Reset cached poses and parry history after animation gaps and time rewinds to reduce dual-wield glitches.
+
+This update was prepared with assistance from OpenAI Codex (GPT-6).

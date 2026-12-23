@@ -233,6 +233,10 @@ internal static class StockLimbRules
     internal static int HealedStumps(World world, CharacterId owner) =>
         worlds.TryGetValue(world, out var state) && state.Healed.TryGetValue(owner, out int mask) ? mask : 0;
 
+    internal static Request[] Recent(World world) =>
+        worlds.TryGetValue(world, out var state)
+            ? state.Cuts.Values.SelectMany(rows => rows).OrderByDescending(x => x.Tick).Take(96).ToArray() : [];
+
     internal static Request[]? For(World world, CharacterId owner) =>
         worlds.TryGetValue(world, out var state) && state.Cuts.TryGetValue(owner, out var found) ? found : null;
 

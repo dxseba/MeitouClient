@@ -30,11 +30,11 @@ internal sealed class StockHeadFragments
     readonly MethodInfo renderer, rigs, lastDrawn, drawKey;
     readonly bool trace = Environment.GetEnvironmentVariable("MEITOU_BRUTALITY_TRACE_HITS") == "1";
 
-    sealed class Display(World world, int epoch)
+    sealed class Display(World? world, int epoch, object host)
     {
-        public readonly World World = world;
+        public readonly World? World = world;
         public readonly int Epoch = epoch;
-        public readonly StockHeadShardPhysics Physics = new(new WalkabilityEnvironment(world.Walkability));
+        public readonly StockHeadShardPhysics Physics = new(world == null ? new StockTorsoFragments.ReplicaGround(host) : new WalkabilityEnvironment(world.Walkability));
         public readonly List<Fragment> Active = [];
         public readonly List<BrutalityPartLabel> Labels = [];
         public readonly Dictionary<long, NativeMotion> Native = [];
@@ -169,8 +169,8 @@ internal sealed class StockHeadFragments
 
     void Begin(object host, CharacterId victim, CharacterAppearance source, Vector2 travel)
     {
-        if (session.GetValue(host) is not WorldSession shown
-            || !StockHeadRules.TryGet(shown.World, victim, shown.ShownTick, out var request)
+        if (session.GetValue(host) is not ClientSession shown
+            || !StockHeadRules.TryGet(shown, victim, out var request)
             || heads.GetValue(decapitation.GetValue(host)) is not IList falling) return;
         if (!StockHeadMeshes.CanCreate)
         {
@@ -221,18 +221,18 @@ internal sealed class StockHeadFragments
 
     void Draw(object host, CharacterDrawList list)
     {
-        if (session.GetValue(host) is not WorldSession shown
-            || !displays.TryGetValue(host, out _) && !StockHeadSplitSave.Has(shown.World)) return;
+        if (session.GetValue(host) is not ClientSession shown
+            || !displays.TryGetValue(host, out _) && (shown is not WorldSession localWorld || !StockHeadSplitSave.Has(localWorld.World))) return;
         var display = For(host, shown);
         display.Labels.Clear();
-        StockPartLabels.Publish(shown.World, "heads", display.Labels);
+        if (display.World != null) StockPartLabels.Publish(display.World, "heads", display.Labels);
         if (renderer.Invoke(host, null) is not { } characters) return;
-        foreach (var owner in display.Attempts.Keys.Where(id => !StockHeadRules.TryGet(shown.World, id, shown.ShownTick, out _)).ToArray())
+        foreach (var owner in display.Attempts.Keys.Where(id => !StockHeadRules.TryGet(shown, id, out _)).ToArray())
             display.Attempts.Remove(owner);
         if (display.Pending is null) BeginRestore(host, display, list, characters);
         if (display.Pending is null && display.Active.Count == 0 && display.Native.Count == 0) return;
-        double time = (shown.ShownTick + (shown.TimeScale > 0 ? shown.SimulationAlpha : 0)) * shown.World.TickSeconds;
-        display.Physics.SyncNativeContacts(shown.World, shown.ShownTick,
+        double time = (shown.ShownTick + (shown.TimeScale > 0 ? shown.SimulationAlpha : 0)) * (display.World?.TickSeconds ?? shown.Ticks.TickSeconds);
+        if (display.World != null) display.Physics.SyncNativeContacts(display.World, shown.ShownTick,
             id => display.Active.Any(fragment => fragment.Owner == id) || display.Pending?.Owner == id
                 || display.Native.Values.Any(motion => motion.Owner == id));
         display.Physics.Advance(time, (float)shown.TimeScale, shown.ShownTick);
@@ -355,7 +355,7 @@ internal sealed class StockHeadFragments
                 display.Labels.Add(Label(fragment, at.Position));
             }
             CommitSplit(display, pending, time);
-            StockHeadSplitSave.Restored(display.World, pending.Owner, saved);
+            if (display.World != null) StockHeadSplitSave.Restored(display.World, pending.Owner, saved);
             CaptureSplits(display, time);
             display.Active.AddRange(pending.Staged);
             if (trace) Console.WriteLine($"Brutality stock restored detached head split target={pending.Owner}");
@@ -404,7 +404,7 @@ internal sealed class StockHeadFragments
             foreach (var fragment in pending.Staged)
             {
                 long key = fragment.Key;
-                StockDetachedPools.Head(host, shown, key, whole.Appearance.Race, .5f,
+                if (shown is WorldSession poolSession) StockDetachedPools.Head(host, poolSession, key, whole.Appearance.Race, .5f,
                     () => fragment.Settled is not null ? fragment.PoolFloor : display.Physics.PoolContact(key),
                     () => display.Active.Contains(fragment));
             }
@@ -429,11 +429,12 @@ internal sealed class StockHeadFragments
                     unchecked((uint)whole.Appearance.Race.GetInt("blood colour", 0x800000)) & 0xFFFFFF);
         }
         if (trace) Console.WriteLine(FormattableString.Invariant($"Brutality stock head fragments mode={pending.Request.Shape.Mode} skin={pending.Staged.Count(x => !x.Piece.Brain)} brain={pending.Staged.Count(x => x.Piece.Brain)} delayMs={pending.SinceCut.Elapsed.TotalMilliseconds:F0}"));
-        StockHeadRules.Complete(shown.World, pending.Owner, pending.Request);
+        if (display.World != null) StockHeadRules.Complete(display.World, pending.Owner, pending.Request);
+        else display.Attempts[pending.Owner] = (2, long.MaxValue);
         Finish(display);
     }
 
-    internal static CharacterInstance StartNative(object host, WorldSession shown, object characters,
+    internal static CharacterInstance StartNative(object host, ClientSession shown, object characters,
         CharacterId owner, HeadCutState cut, CharacterInstance head, StockWoundBuild.HeadBounds bounds)
     {
         if (installed is not { } hooks || head.World is not { } world) return head;
@@ -452,7 +453,7 @@ internal sealed class StockHeadFragments
         var motion = new NativeMotion(owner, cut, palette.ToArray(), head.Blood);
         display.Native.Add(head.Key, motion);
         long key = head.Key;
-        StockDetachedPools.Head(host, shown, key, head.Appearance.Race, 1,
+        if (shown is WorldSession poolSession) StockDetachedPools.Head(host, poolSession, key, head.Appearance.Race, 1,
             () => motion.Settled is not null ? motion.PoolFloor : display.Physics.PoolContact(key),
             () => display.Native.ContainsKey(key));
         if (display.Physics.SavePose(head.Key) is { } pose) CaptureLoose(display, head.Key, motion, pose);
@@ -485,7 +486,7 @@ internal sealed class StockHeadFragments
     }
 
     // A loaded corpse has no stock FallingHead. Rebuild the loose side with its own frozen palette.
-    internal static CharacterInstance? RestoredLoose(object host, WorldSession shown, object characters,
+    internal static CharacterInstance? RestoredLoose(object host, ClientSession shown, object characters,
         CharacterId owner, HeadCutState cut, CharacterInstance body, CharacterAppearance look, StockWoundBuild.HeadBounds bounds)
     {
         if (installed is not { } hooks || hooks.rigs.Invoke(characters, null) is not CharacterRigs rigs
@@ -494,7 +495,8 @@ internal sealed class StockHeadFragments
         long key = body.Key ^ (1L << 54);
         if (!display.Native.TryGetValue(key, out var motion))
         {
-            var saved = StockHeadSplitSave.Loose(shown.World, owner);
+            if (display.World == null) return null;
+            var saved = StockHeadSplitSave.Loose(display.World, owner);
             bool fitted = saved?.Palette.Length == setup.Rig.BoneCount;
             var palette = fitted ? saved!.Palette : Enumerable.Repeat(Matrix4x4.Identity, setup.Rig.BoneCount).ToArray();
             var pose = fitted ? saved!.First : GroundImported(display, body, bounds.Centre, bounds.HalfExtent, 1);
@@ -515,6 +517,7 @@ internal sealed class StockHeadFragments
 
     static void CaptureLoose(Display display, long key, NativeMotion motion, StockHeadSplitSave.Pose pose)
     {
+        if (display.World == null) return;
         if (pose.Moving is null || display.World.Tick >= motion.NextCapture)
         {
             StockHeadSplitSave.Publish(display.World, motion.Owner, motion.Cut, unchecked((ulong)key), motion.Palette, motion.Blood, pose, default);
@@ -537,6 +540,7 @@ internal sealed class StockHeadFragments
     void BeginRestore(object host, Display display, CharacterDrawList list, object characters)
     {
         if (!StockHeadMeshes.CanCreate || rigs.Invoke(characters, null) is not CharacterRigs setup) return;
+        if (display.World == null) return;
         foreach (var (owner, layout) in StockHeadSplitSave.Pending(display.World))
         {
             if (display.RestoreTried.Contains(owner) || drawKey.Invoke(StockHostParts.Target(host, drawKey), [owner]) is not long key) continue;
@@ -572,7 +576,7 @@ internal sealed class StockHeadFragments
         var flat = Vector3.TransformNormal(new Vector3(side * (2.8f + radius * .55f), 0, 2.2f), yaw);
         var rotation = Matrix4x4.CreateScale(owner.Scale) * Matrix4x4.CreateRotationZ(side * 1.10f) * yaw;
         var at = owner.Position + flat;
-        float ground = display.World.Walkability.GroundHeight(at.X, at.Z, at.Y);
+        float ground = display.World?.Walkability.GroundHeight(at.X, at.Z, at.Y) ?? at.Y;
         float halfHeight = Vector3.Dot(halfExtent, Vector3.Abs(new(rotation.M12, rotation.M22, rotation.M32)));
         if (float.IsFinite(ground)) at.Y = ground + MathF.Max(.15f, halfHeight);
         var transform = rotation * Matrix4x4.CreateTranslation(at - Vector3.Transform(centre, rotation));
@@ -615,11 +619,12 @@ internal sealed class StockHeadFragments
             display.Active.Remove(fragment);
         }
         display.Splits.Remove(owner);
-        StockHeadSplitSave.Remove(display.World, owner, evict);
+        if (display.World != null) StockHeadSplitSave.Remove(display.World, owner, evict);
     }
 
     static void CaptureSplits(Display display, double time)
     {
+        if (display.World == null) return;
         foreach (var (owner, split) in display.Splits)
         {
             if (!StockHeadSplitSave.Exists(display.World, owner) && split.CaptureNext > 0)
@@ -642,13 +647,13 @@ internal sealed class StockHeadFragments
         }
     }
 
-    Display For(object host, WorldSession shown)
+    Display For(object host, ClientSession shown)
     {
         int currentEpoch = StockHostParts.WorldEpoch(host);
-        if (displays.TryGetValue(host, out var display) && display.Epoch == currentEpoch && ReferenceEquals(display.World, shown.World))
+        if (displays.TryGetValue(host, out var display) && display.Epoch == currentEpoch && ReferenceEquals(display.World, (shown as WorldSession)?.World))
             return display;
         Reset(host);
-        return displays.GetValue(host, _ => new(shown.World, currentEpoch));
+        return displays.GetValue(host, _ => new((shown as WorldSession)?.World, currentEpoch, host));
     }
 
     void Reset(object host)
@@ -663,7 +668,7 @@ internal sealed class StockHeadFragments
             }, TaskScheduler.Default);
         foreach (var fragment in display.Active) StockHeadMeshes.Retire(fragment.Look);
         display.Physics.Dispose();
-        StockPartLabels.Publish(display.World, "heads", []);
+        if (display.World != null) StockPartLabels.Publish(display.World, "heads", []);
         displays.Remove(host);
     }
 

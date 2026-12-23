@@ -204,3 +204,7 @@ records, 139 `nitoryu ...` settings on GLOBAL CONSTANTS, the Pair Training Dummi
   there is one, else runs free.
 - **Not portable**: the original's game-version check (1.0.65), its duplicate-DLL and probe warnings, the `audioEvent` trace and the `[Test]`
   stage overrides.
+
+## Shared co-op (Meitou 0.46.2)
+
+Install matching builds on the server and clients. The server handles dual and any-weapon toggles. Observed matching toggles and stance on both clients, with dual attacks selected on the server. Observed a dual-wield strike against another player in Free Clans. Enable the original Nitoryu data on all peers.

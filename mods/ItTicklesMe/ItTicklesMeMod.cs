@@ -27,6 +27,9 @@ public sealed class ItTicklesMeMod : IMod
 
         context.AddSettings(Settings);
 
+        context.RegisterSnapshotExtra<StaggerRules>("rules-v1", new PortNetwork.ViewCodec<StaggerRules>());
+        context.AddConsoleCommand("tickles-status", "tickles-status", "Show the server's stagger rules.", c =>
+            c.Snapshot.Extra<StaggerRules>() is { } r ? $"Server enabled={r.Enabled}, ratio={r.Ratio:0.00}, suppressed={r.Suppressed}" : "Waiting for server");
         context.AddSystem("it-tickles-me", _ => new TicklesFilter(Settings), SystemAnchor.End);
         context.Log("It. Tickles. Me initialized");
     }
@@ -47,15 +50,22 @@ public sealed class ItTicklesMeMod : IMod
 /// Answers <see cref="BlowReactionKind.None"/> for a light melee stagger whose stagger damage is under the share of the victim's stumble threshold (the
 /// original's <c>_startStumble</c> skip; it also needs a threshold above 0).
 /// </summary>
-sealed class TicklesFilter(TicklesSettings settings) : IBlowReactionFilter
+sealed class TicklesFilter(TicklesSettings settings) : IBlowReactionFilter, ISnapshotSource
 {
+    long _suppressed;
+    float Ratio => float.IsFinite(settings.Ratio) ? Math.Clamp(settings.Ratio, 0, 1) : 0.33f;
+    public object Publish(World world) => new StaggerRules(settings.Enabled, Ratio, Interlocked.Read(ref _suppressed));
     public BlowReactionKind Reaction(World world, in BlowReactionAsk ask)
     {
         if (!settings.Enabled || ask.Source != CombatHitSource.Melee || ask.Kind != BlowReactionKind.Light || ask.Threshold <= 0) return ask.Kind;
 
-        return ask.StaggerDamage < ask.Threshold * settings.Ratio ? BlowReactionKind.None : ask.Kind;
+        if (!(ask.StaggerDamage < ask.Threshold * Ratio)) return ask.Kind;
+        Interlocked.Increment(ref _suppressed);
+        return BlowReactionKind.None;
     }
 }
+
+sealed record StaggerRules(bool Enabled, float Ratio, long Suppressed);
 
 public sealed class TicklesSettings
 {

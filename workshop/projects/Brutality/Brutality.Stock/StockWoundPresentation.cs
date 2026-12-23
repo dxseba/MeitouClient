@@ -57,9 +57,9 @@ internal sealed class StockWoundPresentation
         public readonly Stopwatch Timer = Stopwatch.StartNew();
         public StockHeadMeshes.Cost? Cost;
     }
-    sealed class Display(World world, object renderer)
+    sealed class Display(World? world, object renderer)
     {
-        public readonly World World = world;
+        public readonly World? World = world;
         public readonly object Renderer = renderer;
         public readonly Dictionary<Key, Variant?> Variants = [];
         public readonly Dictionary<long, (Key Key, Variant Variant)> Shown = [];
@@ -124,9 +124,10 @@ internal sealed class StockWoundPresentation
 
     void Draw(object host, CharacterDrawList list)
     {
-        if (session.GetValue(host) is not WorldSession shown) return;
+        if (session.GetValue(host) is not ClientSession shown) return;
+        var simulation = (shown as WorldSession)?.World;
         displays.TryGetValue(host, out var display);
-        if (display is not null && !ReferenceEquals(display.World, shown.World))
+        if (display is not null && !ReferenceEquals(display.World, simulation))
         {
             Reset(host);
             display = null;
@@ -134,16 +135,31 @@ internal sealed class StockWoundPresentation
         display?.HeadLabels.Clear();
         if (options.GetValue(host) is not { } graphics || blood.GetValue(graphics) is not true
             || renderer.Invoke(host, null) is not { } chars) return;
-        var frame = StockWoundRules.FrameAt(shown.World, shown.ShownTick);
-        var garmentFrame = StockGarmentDamage.FrameAt(shown.World, shown.ShownTick);
+        var frame = simulation == null ? null : StockWoundRules.FrameAt(simulation, shown.ShownTick);
+        if (simulation == null && shown.CurrentSnapshot.Extra<StockProgression.CombatView>() is { Heads.Length: > 0 } remote)
+        {
+            var prior = display?.Frame;
+            if (prior != null && prior.Actors.Count == remote.Heads.Count(h => h.Attached)
+                && remote.Heads.All(h => !h.Attached || prior.Actors.GetValueOrDefault(h.Owner)?.AttachedHead == h.Cut.Shape))
+                frame = prior;
+            else
+            {
+                var actors = new Dictionary<CharacterId, StockWoundRules.View>();
+                foreach (var head in remote.Heads)
+                    if (head.Attached && head.Cut.Shape.IsValid)
+                        actors[head.Owner] = StockWoundRules.EmptyView with { AttachedHead = head.Cut.Shape };
+                if (actors.Count != 0) frame = new(shown.ShownTick, actors);
+            }
+        }
+        var garmentFrame = simulation == null ? null : StockGarmentDamage.FrameAt(simulation, shown.ShownTick);
         if (display is null && frame is not { Actors.Count: > 0 } && garmentFrame is not { Actors.Count: > 0 }) return;
         if (display is not null && !ReferenceEquals(display.Renderer, chars))
         {
             Reset(host);
             display = null;
         }
-        display ??= displays.GetValue(host, _ => new(shown.World, chars));
-        StockPartLabels.Publish(shown.World, "loose-heads", display.HeadLabels);
+        display ??= displays.GetValue(host, _ => new(simulation, chars));
+        if (simulation != null) StockPartLabels.Publish(simulation, "loose-heads", display.HeadLabels);
         if (!ReferenceEquals(display.Frame, frame) || !ReferenceEquals(display.GarmentFrame, garmentFrame))
         {
             display.Frame = frame;
@@ -217,15 +233,15 @@ internal sealed class StockWoundPresentation
                         var keyForPose = item.Key;
                         MasterImpactFeed.BeginPunch(host, actor.Owner, birth, item.Appearance, hole.Region, punch,
                             half => (half == 0 ? exit : entry) is { Length: > 0 } rim ? WoundContact(chars, keyForPose, rim) : null,
-                            (shown.ShownTick + shown.SimulationAlpha) * shown.World.TickSeconds);
+                            (shown.ShownTick + shown.SimulationAlpha) * (display.World?.TickSeconds ?? shown.Ticks.TickSeconds));
                     }
                     Bleed(host, display, chars, shown, actor.Owner, item, variant);
                     if (variant.Spill is { } spill && item.Rotation is null
                         && MasterImpactFeed.AcceptsWound(host, actor.Owner)
-                        && !StockTorsoRules.TryGet(shown.World, actor.Owner, shown.ShownTick, out _)
+                        && !StockTorsoFragments.Cut(shown, actor.Owner, out _)
                         && WoundContact(chars, item.Key, spill.Anchor) is { } contact)
                         MasterImpactFeed.BeginWound(host, actor.Owner, item.Appearance, spill.Rig, contact,
-                            (shown.ShownTick + shown.SimulationAlpha) * shown.World.TickSeconds);
+                            (shown.ShownTick + shown.SimulationAlpha) * (display.World?.TickSeconds ?? shown.Ticks.TickSeconds));
                     continue;
                 }
                 if (variant is not null && display.Variants[key] is not null)
@@ -287,10 +303,10 @@ internal sealed class StockWoundPresentation
     }
 
     /// <summary>Wounds opened in the last few seconds bleed from their skin once, when their mesh is first on screen.</summary>
-    void Bleed(object host, Display display, object chars, WorldSession shown, CharacterId owner, CharacterInstance item, Variant variant)
+    void Bleed(object host, Display display, object chars, ClientSession shown, CharacterId owner, CharacterInstance item, Variant variant)
     {
         if (variant.Bleeds.Count == 0 || !Bleeding || item.Appearance.Race.GetBool("is robot")) return;
-        long recent = (long)Math.Ceiling(8 / shown.World.TickSeconds);
+        long recent = (long)Math.Ceiling(8 / (display.World?.TickSeconds ?? shown.Ticks.TickSeconds));
         uint blood = unchecked((uint)item.Appearance.Race.GetInt("blood colour", 0x800000)) & 0xFFFFFF;
         long key = item.Key;
         foreach (var bleed in variant.Bleeds)
@@ -299,7 +315,7 @@ internal sealed class StockWoundPresentation
                 || !display.Bled.Add((owner, bleed.Born, bleed.Age))) continue;
             var anchor = bleed.Anchor;
             MasterImpactFeed.BeginBleed(host, owner, HashCode.Combine(bleed.Born, bleed.Age), bleed.Depth, blood,
-                _ => WoundContact(chars, key, anchor), (shown.ShownTick + shown.SimulationAlpha) * shown.World.TickSeconds);
+                _ => WoundContact(chars, key, anchor), (shown.ShownTick + shown.SimulationAlpha) * (display.World?.TickSeconds ?? shown.Ticks.TickSeconds));
         }
         if (display.Bled.Count > 4096) display.Bled.Clear();
     }
@@ -315,7 +331,7 @@ internal sealed class StockWoundPresentation
         // Build major cuts on the limb pass's skin so the existing stump remains attached.
         if (StockHeadMeshes.IsGeneratedBody(item.Appearance)
             && (stamp.Attached is null && stamp.Hole is null && actor.Garments is null && (stamp.Fingers | stamp.Toes) == 0
-                || StockTorsoRules.TryGetSaved(display.World, actor.Owner, out _))) return false;
+                || display.World != null && StockTorsoRules.TryGetSaved(display.World, actor.Owner, out _))) return false;
         key = new(item.Appearance, stamp, actor.Garments?.Revision ?? 0, Bleeding && stamp.Body != 0);
         return true;
     }
@@ -424,7 +440,7 @@ internal sealed class StockWoundPresentation
             display.StartedDetached.Remove(drawKey);
             display.Parked.Remove(drawKey);
             display.Cleared[drawKey] = display.ByKey.TryGetValue(drawKey, out var cleared) ? ClearedState(cleared) : 0;
-            if (trace && display.ByKey.TryGetValue(drawKey, out var gone))
+            if (trace && display.World != null && display.ByKey.TryGetValue(drawKey, out var gone))
             {
                 bool resolved = display.World.Characters.TryResolveNext(gone.Owner, out int at);
                 Console.WriteLine($"Brutality stock wounds cleared from an old corpse key={drawKey} owner={gone.Owner} resolved={resolved} dead={(resolved ? display.World.Characters.Cold(at)?.Medical?.Dead.ToString() ?? "no medical" : "-")} variants={display.Variants.Count}");
@@ -490,6 +506,7 @@ internal sealed class StockWoundPresentation
     static (long DrawKey, (Key Key, Variant Variant) Shown)? OldestCorpse(Display display, long requester)
     {
         var world = display.World;
+        if (world == null) return null;
         long newest = world.Tick - (long)(CorpseSeconds / world.TickSeconds);
         (long, (Key, Variant))? best = null;
         long oldest = long.MaxValue;
@@ -515,10 +532,10 @@ internal sealed class StockWoundPresentation
 
     // The dead are left cleared: their wounds still shallow with time, which would bring every old corpse back in turn.
     static bool Dead(Display display, in ActorView actor) =>
-        !display.World.Characters.TryResolveNext(actor.Owner, out int slot) || display.World.Characters.Cold(slot)?.Medical is not { Dead: false };
+        display.World == null || !display.World.Characters.TryResolveNext(actor.Owner, out int slot) || display.World.Characters.Cold(slot)?.Medical is not { Dead: false };
 
     static bool Standing(Display display, in ActorView actor) =>
-        display.World.Characters.TryResolveNext(actor.Owner, out int slot)
+        display.World != null && display.World.Characters.TryResolveNext(actor.Owner, out int slot)
         && display.World.Characters.Cold(slot)?.Medical is { Dead: false, Unconscious: false, Coma: false };
 
     static long LastWound(in ActorView actor) => actor.Wound.Body.Entries.Select(entry => entry.Mark.Born).DefaultIfEmpty(0).Max();

@@ -82,6 +82,8 @@ internal sealed class MasterImpactFeed
         if (AccessTools.Method(decapitation, "Spurt", [typeof(long), typeof(CharacterAppearance), typeof(Vector3)]) is { } spurt)
             context.Harmony.Patch(spurt, prefix: new HarmonyMethod(typeof(MasterImpactFeed), nameof(NativeSpurtPrefix)));
         context.AddCombatHitFeed(Receive);
+        context.AddConsoleCommand("brutality-status", "brutality-status", "Remote combat effects.", c =>
+            $"Hits={received} splashes={splashes} targets={c.Snapshot.Extra<StockTargetSystem.TargetMenus>()?.Rows.Length}");
         active = this;
     }
 
@@ -196,6 +198,7 @@ internal sealed class MasterImpactFeed
 
     void Receive(IReadOnlyList<CombatHit> hits)
     {
+        received += hits.Count;
         // The host reuses its list and can invoke this callback with a simulation tick in flight.
         foreach (var hit in hits)
         {
@@ -219,8 +222,62 @@ internal sealed class MasterImpactFeed
         if (StockHostParts.HostOf(__instance) is { } host) active?.Update(host);
     }
 
+    internal static float GroundFor(object host, float x, float z, float fallback) =>
+        active is { } feed && feed.gpuField.GetValue(host) is { } gpu
+        && feed.terrainField.GetValue(gpu) is TerrainRenderer terrain ? terrain.HeightAt(x,z) : fallback;
+
+    ClientSession? remoteSession;
+    long epoch, received, splashes;
+
+    void UpdateReplica(object host, ClientSession session)
+    {
+        if (gpuField.GetValue(host) is not { } gpu || charactersField.GetValue(gpu) is not { } renderer
+            || terrainField.GetValue(gpu) is not TerrainRenderer terrain) return;
+        drawnHost = host;
+        renderThread = Environment.CurrentManagedThreadId;
+        if (remoteSession != session || epoch != session.Epoch)
+        {
+            remoteSession = session;
+            epoch = session.Epoch;
+            world = null;
+            tissues?.Dispose();
+            tissues = null;
+            scene.Clear();
+            pending.Clear();
+            received = splashes = 0;
+        }
+        if (optionsField.GetValue(host) is not { } options || bloodField.GetValue(options) is not true)
+        {
+            pending.Clear();
+            scene.Clear();
+            return;
+        }
+        double step = session.Ticks.TickSeconds;
+        double now = effectsTime = (session.ShownTick + session.SimulationAlpha) * step;
+        float Ground(Vector3 p) => terrain.HeightAt(p.X, p.Z);
+        scene.Advance(now, (_,_) => null, (_,_) => null, _ => true, Ground, _ => false, fallbackSeconds: .40f);
+        while (pending.TryPeek(out var hit) && hit.Tick < session.ShownTick)
+        {
+            pending.Dequeue();
+            float edged = hit.Damage.Cut + hit.Damage.Pierce;
+            if (now - hit.Tick * step > MaxHitAge || !hit.VictimWasAlive || hit.Part < 0
+                || !float.IsFinite(edged) || edged <= 0
+                || session.CurrentSnapshot.Characters.FirstOrDefault(c => c.Id == hit.Victim) is not { Appearance: { } look } victim) continue;
+            var (race, parts) = Race(look.Race);
+            if (hit.Part >= parts.Length || race.IsRobot || race.BleedRate <= 0 || Prosthetic(victim, parts[hit.Part])) continue;
+            var part = parts[hit.Part];
+            string bone = hit.LowStrike && part.BoneName2.Length != 0 ? part.BoneName2 : part.BoneName;
+            Vector3 position = TryBone(host, renderer, hit.Victim, bone)
+                ?? hit.VictimPosition + Vector3.UnitY * FallbackHeight(part.Type, race.HullY * victim.Scale);
+            scene.Blood.SplashImpact(position, new Vector2(hit.Travel.X, hit.Travel.Z), Ground(position), race.BloodColour, edged);
+            splashes++;
+        }
+    }
+
     void Update(object host)
     {
+        if (sessionField.GetValue(host) is ClientSession { HasWorld: false } remote) { UpdateReplica(host, remote); return; }
+        remoteSession = null;
         if (sessionField.GetValue(host) is not WorldSession session || gpuField.GetValue(host) is not { } gpu
             || charactersField.GetValue(gpu) is not { } renderer || terrainField.GetValue(gpu) is not TerrainRenderer terrain) return;
         drawnHost = host;

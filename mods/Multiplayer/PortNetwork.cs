@@ -53,3 +53,43 @@ internal sealed class ActorCodec<T>(Func<T, CharacterId> actor, Func<T, byte> ac
         return create(id, kind, tick);
     }
 }
+
+internal static class Packet
+{
+    static readonly System.Text.Json.JsonSerializerOptions Options = new()
+    {
+        MaxDepth = 16,
+        IncludeFields = true,
+        NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.AllowNamedFloatingPointLiterals
+    };
+
+    public static void Write<T>(BinaryWriter writer, T data, int limit)
+    {
+        var bytes = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(data, Options);
+        if (bytes.Length > limit) throw new InvalidDataException("Mod packet too large.");
+        writer.Write(bytes.Length);
+        writer.Write(bytes);
+    }
+
+    public static T Read<T>(BinaryReader reader, int limit)
+    {
+        int length = reader.ReadInt32();
+        if (length <= 0 || length > limit) throw new InvalidDataException("Invalid mod packet size.");
+        var bytes = reader.ReadBytes(length);
+        if (bytes.Length != length) throw new EndOfStreamException();
+        try { return System.Text.Json.JsonSerializer.Deserialize<T>(bytes, Options) ?? throw new InvalidDataException(); }
+        catch (System.Text.Json.JsonException error) { throw new InvalidDataException("Invalid mod data.", error); }
+    }
+}
+
+internal sealed class ViewCodec<T> : ISnapshotExtraCodec<T> where T : class
+{
+    public void Write(BinaryWriter writer, T data) => Packet.Write(writer, data, 512 * 1024);
+    public T Read(BinaryReader reader) => Packet.Read<T>(reader, 512 * 1024);
+}
+
+internal sealed class RequestCodec<T>(Func<T, long, T> rebuild) : ICommandCodec<T> where T : SimCommand
+{
+    public void Write(BinaryWriter writer, T command) => Packet.Write(writer, command, 8192);
+    public T Read(BinaryReader reader, long tick) => rebuild(Packet.Read<T>(reader, 8192), tick);
+}

@@ -20,7 +20,7 @@ sealed record NitoryuSession(NitoryuConfig Config, Pairs Pairs, NpcRules Npcs, M
 /// fights with two blades now, its Dual Wielding (seeded the first time it is seen), the Path and the rank, the beginner's clumsiness, and gives
 /// the Dual Wielding experience the hooks gathered; the partial files hold the combat hooks.
 /// </summary>
-sealed partial class NitoryuSystem(NitoryuSession session) : IWorldReady
+sealed partial class NitoryuSystem(NitoryuSession session) : IWorldReady, ISnapshotSource
 {
     /// <summary>The stat-modifier key of the clumsiness (melee attack and defence).</summary>
     const string ClumsyKey = "dxseba.nitoryu.clumsy";
@@ -575,6 +575,7 @@ sealed partial class NitoryuSystem(NitoryuSession session) : IWorldReady
     {
         foreach (var order in _orders)
         {
+            if (order.Seat != 0 && !order.Characters.All(id => PortNetwork.Peer.Owns(world, order, id))) continue;
             bool anyOn = order.Characters.Any(c => !_off.Contains(c));
             foreach (var id in order.Characters)
             {
@@ -590,6 +591,7 @@ sealed partial class NitoryuSystem(NitoryuSession session) : IWorldReady
         _orders.Clear();
         foreach (var order in _anyOrders)
         {
+            if (order.Seat != 0 && !PortNetwork.Peer.Owns(world, order, order.Character)) continue;
             bool on = _any.Add(order.Character);
             if (!on) _any.Remove(order.Character);
             if (!world.Characters.IsAlive(order.Character)) continue;

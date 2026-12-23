@@ -1,3 +1,4 @@
+using Meitou.Game.Host;
 using System.Globalization;
 using System.Reflection;
 using System.Runtime.CompilerServices;
@@ -13,7 +14,7 @@ using Meitou.Simulation.Saving;
 namespace Meitou.Brutality;
 
 /// <summary>Owns the stock build's XP on the simulation thread and publishes values for the HUD.</summary>
-internal sealed class StockProgression(GameConstants constants, BodyOptions options) : ICombatHitObserver, IModSaveData, IStateHashed
+internal sealed class StockProgression(GameConstants constants, BodyOptions options) : ICombatHitObserver, IModSaveData, IStateHashed, ISnapshotSource
 {
     const int SaveVersion = 1, MaxSavedActors = 100_000;
     sealed class Actor(BrutalityProgress progress, Hand? key = null)
@@ -46,6 +47,25 @@ internal sealed class StockProgression(GameConstants constants, BodyOptions opti
     internal float GoreLevelFor(World world, CharacterId id) => Unrestricted() ? BrutalityProgress.MaximumLevel : LevelFor(world, id);
     internal bool TryExperience(CharacterId id, out float experience) => published.TryGetValue(id, out experience);
 
+    internal sealed record Skill(CharacterId Id, float Xp);
+    internal sealed record CombatView(Skill[] Skills, StockTorsoRules.CutRequest[] Cuts, StockLimbRules.Request[] Limbs, StockHeadRules.RemoteHead[] Heads, bool Unlocked);
+
+    object? ISnapshotSource.Publish(World world)
+    {
+        if (world.Players.Seats.Count < 2) return null;
+        var skills = published.Where(p => world.Characters.Cold(p.Key.Slot)?.IsPlayer == true)
+            .Take(512).Select(p => new Skill(p.Key, p.Value)).ToArray();
+        var cuts = StockTorsoRules.CutOwners(world)
+            .Select(id => StockTorsoRules.TryGetSaved(world, id, out var cut) ? cut : default)
+            .Where(c => c.Shape.IsValid).OrderByDescending(c => c.Tick).Take(64).ToArray();
+        return new CombatView(skills, cuts, StockLimbRules.Recent(world), StockHeadRules.Recent(world), Unrestricted());
+    }
+
+    internal static float Experience(ClientSession session, CharacterId id) =>
+        session is WorldSession local
+            ? For(local.World) is { } system && system.TryExperience(id, out float xp) ? xp : 0
+            : session.CurrentSnapshot.Extra<CombatView>()?.Skills.FirstOrDefault(x => x.Id == id)?.Xp ?? 0;
+
     internal static void Install(ModContext context, Func<bool> hudButton)
     {
         context.AddSkill(new ModSkill("brutality.stock", "Brutality", SkillColumn.Combat)
@@ -63,6 +83,13 @@ internal sealed class StockProgression(GameConstants constants, BodyOptions opti
         var population = context.Population;
         context.AddSystem("progression", _ => new StockProgression(population.Bodies.Constants, population.BodyOptions),
             SystemAnchor.AfterPart(StandardParts.Combat));
+        context.RegisterSnapshotExtra<CombatView>("combat-v1", new PortNetwork.ViewCodec<CombatView>());
+        context.AddConsoleCommand("brutality-xp", "brutality-xp", "Selected actor and replicated torso cuts.", c =>
+        {
+            var view = c.Snapshot.Extra<CombatView>();
+            var row = view?.Skills.FirstOrDefault(x => c.Selected.Contains(x.Id));
+            return $"actor={row?.Id} xp={row?.Xp} level={new BrutalityProgress(row?.Xp ?? 0).Level} cuts={view?.Cuts.Length} active={StockTorsoFragments.RemoteCount} limbs={view?.Limbs.Length} detached={StockLimbFragments.RemoteCount} heads={view?.Heads.Length} unrestricted={view?.Unlocked}";
+        });
         StockProgressionUi.Install(context, hudButton);
         context.AddDebugCommand("Brutality level (0-100)", debug =>
         {

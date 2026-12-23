@@ -38,4 +38,7 @@
     <None Include="../LICENSE;../LICENSE-EXCEPTION.md" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Brutality/assets/effects/**/*" Link="assets/effects/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../../../../mods/Multiplayer/PortNetwork.cs" Link="Multiplayer/PortNetwork.cs" />
+  </ItemGroup>
 </Project>
