@@ -65,6 +65,7 @@ public sealed class SquadAutonomyMod : IMod
         context.AddSystem("autonomy", _ => Running = new AutonomySystem(context.Id, context.Population, context.Data, context.Enqueue,
             text => context.Tr(text)), SystemAnchor.End);
         var window = new AutonomyWindow(context, packages);
+        context.AddFrame(window.OnFrame);
         context.AddUi(window);
         ModUi.OverviewOverlay.Register(context, MeitouOverviewTab.Squads, "autonomy", "Autonomy",
             window.Show, "Configure squad autonomy");

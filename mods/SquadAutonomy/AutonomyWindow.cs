@@ -12,6 +12,19 @@ namespace Meitou.SquadAutonomy;
 /// </summary>
 sealed partial class AutonomyWindow(ModContext context, PackageList packages) : IUiExtension
 {
+    // Paused simulation commands run on resume. Compose edits against the queued plan,
+    // leaving the actual running package and the simulation snapshot untouched.
+    readonly Dictionary<int, SquadRow> _queued = [];
+    AutonomySystem? _session;
+    bool _paused;
+
+    internal void OnFrame(ModFrame frame)
+    {
+        _paused = frame.Paused;
+        if (!_paused || _session != SquadAutonomyMod.Running) _queued.Clear();
+        _session = SquadAutonomyMod.Running;
+    }
+
     /// <summary>
     /// What the picker is choosing for.
     /// </summary>
@@ -220,6 +233,8 @@ sealed partial class AutonomyWindow(ModContext context, PackageList packages) : 
             ShowRequested(view);
             _squad = (_squad % view.Squads.Count + view.Squads.Count) % view.Squads.Count;
             var squad = view.Squads[_squad];
+            if (_queued.TryGetValue(squad.Id, out var draft))
+                squad = squad with { Autonomous = draft.Autonomous, Plan = draft.Plan };
             lines.Add(Header(squad, view.Squads.Count));
             lines.AddRange(_pick == Pick.None ? Details(squad, view) : Picker(squad));
         }
@@ -265,7 +280,9 @@ sealed partial class AutonomyWindow(ModContext context, PackageList packages) : 
         lines.Add(CategoryLine(squad));
         lines.AddRange(CategoryLines(squad, plan, view));
 
-        string hint = !squad.Autonomous ? "Enable Autonomy to let the AI run this squad." : plan.Packages.Count == 0 ? "Add an AI package." : "";
+        string hint = _queued.ContainsKey(squad.Id) ? "Queued. Resume the game to apply changes." :
+            _paused ? "Paused. Changes will apply when the game resumes." :
+            !squad.Autonomous ? "Enable Autonomy to let the AI run this squad." : plan.Packages.Count == 0 ? "Add an AI package." : "";
         if (hint != "") lines.Add(Text("aut-hint", hint, _styles.Dim));
         return lines;
     }
@@ -278,7 +295,7 @@ sealed partial class AutonomyWindow(ModContext context, PackageList packages) : 
         var row = Row("aut-on");
         row.Children.Add(Label("aut-on-l", "Enable Autonomy", 140, _styles.Dim));
         row.Children.Add(Button("switch", squad.Autonomous ? "On" : "Off", 60, () => Switch(squad), selected: squad.Autonomous));
-        row.Children.Add(Label("aut-pkg", "Running: " + packages.NameOf(squad.Package), Width - 12 - 140 - 60 - 8, _styles.Text));
+        row.Children.Add(Label("aut-pkg", _queued.ContainsKey(squad.Id) ? "Queued until resume" : "Running: " + packages.NameOf(squad.Package), Width - 12 - 140 - 60 - 8, _styles.Text));
         return row;
     }
 
@@ -505,17 +522,24 @@ sealed partial class AutonomyWindow(ModContext context, PackageList packages) : 
     /// <summary>
     /// Enable Autonomy's switch.
     /// </summary>
-    void Switch(SquadRow squad) => context.Enqueue(new AutonomySwitchOrder(squad.Id, !squad.Autonomous) { Tick = context.Tick });
+    void Switch(SquadRow squad)
+    {
+        context.Enqueue(new AutonomySwitchOrder(squad.Id, !squad.Autonomous) { Tick = context.Tick });
+        if (_paused) _queued[squad.Id] = squad with { Autonomous = !squad.Autonomous };
+    }
 
     /// <summary>
     /// Sends the squad's plan.
     /// </summary>
-    void Save(SquadRow squad, Plan plan) =>
+    void Save(SquadRow squad, Plan plan)
+    {
         context.Enqueue(new SquadPlanOrder(squad.Id, plan.Packages, plan.Rest, plan.StartHour, plan.EndHour, plan.Switches, plan.Resting,
             plan.Labouring, plan.Gate, SquadNetwork.Remember(squad.Id, plan))
         {
             Tick = context.Tick,
         });
+        if (_paused) _queued[squad.Id] = squad with { Plan = plan };
+    }
 
     /// <summary>
     /// Sets the home or the work building, or clears both.

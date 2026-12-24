@@ -1,3 +1,7 @@
+Squad Autonomy 1.1.1 - Paused game controls
+Enable Autonomy and AI package selections now update immediately while paused. The window shows "Queued until resume" until the simulation resumes. Multiple edits to the same squad retain your earlier selections.
+Verified on MeitouClient 0.46.2 in single-player. Use matching versions on server and clients. Restart after updating. Updated source.zip included.
+
 SquadAutonomy 1.1.0 - MeitouClient 0.46.2 multiplayer preview
 Server checks squad permissions and routes orders to the correct faction. Shared co-op synchronizes AI plans. Free Clans shows your own squads and keeps plan details private. After reconnect, replacing a private plan resets its schedule. Keep the original mod enabled for custom jobs.
 Install matching builds on the server and all clients. Restart after updating. Updated source.zip included.
