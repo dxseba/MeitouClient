@@ -1,3 +1,7 @@
+Nitoryu 1.1.1 - Dual wielders close the distance
+Fixed dual wielders stopping outside melee range against stationary enemies such as crossbow users. Only a selected opening attack extends the distance at which a fighter stops moving.
+Verified in single-player on MeitouClient 0.47.1 with two katanas against a Dust Bandit Bowman. Keep the original Nitoryu data enabled. Use matching versions on server and clients and restart after updating. Updated source.zip included.
+
 Nitoryu 1.1.0 - MeitouClient 0.46.2 multiplayer preview
 Synchronize dual wield and any-weapon toggles, off-hand poses and blade state. Server checks character permissions. Tested dual strikes in Free Clans PvP. Enable the original Nitoryu data on all peers.
 Install matching builds on the server and all clients. Restart after updating. Updated source.zip included.

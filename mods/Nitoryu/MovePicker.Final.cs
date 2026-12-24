@@ -16,8 +16,11 @@ ref partial struct MovePicker
         if (system.Moves.Of(pick) is { Special: false } ordinary && OrdinaryCooldown(ordinary) > 0) (s.Cooldowns ??= [])[ordinary.Index] = now;
 
         pick = TwoHanded(q, ref s, pick, special);
-        if (special) maxReach = DashReach(ref s, maxReach);
-        return new MovePick(pick, system.Moves.Of(pick), chain);
+        var move = system.Moves.Of(pick);
+        // Meitou also uses maxReach as the stopping distance when no attack was picked.
+        // Only a committed opener can cover the extra gap. Otherwise keep walking into melee.
+        if (special && move is { Kind: MoveKind.Opener, MaxGap: > 0 }) maxReach += move.MaxGap;
+        return new MovePick(pick, move, chain);
     }
 
     /// <summary>
@@ -142,38 +145,6 @@ ref partial struct MovePicker
         return rule == Rule.Short
             ? t.AttackDistance < Config.LongMoveMinDistance
             : t.AttackDistance <= Config.TwoHandedRepickOver || (t.Kinds & WeaponKinds.OneHanded) != 0;
-    }
-
-    /// <summary>
-    /// The reach a special fighter engages from: the game's plus the first ready opener's <c>max gap</c> when no other usable opener has as high a
-    /// <c>chance</c>, else the largest <c>max gap</c> of the usable openers.
-    /// </summary>
-    readonly float DashReach(ref DualFighter s, float reach)
-    {
-        float largest = -1;
-        Move? first = null;
-        foreach (var m in system.Moves.Specials)
-        {
-            if (m.Kind != MoveKind.Opener || !Eligible(m, ref s)) continue;
-
-            largest = MathF.Max(largest, m.MaxGap);
-            if (first is null && BladeShown(ref s) && SpecialReady(m, ref s)) first = m;
-        }
-
-        if (first is not null && !Rival(first, ref s)) largest = first.MaxGap;
-
-        return largest > 0 ? MathF.Max(reach, reach + largest) : reach;
-    }
-
-    /// <summary>Another usable opener with a <c>chance</c> at least <paramref name="first"/>'s.</summary>
-    readonly bool Rival(Move first, ref DualFighter s)
-    {
-        foreach (var o in system.Moves.Specials)
-        {
-            if (o != first && o.Kind == MoveKind.Opener && o.Tech.Chance >= first.Tech.Chance && Eligible(o, ref s)) return true;
-        }
-
-        return false;
     }
 
     /// <summary>The pick became a swing: the attack number its blows carry.</summary>
