@@ -192,22 +192,28 @@ internal sealed class StockProgression(GameConstants constants, BodyOptions opti
     {
         if (!world.Characters.TryResolveNext(id, out int slot) || world.Characters.Cold(slot) is not { } cold) return null;
         if (live.TryGetValue(id, out var actor)) return actor;
-        live.Add(id, actor = ForCold(world, cold));
+        lock (saveGate) actor = ResolveLocked(world, cold);
+        live.Add(id, actor);
         changed = true;
         return actor;
     }
 
-    Actor ForCold(World world, CharacterCold cold) => retained.GetValue(cold, owner =>
+    // Called only under saveGate, including first contact from the simulation.
+    Actor ResolveLocked(World world, CharacterCold owner)
     {
+        if (retained.TryGetValue(owner, out var actor)) return actor;
         Hand? key = owner.Save is { Source.Handle.IsNull: false } saved ? saved.Source.Handle : null;
-        if (key is { } known && durable.TryGetValue(known, out var remembered)) return remembered;
-        var progress = !owner.IsPlayer && (world.Player.Faction < 0 || owner.Faction != world.Player.Faction)
-            && owner.Stats is { } stats
-            ? BrutalityProgress.FromCombat(stats) : new BrutalityProgress();
-        var actor = new Actor(progress, key);
-        if (key is { } existing) durable[existing] = actor;
+        if (key is not { } known || !durable.TryGetValue(known, out actor))
+        {
+            var progress = !owner.IsPlayer && (world.Player.Faction < 0 || owner.Faction != world.Player.Faction)
+                && owner.Stats is { } stats
+                ? BrutalityProgress.FromCombat(stats) : new BrutalityProgress();
+            actor = new Actor(progress, key);
+            if (key is { } existing) durable.Add(existing, actor);
+        }
+        retained.Add(owner, actor);
         return actor;
-    });
+    }
 
     static void CharacterWritten(World world, CharacterCold cold, SaveCharacter __result)
     {
@@ -216,7 +222,7 @@ internal sealed class StockProgression(GameConstants constants, BodyOptions opti
         if (progression is null) return;
         lock (progression.saveGate)
         {
-            var actor = progression.ForCold(world, cold);
+            var actor = progression.ResolveLocked(world, cold);
             if (actor.Key is { } old && old != __result.Handle && progression.durable.TryGetValue(old, out var previous)
                 && ReferenceEquals(previous, actor)) progression.durable.Remove(old);
             actor.Key = __result.Handle;
@@ -270,10 +276,13 @@ internal sealed class StockProgression(GameConstants constants, BodyOptions opti
             if (key.IsNull || experience != BrutalityProgress.ValidExperience(experience) || !restored.TryAdd(key, experience))
                 throw new InvalidDataException("Invalid stock Brutality save entry.");
         }
-        foreach (var (key, experience) in restored)
+        lock (saveGate)
         {
-            if (!durable.TryGetValue(key, out var actor)) durable.Add(key, actor = new(new BrutalityProgress(), key));
-            actor.Progress = new(experience);
+            foreach (var (key, experience) in restored)
+            {
+                if (!durable.TryGetValue(key, out var actor)) durable.Add(key, actor = new(new BrutalityProgress(), key));
+                actor.Progress = new(experience);
+            }
         }
         changed = true;
     }
@@ -287,11 +296,14 @@ internal sealed class StockProgression(GameConstants constants, BodyOptions opti
             actor.Progress.Hash(ref hash);
         }
         var active = live.Values.ToHashSet();
-        foreach (var (key, actor) in SavedRows())
+        lock (saveGate)
         {
-            if (active.Contains(actor) || !(actor.Progress.Experience > 0)) continue;
-            hash.Add(key.Type); hash.Add(key.C); hash.Add(key.Cs); hash.Add(key.I); hash.Add(key.S);
-            actor.Progress.Hash(ref hash);
+            foreach (var (key, actor) in SavedRows())
+            {
+                if (active.Contains(actor) || !(actor.Progress.Experience > 0)) continue;
+                hash.Add(key.Type); hash.Add(key.C); hash.Add(key.Cs); hash.Add(key.I); hash.Add(key.S);
+                actor.Progress.Hash(ref hash);
+            }
         }
     }
 

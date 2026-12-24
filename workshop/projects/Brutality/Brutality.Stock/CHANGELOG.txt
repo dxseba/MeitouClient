@@ -1,3 +1,7 @@
+Brutality 24.1.1 - Save stability
+Synchronized character progression lookup, save capture, restore and state hashing to prevent concurrent changes to the saved XP dictionary. Existing save format unchanged. Verified two automatic saves and a reload on both Meitou 0.46.2 and 0.47.1.
+Restart Meitou after updating. If a save error mentions StockProgression.ForCold, check for an older local copy of Brutality. Use matching versions on the server and all clients. Updated source.zip included.
+
 Brutality 24.1.0 - MeitouClient 0.46.2 multiplayer preview
 Server-authoritative progression and remote skill display. PvP XP survives reconnect. Replicate torso, limb and head cuts and prevent duplicate head fragments. Body-part targeting is co-op only. Fragment poses can vary, especially indoors. Persistence of cut corpses after loading is unconfirmed.
 Install matching builds on the server and all clients. Restart after updating. Updated source.zip included.
