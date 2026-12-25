@@ -19,6 +19,19 @@ using Meitou.Simulation.Saving;
 
 namespace Meitou.Brutality;
 
+// BeginState runs once per world on the tick thread. Its platoon workers share the
+// current capture until they join, then the finalizer restores any outer scope.
+internal sealed class WorldCapture<T> where T : class
+{
+    readonly ConditionalWeakTable<World, T> current = new();
+    public T? Get(World world) => current.TryGetValue(world, out var value) ? value : null;
+    public void Set(World world, T? value)
+    {
+        if (value is null) current.Remove(world);
+        else current.AddOrUpdate(world, value);
+    }
+}
+
 /// <summary>Persists stock cuts beside the native corpse record and retains otherwise unwritten cut corpses.</summary>
 internal static class StockTorsoSave
 {
@@ -56,17 +69,15 @@ internal static class StockTorsoSave
         internal readonly SaveClock Clock = clock;
         internal readonly SaveCaptureOptions Options = options;
         internal readonly HashSet<CharacterCold> Written = new(ReferenceEqualityComparer.Instance);
-        internal SaveBuilder? Builder;
-        internal bool Completed;
     }
-    [ThreadStatic] static Capture? capturing;
+    static readonly WorldCapture<Capture> captures = new();
 
     internal static void Install(ModContext context)
     {
-        context.Harmony.Patch(AccessTools.Method(typeof(SaveCapture), nameof(SaveCapture.Capture)),
-            prefix: Patch(nameof(BeforeCapture)), postfix: Patch(nameof(AfterCapture)), finalizer: Patch(nameof(CaptureFinished)));
-        context.Harmony.Patch(AccessTools.Method(typeof(PendingCapture), "WriteMemories"), prefix: Patch(nameof(BeforeMemories)));
-        context.Harmony.Patch(writesCold, prefix: Patch(nameof(Writing)), postfix: Patch(nameof(Written)));
+        context.Harmony.Patch(AccessTools.Method(typeof(SaveCapture), nameof(SaveCapture.BeginState)),
+            prefix: Patch(nameof(BeforeCapture)), finalizer: Patch(nameof(CaptureFinished)));
+        context.Harmony.Patch(AccessTools.Method(typeof(SaveCapture), "WriteWild"), postfix: Patch(nameof(AfterPlatoons)));
+        context.Harmony.Patch(writesCold, postfix: Patch(nameof(Written)));
         context.Harmony.Patch(AccessTools.Method(typeof(SaveLoader), nameof(SaveLoader.Load)), postfix: Patch(nameof(Loaded)));
     }
 
@@ -123,18 +134,15 @@ internal static class StockTorsoSave
 
     static void BeforeCapture(World world, PopulationData data, SaveClock clock, SaveCaptureOptions? options, out Capture? __state)
     {
-        __state = capturing;
-        capturing = StockTorsoRules.HasCuts(world) || StockHeadSplitSave.HasCuts(world) ? new(world, data, clock, options ?? new()) : null;
+        __state = captures.Get(world);
+        captures.Set(world, StockTorsoRules.HasCuts(world) || StockHeadSplitSave.HasCuts(world)
+            ? new(world, data, clock, options ?? new()) : null);
     }
-    static Exception? CaptureFinished(Exception? __exception, Capture? __state) { capturing = __state; return __exception; }
-    static void Writing(SaveBuilder builder, CharacterCold cold)
-    {
-        if (capturing is not { } current) return;
-        current.Builder = builder;
-        current.Written.Add(cold);
-    }
+    static Exception? CaptureFinished(World world, Exception? __exception, Capture? __state) { captures.Set(world, __state); return __exception; }
     static void Written(World world, CharacterCold cold, CharacterId id, SaveCharacter __result)
     {
+        if (captures.Get(world) is { } capture)
+            lock (capture.Written) capture.Written.Add(cold);
         if (cold.Medical?.Dead != true || __result.GameState is not { } state) return;
         if (StockHeadRules.Enabled) StockHeadSplitSave.Write(world, id, cold, state);
         if (!StockTorsoRules.TryGetSaved(world, id, out var cut)) return;
@@ -142,24 +150,15 @@ internal static class StockTorsoSave
             cut.Force, cut.Part, cut.BloodColour, cut.Robot, For(world, id)), json);
     }
 
-    static void BeforeMemories()
+    // WriteWild is the last platoon pass, before handle publication and memory freeze.
+    static void AfterPlatoons(World world, SaveBuilder builder)
     {
-        if (capturing is { Builder: { } builder } current) AddCorpses(current, builder);
-    }
-    static void AfterCapture(SaveGame __result)
-    {
-        if (capturing is { Completed: false } current)
-        {
-            AddCorpses(current, new SaveBuilder(__result, current.Options.Seed));
-            __result.UpdateDerived();
-        }
-        StockTorsoProxySave.FinishCapture(__result);
+        if (captures.Get(world) is { } current) AddCorpses(current, builder);
+        StockTorsoProxySave.FinishCapture(world, builder.Game);
     }
 
     static void AddCorpses(Capture capture, SaveBuilder builder)
     {
-        if (capture.Completed) return;
-        capture.Completed = true;
         var world = capture.World;
         var races = new Dictionary<string, RaceData?>(StringComparer.Ordinal);
         var buildings = HeldSave.BuildingStates(builder.Game);

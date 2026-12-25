@@ -37,14 +37,13 @@ internal static class StockTorsoProxySave
         public readonly Dictionary<Hand, CharacterId> Live = [];
         public readonly List<(CharacterId Id, CharacterCold Cold, Loaded State)> Pending = [];
     }
-    sealed class Capture(World world)
+    sealed class Capture
     {
-        public readonly World World = world;
-        public readonly Dictionary<CharacterId, (CharacterCold Cold, SaveCharacter Record, bool HasOrders)> Actors = [];
-        public readonly Dictionary<Hand, Hand> Remapped = [];
+        public readonly ConcurrentDictionary<CharacterId, (CharacterCold Cold, SaveCharacter Record, bool HasOrders)> Actors = new();
+        public readonly ConcurrentDictionary<Hand, Hand> Remapped = new();
     }
     sealed record RestoreScope(CharacterTable Table, Dictionary<Hand, CharacterId> Aliases);
-    [ThreadStatic] static Capture? capturing;
+    static readonly WorldCapture<Capture> captures = new();
     [ThreadStatic] static RestoreScope? restoring;
 
     internal static void Install(ModContext context)
@@ -55,7 +54,7 @@ internal static class StockTorsoProxySave
             ?? AccessTools.DeclaredMethod(typeof(OrderSave), "Find", signature);
         if (resolver is null || resolver.ReturnType != typeof(CharacterId) || !resolver.IsStatic)
             throw new MissingMethodException(typeof(OrderSave).FullName, "FindCharacter or Find(CharacterTable, Hand)");
-        var save = AccessTools.Method(typeof(SaveCapture), nameof(SaveCapture.Capture));
+        var save = AccessTools.Method(typeof(SaveCapture), nameof(SaveCapture.BeginState));
         var writer = typeof(SaveCapture).GetMethods(BindingFlags.Static | BindingFlags.NonPublic)
             .Single(method => method.Name == "WriteCharacter" && method.GetParameters().Any(parameter => parameter.ParameterType == typeof(CharacterCold)));
         context.Harmony.Patch(save, prefix: Hook(nameof(BeforeCapture)), finalizer: Hook(nameof(AfterCapture)));
@@ -68,22 +67,21 @@ internal static class StockTorsoProxySave
     static HarmonyMethod Hook(string name) => new(typeof(StockTorsoProxySave), name);
 
     static void BeforeCapture(World world, out Capture? __state)
-    { __state = capturing; capturing = StockTorsoRules.Enabled ? new(world) : null; }
-    static Exception? AfterCapture(Exception? __exception, Capture? __state)
-    { capturing = __state; return __exception; }
+    { __state = captures.Get(world); captures.Set(world, StockTorsoRules.Enabled ? new() : null); }
+    static Exception? AfterCapture(World world, Exception? __exception, Capture? __state)
+    { captures.Set(world, __state); return __exception; }
 
     static void Written(World world, CharacterCold cold, CharacterId id, bool orders, SaveCharacter __result)
     {
-        if (capturing is not { } capture || !ReferenceEquals(world, capture.World) || __result.Handle.IsNull) return;
+        if (captures.Get(world) is not { } capture || __result.Handle.IsNull) return;
         if (!id.IsNone) capture.Actors[id] = (cold, __result, orders);
         if (cold.Save is { Source.Handle.IsNull: false } old) capture.Remapped[old.Source.Handle] = __result.Handle;
     }
 
     // Called after the torso writer adds standalone corpses, so even an originally unwritten owner has a real save hand.
-    internal static void FinishCapture(SaveGame save)
+    internal static void FinishCapture(World world, SaveGame save)
     {
-        if (capturing is not { } capture) return;
-        var world = capture.World;
+        if (captures.Get(world) is not { } capture) return;
         var table = world.Characters;
         var frame = StockTorsoProxies.For(world)?.Frame;
         var inSave = save.Characters.Select(actor => actor.Handle).ToHashSet();

@@ -116,9 +116,7 @@ internal static class StockLimbSave
                 var id = table.IdOf(slot);
                 foreach (var cut in actor.Cuts)
                 {
-                    if (cut is not { Shape.IsValid: true } || !ValidKey(cut.Key) || cut.Key[^1] != '0' + cut.Shape.LimbSlot
-                        || !float.IsFinite(cut.Travel.LengthSquared())
-                        || medical.LimbPart(cut.Shape.LimbSlot) is not { Limb: LimbState.Stump } part) continue;
+                    if (!ValidCut(cut) || medical.LimbPart(cut.Shape.LimbSlot) is not { Limb: LimbState.Stump } part) continue;
                     string[] records = race.SeveredLimbs.Where(limb => limb.Slot == cut.Shape.LimbSlot).Select(limb => limb.TargetStringId).ToArray();
                     if (StockLimbRules.Restore(world, new(id, world.Tick - 1, cut.Shape, cut.Travel, cut.Seed, part.Template.BoneName2,
                             records, race.IsRobot, Restoring: true, ItemKey: cut.Key)) && trace)
@@ -140,14 +138,28 @@ internal static class StockLimbSave
         state.Strings[ActorKey] = JsonSerializer.Serialize(new Actor(Version, cuts), json);
     }
 
+    static bool ValidCut(Cut cut) => cut is { Shape.IsValid: true } && ValidKey(cut.Key)
+        && cut.Key[^1] == '0' + cut.Shape.LimbSlot && float.IsFinite(cut.Travel.LengthSquared());
+
     static void WrittenActor(World world, CharacterCold cold, CharacterId id, SaveCharacter __result)
     {
         if (id.IsNone || __result.GameState is not { } state || cold.Medical is not { } medical) return;
         state.Strings.Remove(ActorKey);
-        if (StockLimbRules.For(world, id) is not { } cuts) return;
-        var valid = cuts.Where(cut => medical.LimbPart(cut.Shape.LimbSlot)?.Limb == LimbState.Stump)
-            .Select(cut => new Cut(cut.Shape, cut.Travel, cut.Seed, Key(world, cut))).ToArray();
-        if (valid.Length > 0) state.Strings[ActorKey] = JsonSerializer.Serialize(new Actor(Version, valid), json);
+        // A paused resave can precede the first SlowWorld pass for newly spawned NPCs.
+        // Prefer live cuts, keeping validated source shapes for stumps still awaiting restore.
+        var cuts = StockLimbRules.For(world, id);
+        var source = cold.Save?.Source.GameState;
+        if (cuts is null && (source is null || !source.Strings.ContainsKey(ActorKey))) return;
+        var valid = new List<Cut>(4);
+        if (cuts is not null)
+            foreach (var cut in cuts)
+                if (medical.LimbPart(cut.Shape.LimbSlot)?.Limb == LimbState.Stump)
+                    valid.Add(new(cut.Shape, cut.Travel, cut.Seed, Key(world, cut)));
+        if (source is not null && Parse<Actor>(source, ActorKey, ActorLimit) is { Version: Version, Cuts.Length: > 0 and <= 4 } actor)
+            foreach (var cut in actor.Cuts)
+                if (ValidCut(cut) && medical.LimbPart(cut.Shape.LimbSlot)?.Limb == LimbState.Stump
+                    && !valid.Any(live => live.Shape.LimbSlot == cut.Shape.LimbSlot)) valid.Add(cut);
+        if (valid.Count > 0) state.Strings[ActorKey] = JsonSerializer.Serialize(new Actor(Version, [.. valid]), json);
     }
 
     static void BeforeGround(World world, out Capture? __state)

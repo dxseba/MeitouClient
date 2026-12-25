@@ -133,7 +133,8 @@ internal sealed class StockTorsoFragments
         viewProjection = AccessTools.Field(host, "ViewProjection");
         renderer = AccessTools.PropertyGetter(host, "ActiveCharacters") ?? throw new MissingMemberException("ActiveCharacters");
         rigs = AccessTools.PropertyGetter(chars, "Rigs") ?? throw new MissingMemberException("CharacterRenderer.Rigs");
-        prefetch = Method(chars, "Prefetch", typeof(CharacterAppearance));
+        prefetch = AccessTools.Method(chars, "Prefetch", [typeof(CharacterAppearance), typeof(bool)])
+            ?? Method(chars, "Prefetch", typeof(CharacterAppearance));
         drawKey = StockHostParts.Method("DrawKey", typeof(CharacterId));
         lastDrawn = Method(chars, "LastDrawn", typeof(long), typeof(string));
         bonePosition = Method(chars, "BonePosition", typeof(long), typeof(string));
@@ -430,7 +431,7 @@ internal sealed class StockTorsoFragments
                 pending.Looks.Add(new(long.MinValue | (1L << 50) | ++display.Serial, fragment.Side, appearance));
             }
             // The stock renderer still controls GPU upload. Start preparation for both halves ahead of ordinary looks.
-            foreach (var fragment in pending.Looks) prefetch.Invoke(display.Renderer, [fragment.Look]);
+            foreach (var fragment in pending.Looks) prefetch.Invoke(display.Renderer, prefetch.GetParameters().Length == 2 ? [fragment.Look, true] : [fragment.Look]);
         }
         if (trace) pending.StagedMs ??= pending.Timer.Elapsed.TotalMilliseconds;
         var loaded = (IDictionary)assets.GetValue(display.Renderer)!;

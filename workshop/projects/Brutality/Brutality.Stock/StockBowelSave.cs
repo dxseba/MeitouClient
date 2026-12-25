@@ -21,8 +21,8 @@ internal static class StockBowelSave
     static readonly bool trace = Environment.GetEnvironmentVariable("MEITOU_BRUTALITY_TRACE_HITS") == "1";
 
     sealed record Record(int Version, SavedBowelOwner Owner);
-    sealed record Capture(World World, IReadOnlyDictionary<CharacterId, SavedBowelOwner> Live);
-    [ThreadStatic] static Capture? capturing;
+    sealed record Capture(IReadOnlyDictionary<CharacterId, SavedBowelOwner> Live);
+    static readonly WorldCapture<Capture> captures = new();
 
     sealed class State
     {
@@ -37,7 +37,7 @@ internal static class StockBowelSave
         var writer = typeof(SaveCapture).GetMethods(BindingFlags.Static | BindingFlags.NonPublic)
             .Single(method => method.Name == "WriteCharacter" && method.ReturnType == typeof(SaveCharacter)
                 && method.GetParameters().Any(parameter => parameter.ParameterType == typeof(CharacterCold)));
-        context.Harmony.Patch(AccessTools.Method(typeof(SaveCapture), nameof(SaveCapture.Capture)),
+        context.Harmony.Patch(AccessTools.Method(typeof(SaveCapture), nameof(SaveCapture.BeginState)),
             prefix: Hook(nameof(BeforeCapture)), finalizer: Hook(nameof(CaptureFinished)));
         context.Harmony.Patch(writer, postfix: Hook(nameof(Written)));
         var loaded = Hook(nameof(Loaded));
@@ -49,20 +49,20 @@ internal static class StockBowelSave
 
     static void BeforeCapture(World world, out Capture? __state)
     {
-        __state = capturing;
-        capturing = MasterImpactFeed.CaptureBowels(world) is { } rows ? new(world, rows) : null;
+        __state = captures.Get(world);
+        captures.Set(world, MasterImpactFeed.CaptureBowels(world) is { } rows ? new(rows) : null);
     }
 
-    static Exception? CaptureFinished(Exception? __exception, Capture? __state)
+    static Exception? CaptureFinished(World world, Exception? __exception, Capture? __state)
     {
-        capturing = __state;
+        captures.Set(world, __state);
         return __exception;
     }
 
     static void Written(World world, CharacterId id, SaveCharacter __result)
     {
         if (__result.GameState is not { } state) return;
-        var live = capturing is { } capture && ReferenceEquals(capture.World, world) ? capture.Live.GetValueOrDefault(id) : null;
+        var live = captures.Get(world)?.Live.GetValueOrDefault(id);
         if ((live ?? Pending(world, id)) is not { IsValid: true } row) return;
         var text = JsonSerializer.Serialize(new Record(Version, row), json);
         if (text.Length <= MaximumLength) state.Strings[Key] = text;

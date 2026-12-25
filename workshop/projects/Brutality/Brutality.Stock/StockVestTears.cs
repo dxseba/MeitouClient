@@ -73,11 +73,14 @@ internal static class StockVestTears
             var assembly = typeof(Model).Assembly;
             var shaders = assembly.GetType("Meitou.Game.Rendering.Characters.CharacterShaders", throwOnError: true)!;
             var content = assembly.GetType("Meitou.Game.Rendering.Characters.CharacterContent", throwOnError: true)!;
-            var fragment = AccessTools.Method(shaders, "Fragment", [typeof(bool)]);
-            var bodyMaterial = AccessTools.Method(content, "BodyMaterial", [typeof(CharacterAppearance)]);
+            var fragment = AccessTools.Method(shaders, "Fragment", [typeof(bool), typeof(bool)])
+                ?? AccessTools.Method(shaders, "Fragment", [typeof(bool)]);
+            object? Source(bool late) => fragment?.Invoke(null, fragment.GetParameters().Length == 2 ? [late, false] : [late]);
+            var bodyMaterial = AccessTools.Method(content, "BodyMaterial", [typeof(CharacterAppearance), typeof(Meitou.Data.GameRecord)])
+                ?? AccessTools.Method(content, "BodyMaterial", [typeof(CharacterAppearance)]);
             if (bodyMaterial is null || fragment?.ReturnType != typeof(string)
-                || fragment.Invoke(null, [false]) is not string early || !TryPatchShader(early, out _)
-                || fragment.Invoke(null, [true]) is not string late || !TryPatchShader(late, out _))
+                || Source(false) is not string early || !TryPatchShader(early, out _)
+                || Source(true) is not string late || !TryPatchShader(late, out _))
             {
                 context.Log("Brutality texture-only garment tears unavailable for this stock shader.");
                 return;
@@ -129,12 +132,15 @@ internal static class StockVestTears
     static bool TryPatchShader(string source, out string patched)
     {
         patched = source;
+        bool cover = source.Contains("inout float vestCover)", StringComparison.Ordinal);
+        string signature = cover ? VestSignature[..^1] + ", inout float vestCover)" : VestSignature;
+        var layers = cover ? calls.Select(call => call[..^2] + ", vestCover);").ToArray() : calls;
         if (source.Contains("brutalityVestCoverage", StringComparison.Ordinal)
-            || !Unique(VestSignature) || !Unique(VestBlend) || !calls.All(Unique)) return false;
-        patched = source.Replace(VestSignature, VestCoverage + "\n" + VestSignature.Replace("vec2 uv,", "vec2 uv, vec4 tear,"), StringComparison.Ordinal)
+            || !Unique(signature) || !Unique(VestBlend) || !layers.All(Unique)) return false;
+        patched = source.Replace(signature, VestCoverage + "\n" + signature.Replace("vec2 uv,", "vec2 uv, vec4 tear,"), StringComparison.Ordinal)
             .Replace(VestBlend, "vn.a *= brutalityVestCoverage(uv, tear);\n" + VestBlend, StringComparison.Ordinal);
-        for (int i = 0; i < calls.Length; i++)
-            patched = patched.Replace(calls[i], calls[i].Replace("uv, albedo",
+        for (int i = 0; i < layers.Length; i++)
+            patched = patched.Replace(layers[i], layers[i].Replace("uv, albedo",
                 $"uv, m.alphaThreshold == -6193.0 ? {channels[i]} : vec4(0.0), albedo"), StringComparison.Ordinal);
         return true;
 

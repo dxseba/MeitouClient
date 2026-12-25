@@ -78,9 +78,10 @@ internal sealed class StockGeneratedMeshCache
         {
             var renderer = content.Assembly.GetType("Meitou.Game.Rendering.Characters.CharacterRenderer", true)!;
             var hook = new StockGeneratedMeshCache(content, renderer);
-            var start = Method(content, "Start", typeof(CharacterAppearance), typeof(bool), typeof(bool));
+            var start = AccessTools.Method(content, "Start", [typeof(CharacterAppearance), typeof(bool), typeof(bool), typeof(bool)])
+                ?? Method(content, "Start", typeof(CharacterAppearance), typeof(bool), typeof(bool));
             // Build has a filtered catch whose IL the pinned Harmony version cannot rewrite. AssetFor also covers synchronous stills.
-            var asset = Method(renderer, "AssetFor", typeof(CharacterInstance).MakeByRefType(), typeof(Vector3), typeof(float),
+            var asset = Method(renderer, AccessTools.Method(renderer, "BuildAsset") is null ? "AssetFor" : "BuildAsset", typeof(CharacterInstance).MakeByRefType(), typeof(Vector3), typeof(float),
                 typeof(int).MakeByRefType(), typeof(double).MakeByRefType());
             var morph = Method(hook.morphArena.PropertyType, "Add", typeof(string), typeof(Vector4[]));
             var update = Method(renderer, "Update", typeof(Vector3));

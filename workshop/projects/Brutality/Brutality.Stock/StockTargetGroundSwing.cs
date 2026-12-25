@@ -37,7 +37,7 @@ internal static class StockTargetGroundSwing
 
     internal static void Install(ModContext context)
     {
-        if (AccessTools.Method(typeof(CombatSystem), "StartAttack") is not { } attack) return;
+        if ((AccessTools.Method(typeof(CombatSystem), "PickTechnique") ?? AccessTools.Method(typeof(CombatSystem), "StartAttack")) is not { } attack) return;
         var patch = new HarmonyMethod(typeof(StockTargetGroundSwing), nameof(PreferDescending));
         try { context.Harmony.Patch(attack, transpiler: patch); }
         catch (Exception error)

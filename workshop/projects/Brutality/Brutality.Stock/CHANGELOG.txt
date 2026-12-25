@@ -1,3 +1,9 @@
+Brutality 24.1.2 - MeitouClient 0.48.0 compatibility
+Keep saved limb cut shapes when resaving immediately after load, even while paused.
+Capture severed torso and organ data during in-game saves and autosaves. Parallel platoon writers now share the current world's capture. Preserve the existing progression format.
+Restore generated mesh recycling, torso fragments, garment tears, descending attacks and body-part aiming on 0.48.0.
+Restart Meitou after updating. Use matching builds on the server and clients.
+
 Brutality 24.1.1 - Save stability
 Synchronized character progression lookup, save capture, restore and state hashing to prevent concurrent changes to the saved XP dictionary. Existing save format unchanged. Verified two automatic saves and a reload on both Meitou 0.46.2 and 0.47.1.
 Restart Meitou after updating. If a save error mentions StockProgression.ForCold, check for an older local copy of Brutality. Use matching versions on the server and all clients. Updated source.zip included.

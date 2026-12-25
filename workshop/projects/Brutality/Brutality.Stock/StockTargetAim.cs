@@ -23,14 +23,16 @@ internal static class StockTargetAim
     {
         var combat = typeof(CombatSystem);
         var pursuit = typeof(PursuitSystem);
-        var methods = new (MethodInfo Method, string Hook)[]
+        var pick = AccessTools.Method(combat, "PickTechnique");
+        var methods = new List<(MethodInfo Method, string Hook)>
         {
-            (AccessTools.Method(combat, "StartAttack"), nameof(StartAttack)),
+            (pick ?? AccessTools.Method(combat, "StartAttack"), nameof(StartAttack)),
             (AccessTools.Method(combat, nameof(CombatSystem.SwingAim)), nameof(SwingAim)),
             (AccessTools.Method(combat, nameof(CombatSystem.SteersAt)), nameof(SteeringLine)),
             (AccessTools.Method(pursuit, "Chase"), nameof(Chase)),
             (AccessTools.Method(pursuit, "Steer"), nameof(Steer)),
         };
+        if (pick is not null) methods.Add((AccessTools.Method(combat, "HasWay"), nameof(HasWay)));
         var installed = new List<(MethodInfo Method, MethodInfo Hook)>();
         try
         {
@@ -76,6 +78,14 @@ internal static class StockTargetAim
         var aim = code.Single(c => c.Calls(AccessTools.Method(typeof(CombatSystem), "AimOf")));
         code.InsertRange(code.IndexOf(aim) + 1, [Load(point), new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(StockTargetAim), nameof(At)))]);
         RewriteGap(code, point);
+        if (code.Any(op => op.Calls(otherFloor))) RequireClearLine(code, point, target, attacker: 2);
+        return StockTargetHooks.ExpandBranches(code);
+    }
+
+    static IEnumerable<CodeInstruction> HasWay(IEnumerable<CodeInstruction> source, ILGenerator il)
+    {
+        var code = source.ToList();
+        var (target, point) = CapturePoint(code, il, attacker: 2);
         RequireClearLine(code, point, target, attacker: 2);
         return StockTargetHooks.ExpandBranches(code);
     }
