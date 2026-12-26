@@ -1,3 +1,6 @@
+ContainerHighlight 1.0.2 - MeitouClient 0.51.0
+- Apply the separate empty color to visible labels and icons as well as the nearest model outlines.
+
 ContainerHighlight 1.0.1 - MeitouClient 0.51.0
 - Separate tint for known empty containers, opt in.
 

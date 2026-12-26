@@ -1,3 +1,6 @@
+Transmog 1.0.2 - MeitouClient 0.51.0
+- Fit the title and offset controls on 960x600 displays. Keep the close button clear of Feedback and support Escape.
+
 Transmog 1.0.1 - MeitouClient 0.51.0
 - Resolve nested render models.
 

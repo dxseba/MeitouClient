@@ -362,11 +362,11 @@ sealed class Repairs(DurabilityConfig config, PopulationData data, RngPurpose pu
     /// </summary>
     bool Repair(World world, CharacterCold repairer, CharacterCold owner, bool armour, Condition rules, bool commit)
     {
-        if (repairer.Inventory is not { } tools || FindTool(tools) is not { } tool || owner.Inventory is not { } inventory) return false;
+        if (repairer.Inventory is not { } tools || FindTool(tools) is not { } supply || owner.Inventory is not { } inventory) return false;
         if (Target(world, owner, inventory, armour, rules, commit) is not { } target) return false;
 
         if (!commit) return true;
-        if (!tools.RemoveOne(tool)) return false;
+        if (!supply.Container.RemoveOne(supply.Tool)) return false;
 
         var (item, c, dur, cap) = target;
         int bonus = dur > 0 && config.SmithPerLevel > 0 ? Bonus(repairer, armour ? StatsEnumerated.SmithingArmour : SmithOf(c)) : 0;
@@ -445,10 +445,16 @@ sealed class Repairs(DurabilityConfig config, PopulationData data, RngPurpose pu
     }
 
     /// <summary>
-    /// The repair item in the character's own sections (not a bag): by its record id (the vanilla Tools, or <c>RepairItemID</c>), or by name
+    /// The repair item in the main inventory or equipped backpack: by its record id (the vanilla Tools, or <c>RepairItemID</c>), or by name
     /// (<c>RepairItem</c> and the translated names the original knows).
     /// </summary>
-    ItemInstance? FindTool(Inventory inventory) => inventory.Items.FirstOrDefault(IsTool);
+    (Inventory Container, ItemInstance Tool)? FindTool(Inventory inventory)
+    {
+        if (inventory.Items.FirstOrDefault(IsTool) is { } tool) return (inventory, tool);
+        if (inventory.Backpack?.Contents is { } bag && bag.Items.FirstOrDefault(IsTool) is { } spare)
+            return (bag, spare);
+        return null;
+    }
 
     bool IsTool(ItemInstance item)
     {

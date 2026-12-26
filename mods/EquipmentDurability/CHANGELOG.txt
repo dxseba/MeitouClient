@@ -1,3 +1,7 @@
+EquipmentDurability 1.0.2 - MeitouClient 0.51.0
+- Repair with Tools in the equipped backpack as well as the main inventory. Show durability on remote clients and validate first inspections on the server. Update clients and server together.
+- Verified weapon and armour repairs with two co-op clients, including durability after reload.
+
 EquipmentDurability 1.0.1 - MeitouClient 0.51.0
 - Remote repair menus and server ownership checks.
 - Update the server and all clients together. Co-op changes are experimental.

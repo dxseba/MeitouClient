@@ -52,7 +52,7 @@ sealed class ContainerScan(ContainerKinds kinds, Action<string> log)
     /// <summary>
     /// The markers' screen points of the last frame (those in front of the camera).
     /// </summary>
-    public IReadOnlyList<Vector2> Markers { get; private set; } = [];
+    public IReadOnlyList<(Vector2 At, bool Empty)> Markers { get; private set; } = [];
 
     /// <summary>
     /// Whether the gate was open at the last frame.
@@ -86,7 +86,7 @@ sealed class ContainerScan(ContainerKinds kinds, Action<string> log)
             {
                 _scannedAt = now;
                 Current = Scan(frame.Snapshot, Centre(frame), now);
-                _requested = Settings.SeparateEmpty && Settings.Tint ? Current.Select(item => item.Key).ToArray() : [];
+                _requested = Settings.SeparateEmpty && (Settings.Tint || Settings.ShowText || Settings.ShowIcons) ? Current.Select(item => item.Key).ToArray() : [];
             }
 
             _empty = Settings.SeparateEmpty ? frame.Snapshot.Extra<EmptyBoxes>() : null;
@@ -100,12 +100,12 @@ sealed class ContainerScan(ContainerKinds kinds, Action<string> log)
         }
     }
 
-    List<Vector2> Project(ModFrame frame)
+    List<(Vector2 At, bool Empty)> Project(ModFrame frame)
     {
-        var points = new List<Vector2>(Current.Count);
+        var points = new List<(Vector2, bool)>(Current.Count);
         foreach (var item in Current)
         {
-            if (frame.Project(item.Marker) is { } at) points.Add(at);
+            if (frame.Project(item.Marker) is { } at) points.Add((at, IsEmpty(item.Key)));
         }
 
         return points;
@@ -155,6 +155,6 @@ sealed class ContainerScan(ContainerKinds kinds, Action<string> log)
         if (!Settings.DebugLogging || _summaryAt != 0 && now - _summaryAt < SummaryEveryMs) return;
 
         _summaryAt = now;
-        log($"probe scanned={scanned} matched={matched}");
+        log($"probe scanned={scanned} matched={matched} knownEmpty={_empty?.Ids.Count ?? 0}");
     }
 }

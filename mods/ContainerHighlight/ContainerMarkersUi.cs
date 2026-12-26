@@ -39,14 +39,14 @@ sealed class ContainerMarkersUi(ContainerScan scan, string? icon) : IUiExtension
 
         // The markers follow the camera, so the overlay is laid out every frame while any shows.
         var root = new UiNode("containerhighlight-markers") { Placement = UiPlacement.Fill, Pickable = false, Animated = points.Count > 0 };
-        for (int i = 0; i < points.Count; i++) AddMarker(root, i, points[i], showIcon, showText);
+        for (int i = 0; i < points.Count; i++) AddMarker(root, i, points[i].At, points[i].Empty, showIcon, showText);
 
         return root;
     }
 
-    void AddMarker(UiNode root, int i, Vector2 at, bool showIcon, bool showText)
+    void AddMarker(UiNode root, int i, Vector2 at, bool empty, bool showIcon, bool showText)
     {
-        var colour = ContainerHighlightMod.Settings.Marker;
+        var colour = empty ? ContainerHighlightMod.Settings.EmptyRgba with { W = 1 } : ContainerHighlightMod.Settings.Marker;
         float width = (showIcon ? Icon : 0) + (showIcon && showText ? Gap : 0) + (showText ? TextWidth : 0);
         float left = at.X - width / 2, top = at.Y - Row / 2;
         if (showIcon && icon is not null)

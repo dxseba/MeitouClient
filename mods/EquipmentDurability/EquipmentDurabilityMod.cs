@@ -57,7 +57,12 @@ public sealed class EquipmentDurabilityMod : IMod
             Remote = Replica ? frame.Snapshot.Extra<RepairView>() : null;
         });
         if (Config.Repair) context.AddUi(new RepairMenu());
-        if (Config.ShowTooltip) context.AddUi(new DurabilityTooltip());
+        context.RegisterCommand<RollOrder>("roll-v1", new RequestCodec<RollOrder>((r, tick) =>
+            new RollOrder(r.Owner, r.Index, r.Record) { Tick = tick }),
+            (world, order) => Config.ShowTooltip && order.Index >= 0 && !string.IsNullOrEmpty(order.Record)
+                && order.Owner.Holder == Simulation.Items.ItemHolder.Character
+                && Peer.Owns(world, order, order.Owner.Character));
+        if (Config.ShowTooltip) context.AddUi(new DurabilityTooltip(context.Population));
     }
 
     /// <summary>The repair sound on the interface, with its handle (stopped when the repair is cancelled).</summary>
@@ -196,7 +201,7 @@ sealed class RepairMenu : IUiExtension
 /// melee weapon, "(-NN% resist)" for armour, "(+N.N s reload)" for a crossbow, in <c>PenaltyColor</c> while a penalty applies (or at a quarter of
 /// the cap or less) and <c>BonusColor</c> while the bonus does. Gear not rolled yet shows none; its first tooltip asks the world to roll it.
 /// </summary>
-sealed class DurabilityTooltip : IUiExtension
+sealed class DurabilityTooltip(Simulation.Population.PopulationData data) : IUiExtension
 {
     public string Id => "dxseba.equipmentdurability.tooltip";
 
@@ -208,13 +213,13 @@ sealed class DurabilityTooltip : IUiExtension
     /// </summary>
     const string SellValue = "Sell value";
 
-    static IEnumerable<UiItemTooltipLine> Lines(UiItemTooltipContext item)
+    readonly Condition _rules = new(EquipmentDurabilityMod.Config, data);
+
+    IEnumerable<UiItemTooltipLine> Lines(UiItemTooltipContext item)
     {
         var config = EquipmentDurabilityMod.Config;
-        if (EquipmentDurabilityMod.Running is not { } running) return [];
-
-        var rules = running.Rules;
-        if (running.Type(item.Record) is not { } type || rules.ClassOf(item.Record, type, locked: false) is not { } c) return [];
+        var rules = _rules;
+        if (data.Db.Find(item.Record)?.Type is not { } type || rules.ClassOf(item.Record, type, locked: false) is not { } c) return [];
 
         int cap = rules.RangeOf(c).Cap;
         if (Condition.InTag(item.ModTag, cap) is not { } dur)
@@ -246,7 +251,9 @@ sealed class DurabilityTooltip : IUiExtension
     /// </summary>
     static void AskRoll(UiItemTooltipContext item)
     {
-        if (item.First && item.Owner is { } owner && item.Index >= 0 && Condition.InTag(item.ModTag, int.MaxValue) is null)
+        if (item.First && item.Owner is { } owner && item.Index >= 0
+            && (!EquipmentDurabilityMod.Replica || owner.Holder == Simulation.Items.ItemHolder.Character)
+            && Condition.InTag(item.ModTag, int.MaxValue) is null)
             item.Enqueue(new RollOrder(owner, item.Index, item.Record) { Tick = item.Tick });
     }
 

@@ -112,6 +112,13 @@ sealed partial class AutonomyWindow(ModContext context, PackageList packages) : 
 
     public void Register(UiRegistration registration)
     {
+        registration.AddKeyInput(input =>
+        {
+            if (!input.Cancel || !_open) return false;
+            if (_pick != Pick.None) _pick = Pick.None;
+            else _open = false;
+            return true;
+        });
         var ink = new System.Numerics.Vector4(.91f, .86f, .74f, 1);
         var pad = new UiInsets(6, 1, 6, 1);
         _styles = new(
@@ -173,9 +180,12 @@ sealed partial class AutonomyWindow(ModContext context, PackageList packages) : 
         float scale = Math.Clamp(s.BtnFontSize * viewport.Height / 1080 / FontPx, 0.1f, UiHost.MaxTextScale);
         // Keep custom positions. The Faithful default falls under the Meitou command dock.
         var (left, top) = ButtonPosition(frame);
+        bool compact = frame.Mode == UiMode.Meitou && viewport.Height < 800;
+        float width = s.BtnWidth / 100 * viewport.Width;
+        if (compact && s.BtnWidth == 1.5f) width = Math.Max(36, width);
         return new("aut-toggle", UiNodeKind.Button)
         {
-            Placement = new(s.BtnWidth / 100 * viewport.Width, s.BtnHeight / 100 * viewport.Height, Left: left * viewport.Width,
+            Placement = new(width, s.BtnHeight / 100 * viewport.Height, Left: Math.Min(left * viewport.Width, viewport.Width - width),
                 Top: top * viewport.Height),
             Text = "AUT", Style = _autStyle, Action = _autAction, Pointer = UiPointerEvents.Drag | UiPointerEvents.Release, TextScale = scale,
         };
@@ -197,7 +207,7 @@ sealed partial class AutonomyWindow(ModContext context, PackageList packages) : 
     {
         var s = SquadAutonomyMod.Settings;
         return frame.Mode == UiMode.Meitou && s.BtnLeft == 0.69f && s.BtnTop == 0.788f
-            ? (0.95f, 0.55f) : (s.BtnLeft, s.BtnTop);
+            ? (frame.Viewport.Height < 800 ? (0.75f, 0.45f) : (0.95f, 0.55f)) : (s.BtnLeft, s.BtnTop);
     }
 
     /// <summary>

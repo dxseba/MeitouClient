@@ -34,7 +34,7 @@ sealed partial class TransmogWindow
         var matches = Matches();
         var list = new UiNode("tm-items", UiNodeKind.ScrollView)
         {
-            Placement = new(w, 196, Left: x, Top: y + Row + 4), Flow = UiFlow.Column, ScrollStep = Row,
+            Placement = new(w, 196 - _compactBy, Left: x, Top: y + Row + 4), Flow = UiFlow.Column, ScrollStep = Row,
         };
         if (Slots.LimbOf(_slot) >= 0 && _mode == ListMode.Items) list.Children.Add(ItemRow("tm-item-natural", null, w, false));
         for (int i = 0; i < matches.Count; i++) list.Children.Add(ItemRow($"tm-item{i}", matches[i], w, i < MaxPictures));
@@ -80,7 +80,7 @@ sealed partial class TransmogWindow
         window.Children.Add(Button("tm-preset-add", "Add preset", x + w - 114, y, 114, Row, _presetAdd));
         var list = new UiNode("tm-presets", UiNodeKind.ScrollView)
         {
-            Placement = new(w, 196, Left: x, Top: y + Row + 4), Flow = UiFlow.Column, ScrollStep = Row,
+            Placement = new(w, 196 - _compactBy, Left: x, Top: y + Row + 4), Flow = UiFlow.Column, ScrollStep = Row,
         };
         var presets = library.Presets;
         for (int i = 0; i < presets.Count; i++) list.Children.Add(PresetRow(i, presets[i].Name, w));

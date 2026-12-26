@@ -17,6 +17,12 @@ sealed partial class TransmogWindow
 
     public void Register(UiRegistration registration)
     {
+        registration.AddKeyInput(input =>
+        {
+            if (!input.Cancel || _open.IsNone) return false;
+            _open = Simulation.CharacterId.None;
+            return true;
+        });
         RegisterStyles(registration);
         RegisterActions(registration);
         RegisterEditorActions(registration);
@@ -34,6 +40,8 @@ sealed partial class TransmogWindow
         _noticeStyle = registration.RegisterStyle("notice", new() { Text = new(1, .7f, .45f, 1), TextPadding = new UiInsets(4, 0, 4, 0) });
         RegisterPalette(registration);
     }
+
+    float _compactBy;
 
     void RegisterActions(UiRegistration r)
     {
@@ -98,29 +106,34 @@ sealed partial class TransmogWindow
         if (_open.IsNone || Character() is not { } character) return new UiNode("tm-hidden") { Visible = false };
 
         var root = new UiNode("tm") { Placement = UiPlacement.Fill, Pickable = false };
+        float height = Math.Min(Height, frame.Viewport.Height);
+        // Keep the title, close button and offset editor reachable on short displays.
+        _compactBy = Math.Clamp(710 - height, 0, 138);
+        float left = Math.Clamp((frame.Viewport.Width - Width) / 2 + _moved.X, Math.Min(0, frame.Viewport.Width - Width), Math.Max(0, frame.Viewport.Width - Width));
+        float top = Math.Clamp((frame.Viewport.Height - height) / 2 + _moved.Y, 0, frame.Viewport.Height - height);
         var window = new UiNode("tm-window")
         {
-            Placement = new(Width, Height, Left: (frame.Viewport.Width - Width) / 2 + _moved.X, Top: (frame.Viewport.Height - Height) / 2 + _moved.Y),
+            Placement = new(Width, height, Left: left, Top: top),
             Style = _panel,
         };
-        Header(window, character);
+        Header(window, character, height);
         SlotList(window);
         float x = SlotWidth + 20;
         LayerList(window, x);
         RightList(window, x + 250);
-        Editor(window, x, 370);
+        Editor(window, x, 370 - _compactBy);
         root.Children.Add(window);
         return root;
     }
 
-    void Header(UiNode window, Simulation.CharacterSnapshot character)
+    void Header(UiNode window, Simulation.CharacterSnapshot character, float height)
     {
         window.Children.Add(new UiNode("tm-title", UiNodeKind.Label)
         {
-            Placement = new(Width - 60, Row, Left: 10, Top: 8), Text = "TRANSMOG  -  " + character.Name, Style = _title, Pickable = true,
+            Placement = new(Width - 128, Row, Left: 10, Top: 8), Text = "TRANSMOG  -  " + character.Name, Style = _title, Pickable = true,
             Pointer = UiPointerEvents.Drag, Action = _drag,
         });
-        window.Children.Add(Button("tm-close", "X", Width - 38, 8, 28, Row - 2, _close));
+        window.Children.Add(Button("tm-close", "X", Width - 108, 8, 28, Row - 2, _close));
         float y = 8 + Row + Gap, x = 10;
         window.Children.Add(Button("tm-toggle", _draft.On ? "Transmog: on" : "Transmog: off", x, y, 150, Row, _toggle));
         x += 156;
@@ -134,7 +147,7 @@ sealed partial class TransmogWindow
         window.Children.Add(Button("tm-copy-equipped", "Copy equipped gear", x, y, 170, Row, _copyEquipped));
         window.Children.Add(Button("tm-clear-all", "Clear all gear", x + 176, y, 140, Row, _clearAll));
         window.Children.Add(Button("tm-copy-selected", "Copy to selected characters", x + 322, y, 220, Row, _copySelected));
-        if (_notice.Until > Environment.TickCount64) window.Children.Add(Text("tm-notice", _notice.Text, 10, Height - Row - 6, Width - 20, _noticeStyle));
+        if (_notice.Until > Environment.TickCount64) window.Children.Add(Text("tm-notice", _notice.Text, 10, height - Row - 6, 540, _noticeStyle));
     }
 
     const float Top = 8 + 2 * (Row + Gap);
@@ -158,11 +171,11 @@ sealed partial class TransmogWindow
             StringComparison.Ordinal), x, Top, 240, _text));
         var list = new UiNode("tm-layer-list", UiNodeKind.ScrollView)
         {
-            Placement = new(240, 220, Left: x, Top: Top + Row), Flow = UiFlow.Column, ScrollStep = Row,
+            Placement = new(240, 220 - _compactBy, Left: x, Top: Top + Row), Flow = UiFlow.Column, ScrollStep = Row,
         };
         for (int i = 0; i < layers.Count; i++) list.Children.Add(LayerRow(i, layers[i]));
         window.Children.Add(list);
-        window.Children.Add(Button("tm-clear-slot", "Clear slot", x, Top + Row + 226, 240, Row, _clearSlot));
+        window.Children.Add(Button("tm-clear-slot", "Clear slot", x, Top + Row + 226 - _compactBy, 240, Row, _clearSlot));
     }
 
     UiNode LayerRow(int i, Layer layer)
