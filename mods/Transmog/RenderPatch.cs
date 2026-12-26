@@ -105,8 +105,9 @@ static class RenderPatch
         var transform = Expression.Parameter(typeof(Matrix4x4));
         var frames = Expression.Field(Expression.Convert(target, renderer), "_partFrames");
         var frame = Expression.ArrayAccess(frames, index);
-        var model = Expression.Field(frame, "Model");
-        var previous = Expression.Field(Expression.ArrayAccess(frames, index), "PreviousModel");
+        Expression row = frame.Type.GetField("Instance") is { } instance ? Expression.Field(frame, instance) : frame;
+        var model = Expression.Field(row, "Model");
+        var previous = Expression.Field(row, "PreviousModel");
         var body = Expression.Block(
             Expression.Assign(model, Expression.Multiply(transform, model)),
             Expression.Assign(previous, Expression.Multiply(transform, previous)));

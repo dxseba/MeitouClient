@@ -1,0 +1,13 @@
+AdvancedMedicAi 1.0.1 - MeitouClient 0.51.0
+- Worst wound first option for bandaging, enabled globally by default.
+
+MeitouAdvancedMedicAi - MeitouClient 0.37.0
+Rebuilt for MeitouClient 0.37.0 and updated the minimum client version. Updated source.zip.
+
+MeitouAdvancedMedicAi - MeitouClient 0.29.0
+Rebuilt for MeitouClient 0.29.0 and updated the minimum client version. Updated source.zip.
+
+Advanced Medic AI — MeitouClient 0.28.1
+Rebuilt AdvancedMedicAi.dll for MeitouClient 0.28.1. Requires 0.28.1 or later. Included the C# project and build instructions in source.zip.
+
+This update was prepared with assistance from OpenAI Codex (GPT-6).

@@ -1,0 +1,14 @@
+EquipmentDurability 1.0.1 - MeitouClient 0.51.0
+- Remote repair menus and server ownership checks.
+- Update the server and all clients together. Co-op changes are experimental.
+
+EquipmentDurability - MeitouClient 0.37.0
+Rebuilt for MeitouClient 0.37.0 and updated the minimum client version. Updated source.zip.
+
+EquipmentDurability - MeitouClient 0.29.0
+Rebuilt for MeitouClient 0.29.0 and updated the minimum client version. Updated source.zip.
+
+Equipment Durability — MeitouClient 0.28.1
+Rebuilt EquipmentDurability.dll for MeitouClient 0.28.1. Requires 0.28.1 or later. Included the C# project and build instructions in source.zip.
+
+This update was prepared with assistance from OpenAI Codex (GPT-6).

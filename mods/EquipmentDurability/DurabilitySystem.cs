@@ -21,7 +21,7 @@ namespace Meitou.EquipmentDurability;
 sealed class DurabilitySystem(DurabilityConfig config, PopulationData data, RngPurpose purpose, Action<string> log, Func<string, SoundHandle> sound,
     VerboseLog verbose)
     : ICombatHitObserver, ICombatHitFilter, IArmourFilter, ICombatDefenceObserver, IItemUseObserver, IItemCreatedObserver, ICombatSpeedFilter,
-        IStateHashed
+        IStateHashed, ISnapshotSource
 {
     #region Uses
 
@@ -135,6 +135,10 @@ sealed class DurabilitySystem(DurabilityConfig config, PopulationData data, RngP
         if (use.Kind == ItemUseKind.Ammunition && IsPlayer(world, use.User)) _uses.Add(new(use.User, -1, UseKind.Shot));
     }
 
+    EquipmentDurabilityMod.RepairView? _repairView;
+
+    object? ISnapshotSource.Publish(World world) => _repairView;
+
     public void Inputs(World world, IReadOnlyList<SimCommand> commands)
     {
         foreach (var command in commands)
@@ -151,7 +155,13 @@ sealed class DurabilitySystem(DurabilityConfig config, PopulationData data, RngP
         _uses.Clear();
 
         _repairs.Step(world, _condition);
-        if (world.Tick % 10 == 0) ToolHolders = _repairs.Holders(world);
+        if (config.Repair && world.Tick % 10 == 0)
+        {
+            var holders = _repairs.Holders(world);
+            if (_repairView is null || !ToolHolders.SetEquals(holders))
+                _repairView = new([.. holders.OrderBy(id => id.Slot)]);
+            ToolHolders = holders;
+        }
         if (!_listings.IsEmpty) WriteListings(world);
     }
 

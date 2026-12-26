@@ -1,5 +1,6 @@
 {
   "id": "dxseba.flowinghair",
+  "version": "1.0.1",
   "apiVersion": 2,
   "assemblies": ["FlowingHair.dll"],
   "entry": "Meitou.FlowingHair.FlowingHairMod",

@@ -1,5 +1,6 @@
 {
   "id": "dxseba.forceawakening",
+  "version": "1.0.1",
   "apiVersion": 2,
   "assemblies": ["ForceAwakening.dll"],
   "entry": "Meitou.ForceAwakening.ForceAwakeningMod",

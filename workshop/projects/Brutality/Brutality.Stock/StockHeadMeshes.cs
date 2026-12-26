@@ -50,7 +50,8 @@ internal static class StockHeadMeshes
     static readonly MethodInfo? setHeadless = AccessTools.PropertySetter(typeof(CharacterAppearance), nameof(CharacterAppearance.Headless));
     static readonly MethodInfo? setHiddenLimbs = AccessTools.PropertySetter(typeof(CharacterAppearance), nameof(CharacterAppearance.HiddenLimbs));
     static readonly MethodInfo? setHiddenParts = AccessTools.PropertySetter(typeof(CharacterAppearance), nameof(CharacterAppearance.HiddenParts));
-    static readonly MethodInfo readFile = AccessTools.Method(typeof(OgreMeshReader), nameof(OgreMeshReader.ReadFile), [typeof(string)]);
+    static readonly MethodInfo readFile = AccessTools.Method(typeof(OgreMeshReader), nameof(OgreMeshReader.ReadFile), [typeof(string), typeof(bool)])
+        ?? AccessTools.Method(typeof(OgreMeshReader), nameof(OgreMeshReader.ReadFile), [typeof(string)]);
     static MethodInfo? woundMaterial;
     static ConstructorInfo? anatomyMaterialConstructor;
     static FieldInfo? vertexColoured, doubleSided, description;

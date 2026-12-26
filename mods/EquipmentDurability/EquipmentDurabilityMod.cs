@@ -1,3 +1,4 @@
+using Meitou.PortNetwork;
 using System.Globalization;
 using Meitou.Game.Ui;
 using Meitou.Localisation;
@@ -24,6 +25,10 @@ public sealed class EquipmentDurabilityMod : IMod
     /// </summary>
     internal static volatile DurabilitySystem? Running;
 
+    internal sealed record RepairView(CharacterId[] Holders);
+    internal static volatile bool Replica;
+    internal static volatile RepairView? Remote;
+
     public void Initialize(ModContext context)
     {
         Config = DurabilityConfig.Load(context.Folder, context.Log);
@@ -40,6 +45,17 @@ public sealed class EquipmentDurabilityMod : IMod
             SystemAnchor.End);
         if (Config.Repair) TakeOriginalSound(context, Config.RepairSound);
         if (Config.Repair) context.AddCombatMove(RepairMove);
+        context.RegisterSnapshotExtra<RepairView>("repair-tools-v1", new ViewCodec<RepairView>());
+        context.RegisterCommand<RepairOrder>("repair-v1", new RequestCodec<RepairOrder>((r, tick) =>
+            new RepairOrder(r.Repairer, r.Owner, r.Armour) { Tick = tick }),
+            (world, order) => Config.Repair && (!order.Armour || Config.Armour)
+                && (Config.RepairOthers || order.Repairer == order.Owner)
+                && Peer.Owns(world, order, order.Repairer) && Peer.Owns(world, order, order.Owner));
+        context.AddFrame(frame =>
+        {
+            Replica = Peer.Replica(frame);
+            Remote = Replica ? frame.Snapshot.Extra<RepairView>() : null;
+        });
         if (Config.Repair) context.AddUi(new RepairMenu());
         if (Config.ShowTooltip) context.AddUi(new DurabilityTooltip());
     }
@@ -136,10 +152,12 @@ sealed class RepairMenu : IUiExtension
     static IEnumerable<UiMenuVerb> Verbs(UiMenuContext menu)
     {
         var config = EquipmentDurabilityMod.Config;
-        if (EquipmentDurabilityMod.Running is not { } running) return [];
-
-        var found = menu.Target.IsPlayer ? Repairer(menu, running.ToolHolders, config.RepairOthers) : null;
-        Diagnose(running, menu, found is not null);
+        var running = EquipmentDurabilityMod.Replica ? null : EquipmentDurabilityMod.Running;
+        IReadOnlySet<CharacterId>? holders = EquipmentDurabilityMod.Replica
+            ? EquipmentDurabilityMod.Remote?.Holders.ToHashSet() : running?.ToolHolders;
+        if (holders is null || !menu.Target.IsPlayer) return [];
+        var found = Repairer(menu, holders, config.RepairOthers);
+        if (running is not null) Diagnose(running, menu, found is not null);
         if (found is not { } repairer) return [];
 
         var owner = menu.Target.Id;

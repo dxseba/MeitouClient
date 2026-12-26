@@ -1,0 +1,16 @@
+Transmog 1.0.1 - MeitouClient 0.51.0
+- Resolve nested render models.
+
+Transmog - MeitouClient 0.37.0 UI update
+Reserve a separate inventory footer area for Transmog.
+
+Transmog - MeitouClient 0.37.0
+Rebuilt for MeitouClient 0.37.0 and updated the minimum client version. Updated source.zip.
+
+Transmog - MeitouClient 0.29.0
+Rebuilt for MeitouClient 0.29.0 and updated the minimum client version. Updated source.zip.
+
+Transmog — MeitouClient 0.28.1
+Rebuilt Transmog.dll for MeitouClient 0.28.1. Requires 0.28.1 or later. Included the C# project and build instructions in source.zip.
+
+This update was prepared with assistance from OpenAI Codex (GPT-6).

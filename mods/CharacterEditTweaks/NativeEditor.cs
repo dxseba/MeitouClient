@@ -21,7 +21,7 @@ sealed partial class EditorUi
         s_picker = AccessTools.Property(type, "HasGridPicker");
         s_hit = s_input is null ? null : AccessTools.Method(s_input.PropertyType, "RegisterOverlayHitArea");
         s_button = AccessTools.Method(canvas, "ForgedButton");
-        if (s_button?.GetParameters().Length != 9 || s_hit is null || s_picker is null || s_editor is null)
+        if (s_button?.GetParameters().Length is not (9 or 10) || s_hit is null || s_picker is null || s_editor is null)
         {
             context.Log("Native editor controls unavailable");
             return;
@@ -45,7 +45,8 @@ sealed partial class EditorUi
         {
             var r = new UiRect(left + index * (width + gap), viewportH - height - 14 * s, width, height);
             s_hit!.Invoke(s_input!.GetValue(canvas), [r]);
-            return s_button!.Invoke(canvas, [0x43455400UL + (uint)index, r, label, false, false, disabled, 12f, false, null]) is true;
+            object?[] args = [0x43455400UL + (uint)index, r, label, false, false, disabled, 12f, false, null];
+            return s_button!.Invoke(canvas, s_button.GetParameters().Length == 10 ? [.. args, false] : args) is true;
         }
 
         if (Button(0, ui.Translate("Undo"), ChangeTracker.Undo.Count == 0)) Step(false);

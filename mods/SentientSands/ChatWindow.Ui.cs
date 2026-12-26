@@ -34,12 +34,24 @@ sealed partial class ChatWindow
 
     /// <summary>A send took the keys from the text box: it is laid out once without focus, so it takes them again.</summary>
     bool _refocus;
+    string _dragChat = "";
+    Vector2 _chatOffset;
 
     readonly Dictionary<(string Text, int Width), List<string>> _wrapped = [];
 
     public void Register(UiRegistration registration)
     {
         _ui = registration;
+        registration.AddKeyInput(input =>
+        {
+            if (!input.Cancel || !_open || _offer is not null) return false;
+            Close();
+            return true;
+        });
+        _dragChat = registration.RegisterAction("drag-chat", c =>
+        {
+            if (c.Kind == UiEventKind.Drag) _chatOffset += c.Delta;
+        });
         var styles = RegisterStyles(registration);
         var actions = RegisterActions(registration);
         registration.Contribute(UiSlots.Overlay, frame => Build(frame, styles, actions), order: 61);
@@ -104,16 +116,20 @@ sealed partial class ChatWindow
         float table = _barter ? TableHeight + Gap : 0;
         float screen = frame.Viewport.Height, height = .365f * screen + table;
         float top = Math.Max(.02f * screen, Math.Min(.215f * screen, screen - SquadBar - height));
+        float width = frame.Viewport.Width;
+        float left = Math.Clamp(.1875f * width + _chatOffset.X, 0, .375f * width);
+        float y = Math.Clamp(top + _chatOffset.Y, 0, Math.Max(0, screen - height));
+        _chatOffset = new(left - .1875f * width, y - top);
         var window = new UiNode("ss-chat")
         {
-            Placement = new(UiLength.Percent(62.5f), height, Left: UiLength.Percent(18.75f), Top: top),
+            Placement = new(UiLength.Percent(62.5f), height, Left: left, Top: y),
         };
 
         var header = new UiNode("ss-head") { Placement = new(UiLength.Fill, Head), Style = styles.Header };
         header.Children.Add(new UiNode("ss-caption", UiNodeKind.Label)
         {
             Placement = new(new UiLength(-56, 1), Head - 10, Left: 12, Top: 5), Text = $"{context.Tr("Talking to:")} {TargetName}",
-            Style = styles.Caption,
+            Style = styles.Caption, Pickable = true, Pointer = UiPointerEvents.Drag, Action = _dragChat,
         });
         header.Children.Add(new UiNode("ss-shut", UiNodeKind.Button)
         {

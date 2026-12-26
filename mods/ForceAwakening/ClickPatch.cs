@@ -26,7 +26,8 @@ static class ClickPatch
         s_context = context;
         s_ui = ui;
         var type = AccessTools.TypeByName("Meitou.Game.PlayerInterface");
-        var leftDown = type is null ? null : AccessTools.Method(type, "LeftDown", [typeof(Vector2), typeof(bool)]);
+        var leftDown = type is null ? null : AccessTools.Method(type, "LeftDown", [typeof(Vector2), typeof(bool), typeof(bool), typeof(bool)])
+            ?? AccessTools.Method(type, "LeftDown", [typeof(Vector2), typeof(bool)]);
         s_overHud = type is null ? null : AccessTools.Method(type, "OverHud", [typeof(Vector2)]);
         s_ray = type is null ? null : AccessTools.Method(type, "Ray", [typeof(Vector2)]);
         s_picking = type is null ? null : AccessTools.Property(type, "Picking");

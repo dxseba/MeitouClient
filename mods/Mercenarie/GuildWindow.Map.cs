@@ -19,6 +19,14 @@ sealed partial class GuildWindow
     internal static void InstallNativeRoutes(ModContext mod)
     {
         var type = typeof(UiWorldMapView).Assembly.GetType("Meitou.Game.Ui.WorldMap");
+        if (type is not null && AccessTools.Method(type, "BuildNativeFrame") is { } frame
+            && frame.GetParameters().Length == 4 && type.GetNestedType("NativeMapLabel", System.Reflection.BindingFlags.NonPublic) is { } label
+            && label.GetConstructor([typeof(string), typeof(float), typeof(float), typeof(Vector4)]) is { } ctor)
+        {
+            s_label = ctor;
+            mod.Harmony.Patch(frame, postfix: new HarmonyMethod(typeof(GuildWindow), nameof(FrameRoutes)));
+            return;
+        }
         if (type is null || AccessTools.Method(type, "BuildNativeMarkers") is not { } target
             || target.ReturnType != typeof(List<UiControl>))
         {
@@ -29,15 +37,30 @@ sealed partial class GuildWindow
         mod.Harmony.Patch(target, postfix: new HarmonyMethod(typeof(GuildWindow), nameof(NativeRoutes)));
     }
 
+    static System.Reflection.ConstructorInfo? s_label;
+
+    static void FrameRoutes(UiRect imageBounds, object labels)
+    {
+        if (labels is System.Collections.IList buffer && s_label is { } ctor)
+            RouteLabels(imageBounds, (p, caption, colour) => buffer.Add(ctor.Invoke([caption, p.X, p.Y - 6, colour])));
+    }
+
 #pragma warning disable IDE1006 // Harmony injects the return value by this parameter name.
     static void NativeRoutes(List<UiControl> __result)
 #pragma warning restore IDE1006
     {
-        if (__result.Count == 0 || GuildSystem.Running is not { View: { Active.Count: > 0 } guild } system) return;
-        var image = __result[0].Bounds;
+        if (__result.Count == 0) return;
+        var props = new Dictionary<string, string>();
+        RouteLabels(__result[0].Bounds, (p, caption, colour) =>
+            __result.Add(new($"merc-map-{__result.Count}", "TextBox", new(p.X - 80, p.Y - 6, 160, 14),
+                caption, "", "", true, props, Vector4.Zero, TextColour: colour, Pickable: false)));
+    }
+
+    static void RouteLabels(UiRect image, Action<Vector2, string, Vector4> mark)
+    {
+        if (GuildSystem.Running is not { View: { Active.Count: > 0 } guild } system) return;
         var origin = new Vector2(image.X, image.Y);
         var size = new Vector2(image.Width, image.Height);
-        var props = new Dictionary<string, string>();
         var labels = new List<Vector2>();
         var marked = new HashSet<int>();
         foreach (var c in guild.Active)
@@ -48,7 +71,7 @@ sealed partial class GuildWindow
             if (c.Stage != 3)
             {
                 int count = Math.Clamp((int)(Vector2.Distance(a, b) / 8), 2, 160);
-                for (int i = 1; i < count; i++) Mark(Vector2.Lerp(a, b, i / (float)count), ".", Gold);
+                for (int i = 1; i < count; i++) mark(Vector2.Lerp(a, b, i / (float)count), ".", Gold);
             }
             if (marked.Add(c.From)) Label(a, c.FromName, new Vector4(.45f, 1, .5f, 1));
             if (c.Stage != 3 && (c.WantedPosition.HasValue || marked.Add(c.To)))
@@ -57,16 +80,12 @@ sealed partial class GuildWindow
 
         void Label(Vector2 position, string name, Vector4 colour)
         {
-            Mark(position, "+", colour);
+            mark(position, "+", colour);
             var label = position + new Vector2(0, -16);
             while (labels.Any(p => Math.Abs(p.X - label.X) < 90 && Math.Abs(p.Y - label.Y) < 13)) label.Y -= 14;
             labels.Add(label);
-            Mark(label, name, colour);
+            mark(label, name, colour);
         }
-
-        void Mark(Vector2 p, string caption, Vector4 colour) =>
-            __result.Add(new($"merc-map-{__result.Count}", "TextBox", new(p.X - 80, p.Y - 6, 160, 14),
-                caption, "", "", true, props, Vector4.Zero, TextColour: colour, Pickable: false));
     }
 
     UiNode? ActiveRoutes(UiScreenContext screen, Styles styles)

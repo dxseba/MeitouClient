@@ -1,3 +1,6 @@
+SquadAutonomy 1.1.2 - MeitouClient 0.51.0
+- Suppress unsolicited shopping, exclude own shops and resolve building assignments via fixtures.
+
 Squad Autonomy 1.1.1 - Paused game controls
 Enable Autonomy and AI package selections now update immediately while paused. The window shows "Queued until resume" until the simulation resumes. Multiple edits to the same squad retain your earlier selections.
 Verified on MeitouClient 0.46.2 in single-player. Use matching versions on server and clients. Restart after updating. Updated source.zip included.

@@ -173,7 +173,9 @@ sealed class AutonomySystem(string modId, PopulationData population, GameDatabas
         var settings = SquadAutonomyMod.Settings;
         if (!settings.AutoShop || string.IsNullOrWhiteSpace(settings.ShoppingList) ||
             world.Systems.OfType<Meitou.Simulation.Trading.TradeSystem>().FirstOrDefault()?.PublishTrade() is not { } trade ||
-            !world.Squads.All.Any(squad => squad.Autonomous && squad.AutonomyOwner == modId && squad.Members.Contains(trade.Customer))) return;
+            !world.Characters.TryResolveNext(trade.Trader, out int trader) ||
+            world.Characters.Cold(trader) is not { IsPlayer: false } seller ||
+            !world.Squads.All.Any(squad => squad.Faction != seller.Faction && squad.Autonomous && squad.AutonomyOwner == modId && squad.Members.Contains(trade.Customer))) return;
 
         foreach (string wanted in settings.ShoppingList.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
@@ -223,7 +225,7 @@ sealed class AutonomySystem(string modId, PopulationData population, GameDatabas
                 SetPlan(world, squad, plan);
                 break;
             case SquadHomeOrder home when world.Squads.Find(home.SquadId) is { } squad:
-                Home(world, squad, home.Clear, home.Work, world.Players.SeatOf(home)?.InspectedBuilding);
+                Home(world, squad, home.Clear, home.Work, world.Players.SeatOf(home) is { } seat ? seat.InspectedBuilding ?? seat.OpenContainer : null);
                 break;
             case AutonomySwitchOrder change when world.Squads.Find(change.SquadId) is { } squad:
                 if (change.On && _plans.TryGetValue(squad.Id, out var saved)) EnsureWorkTown(world, squad, saved);
@@ -432,13 +434,16 @@ sealed class AutonomySystem(string modId, PopulationData population, GameDatabas
     string? HomeKey(World world, string? instance)
     {
         if (string.IsNullOrEmpty(instance)) return null;
+        if (world.Buildings.Find(instance) is { } selected)
+            return selected.Container is { } parent && world.Buildings.Find(parent) is not null ? parent : instance;
+        if (world.Fixtures.Find(instance) is { } fixture) instance = fixture.Building;
         if (world.Buildings.Find(instance) is not null) return instance;
 
         foreach (var site in population.Sites)
         {
             foreach (var b in site.Buildings)
             {
-                if (b.InstanceId == instance) return b.Key;
+                if (b.InstanceId == instance || b.Key == instance) return b.Key;
             }
         }
 
@@ -490,7 +495,7 @@ sealed class AutonomySystem(string modId, PopulationData population, GameDatabas
     AutonomyView Publish(World world)
     {
         var rows = SquadManagement.PlayerSquads(world).Select(s => RowOf(world, s)).ToList();
-        string? inspected = HomeKey(world, world.Player.InspectedBuilding) is { } key ? HomeName(world, key) : null;
+        string? inspected = HomeKey(world, world.Player.InspectedBuilding ?? world.Player.OpenContainer) is { } key ? HomeName(world, key) : null;
         return new(rows, Hour(world), inspected);
     }
 

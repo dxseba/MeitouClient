@@ -1,3 +1,4 @@
+using HarmonyLib;
 using Meitou.Modding;
 using Meitou.Simulation;
 using Meitou.Simulation.Bodies;
@@ -23,6 +24,27 @@ public sealed class AdvancedMedicAiMod : IMod
         var tuning = OriginalFolder.Tuning(context);
         context.AddSystem("advanced-medic-ai", build => new MedicSystem(Settings, tuning, context, build.Find<BodySystem>()), SystemAnchor.End);
         OrderWatch.Install(context);
+        context.Harmony.Patch(AccessTools.Method(typeof(MedicalState), nameof(MedicalState.Bandage)),
+            transpiler: new HarmonyMethod(typeof(AdvancedMedicAiMod), nameof(Prioritize)));
         context.Log("Advanced Medic AI initialized");
+    }
+
+    // Change only the iteration order. Meitou owns kit compatibility, cost and treatment rate.
+    static IEnumerable<CodeInstruction> Prioritize(IEnumerable<CodeInstruction> instructions)
+    {
+        var field = AccessTools.Field(typeof(MedicalState), "_parts");
+        foreach (var instruction in instructions)
+        {
+            yield return instruction;
+            if (instruction.LoadsField(field)) yield return CodeInstruction.Call(typeof(AdvancedMedicAiMod), nameof(Ordered));
+        }
+    }
+
+    static HealthPart[] Ordered(HealthPart[] parts)
+    {
+        if (!Settings.WorstFirst) return parts;
+        // Never reorder the body's indexed array. Stable ties retain the native order.
+        return parts.OrderByDescending(p => p.IsVital && p.Flesh + p.Bandage < 0)
+            .ThenBy(p => (p.Flesh + p.Bandage) / Math.Max(1f, p.MaxHp)).ToArray();
     }
 }

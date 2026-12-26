@@ -43,8 +43,11 @@ static class MeshPatches
         harmony.Patch(Access.Method(content, "Mesh", 10), prefix: new HarmonyMethod(typeof(MeshPatches), nameof(MeshPrefix)));
         harmony.Patch(Access.Method(content, "Prepare", 11), prefix: new HarmonyMethod(typeof(MeshPatches), nameof(PreparePrefix)));
         harmony.Patch(Access.Method(gearSway, "BakeMesh", 2), prefix: new HarmonyMethod(typeof(MeshPatches), nameof(BakePrefix)));
-        harmony.Patch(Access.Method(content, "AddItemParts", 4), postfix: new HarmonyMethod(typeof(MeshPatches), nameof(ItemPartsPostfix)));
-        harmony.Patch(Access.Method(typeof(WorldWeather), "Update", 4), postfix: new HarmonyMethod(typeof(MeshPatches), nameof(WeatherPostfix)));
+        var add = AccessTools.Method(content, "AddItemParts") ?? throw new MissingMethodException(content.FullName, "AddItemParts");
+        harmony.Patch(add, postfix: new HarmonyMethod(typeof(MeshPatches), nameof(ItemPartsPostfix)));
+        var weather = AccessTools.Method(typeof(WorldWeather), "Update", [typeof(System.Numerics.Vector3), typeof(double), typeof(float), typeof(bool)])
+            ?? Access.Method(typeof(WorldWeather), "Update", 4);
+        harmony.Patch(weather, postfix: new HarmonyMethod(typeof(MeshPatches), nameof(WeatherPostfix)));
     }
 
     static void Bind(Type content, Type asset, Type bake)

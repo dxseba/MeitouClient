@@ -1,5 +1,6 @@
 {
   "id": "dxseba.characteredittweaks",
+  "version": "1.0.1",
   "apiVersion": 2,
   "assemblies": ["CharacterEditTweaks.dll"],
   "entry": "Meitou.CharacterEditTweaks.CharacterEditTweaksMod",

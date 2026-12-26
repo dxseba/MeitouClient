@@ -1,6 +1,6 @@
 {
   "id": "dxseba.sentientsands",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "apiVersion": 2,
   "assemblies": ["SentientSands.dll"],
   "entry": "Meitou.SentientSands.SentientSandsMod",

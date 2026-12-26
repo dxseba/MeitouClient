@@ -1,5 +1,6 @@
 {
   "id": "dxseba.mercenarie",
+  "version": "1.0.1",
   "apiVersion": 2,
   "assemblies": ["Mercenarie.dll"],
   "entry": "Meitou.Mercenarie.MercenarieMod",

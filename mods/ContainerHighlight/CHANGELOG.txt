@@ -1,0 +1,13 @@
+ContainerHighlight 1.0.1 - MeitouClient 0.51.0
+- Separate tint for known empty containers, opt in.
+
+ContainerHighlight - MeitouClient 0.37.0
+Rebuilt for MeitouClient 0.37.0 and updated the minimum client version. Updated source.zip.
+
+ContainerHighlight - MeitouClient 0.29.0
+Rebuilt for MeitouClient 0.29.0 and updated the minimum client version. Updated source.zip.
+
+Container Highlight — MeitouClient 0.28.1
+Rebuilt ContainerHighlight.dll for MeitouClient 0.28.1. Requires 0.28.1 or later. Included the C# project and build instructions in source.zip.
+
+This update was prepared with assistance from OpenAI Codex (GPT-6).

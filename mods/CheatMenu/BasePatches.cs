@@ -42,7 +42,10 @@ internal static class BasePatches
 
     static void Patch(ModContext context, string method, string? prefix = null, string? postfix = null)
     {
-        if (AccessTools.Method(typeof(ProductionSystem), method, method == "Output" ? [typeof(World), typeof(Machine)] : method == "Affordable"
+        if (AccessTools.Method(typeof(ProductionSystem), method, method == "Output"
+            ? AccessTools.Method(typeof(ProductionSystem), method, [typeof(World), typeof(Machine), typeof(BuildSite), typeof(float)]) is not null
+                ? [typeof(World), typeof(Machine), typeof(BuildSite), typeof(float)] : [typeof(World), typeof(Machine)]
+            : method == "Affordable"
             ? [typeof(World), typeof(Meitou.Simulation.Player.PlayerFaction), typeof(Meitou.Data.Gameplay.Construction.ResearchData)] : null) is not MethodInfo target)
         {
             context.LogError($"ProductionSystem.{method} not found: its cheat does nothing");

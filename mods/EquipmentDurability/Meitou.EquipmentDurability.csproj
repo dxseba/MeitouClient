@@ -5,6 +5,7 @@
     <EnableDynamicLoading>true</EnableDynamicLoading>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../Multiplayer/PortNetwork.cs" Link="Multiplayer/PortNetwork.cs" />
     <ProjectReference Include="../../src/Meitou.Game/Meitou.Game.csproj" Private="false" />
     <ProjectReference Include="../../src/Meitou.Simulation/Meitou.Simulation.csproj" Private="false" />
     <ProjectReference Include="../../src/Meitou.Core/Meitou.Core.csproj" Private="false" />

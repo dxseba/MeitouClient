@@ -1,5 +1,6 @@
 {
   "id": "dxseba.equipmentdurability",
+  "version": "1.0.1",
   "apiVersion": 2,
   "assemblies": ["EquipmentDurability.dll"],
   "entry": "Meitou.EquipmentDurability.EquipmentDurabilityMod",

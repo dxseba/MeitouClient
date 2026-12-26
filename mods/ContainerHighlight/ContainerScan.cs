@@ -22,6 +22,25 @@ sealed class ContainerScan(ContainerKinds kinds, Action<string> log)
     const long IntervalMs = 150, SummaryEveryMs = 5000;
     const int MaxKept = 48;
 
+    // Publish only the empty IDs requested by the last scan. Inventory belongs to the tick thread.
+    sealed record EmptyBoxes(HashSet<string> Ids);
+    volatile string[] _requested = [];
+    EmptyBoxes? _empty;
+    internal bool IsEmpty(string key) => _empty?.Ids.Contains(key) == true;
+
+    sealed class Contents(ContainerScan scan) : ISnapshotSource
+    {
+        public object? Publish(World world)
+        {
+            var ids = scan._requested;
+            if (ids.Length == 0) return null;
+            var found = new HashSet<string>(StringComparer.Ordinal);
+            foreach (string id in ids)
+                if (world.Fixtures.Find(id)?.Contents is { Items.Count: 0 }) found.Add(id);
+            return new EmptyBoxes(found);
+        }
+    }
+
     ModKeyAction? _key;
     long _scannedAt, _summaryAt;
 
@@ -46,6 +65,7 @@ sealed class ContainerScan(ContainerKinds kinds, Action<string> log)
     {
         // A mod may not default to Alt, so the game's Highlight key (Alt) opens the gate too; the mod's own key is unbound until the player binds it.
         _key = context.AddKeyAction("highlight", "Highlight key", _ => { });
+        context.AddSystem("contents", _ => new Contents(this), SystemAnchor.End);
         context.AddFrame(Frame);
     }
 
@@ -56,6 +76,7 @@ sealed class ContainerScan(ContainerKinds kinds, Action<string> log)
             Open = Settings.Enabled && (frame.Highlight || _key?.Held == true);
             if (!Open)
             {
+                _requested = [];
                 (Current, Markers, _scannedAt) = ([], [], 0);
                 return;
             }
@@ -65,8 +86,10 @@ sealed class ContainerScan(ContainerKinds kinds, Action<string> log)
             {
                 _scannedAt = now;
                 Current = Scan(frame.Snapshot, Centre(frame), now);
+                _requested = Settings.SeparateEmpty && Settings.Tint ? Current.Select(item => item.Key).ToArray() : [];
             }
 
+            _empty = Settings.SeparateEmpty ? frame.Snapshot.Extra<EmptyBoxes>() : null;
             Markers = Project(frame);
         }
         catch (Exception e)

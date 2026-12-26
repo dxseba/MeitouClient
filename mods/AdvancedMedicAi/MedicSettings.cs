@@ -9,6 +9,9 @@ namespace Meitou.AdvancedMedicAi;
 /// </summary>
 public sealed class MedicSettings
 {
+    [Setting("Worst wound first", Hint = "Prioritize critical vital wounds, then the least treated health fraction. Applies to all first aid and repairs.")]
+    public bool WorstFirst { get; set; } = true;
+
     [Setting("Player characters", SubGroup = "Treat")]
     public bool TreatPlayerCharacters { get; set; } = true;
 

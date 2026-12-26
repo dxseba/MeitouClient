@@ -45,11 +45,12 @@ static class ContainerOutline
         try
         {
             var colour = ContainerHighlightMod.Settings.TintRgba;
+            var empty = ContainerHighlightMod.Settings.EmptyRgba;
             var items = scan.Current;
             for (int i = 0; i < items.Count && i < MaxTinted; i++)
             {
                 var item = items[i];
-                if (!__result.Exists(o => o.Key == item.Key)) __result.Add((item.Key, item.Floor, colour));
+                if (!__result.Exists(o => o.Key == item.Key)) __result.Add((item.Key, item.Floor, scan.IsEmpty(item.Key) ? empty : colour));
             }
         }
         catch (Exception e)

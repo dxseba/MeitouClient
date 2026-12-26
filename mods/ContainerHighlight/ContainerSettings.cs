@@ -61,6 +61,14 @@ public sealed class ContainerSettings
     [Setting("Tint color", Hint = "RGB tint color for highlighted containers; JSON alpha is preserved", MaxLength = 7, VisibleWhen = nameof(Tint))]
     public string TintColour { get; set; } = "#F6C454";
 
+    [Setting("Tint empty containers separately", VisibleWhen = nameof(Tint))]
+    public bool SeparateEmpty { get; set; }
+
+    [Setting("Empty container tint", Hint = "RGB color (#RRGGBB) for containers without items", MaxLength = 7, VisibleWhen = nameof(SeparateEmpty))]
+    public string EmptyColour { get; set; } = "#778899";
+
+    internal Vector4 EmptyRgba => Colour(EmptyColour, TintAlpha) ?? TintRgba;
+
     /// <summary>
     /// <c>debug_logging</c>: a scan summary in the log at most every 5 s.
     /// </summary>

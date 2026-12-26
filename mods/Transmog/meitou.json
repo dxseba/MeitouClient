@@ -1,5 +1,6 @@
 {
   "id": "dxseba.transmog",
+  "version": "1.0.1",
   "apiVersion": 2,
   "assemblies": ["Transmog.dll"],
   "entry": "Meitou.Transmog.TransmogMod",

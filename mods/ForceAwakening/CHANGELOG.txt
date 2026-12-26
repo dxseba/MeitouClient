@@ -1,0 +1,14 @@
+ForceAwakening 1.0.1 - MeitouClient 0.51.0
+- Handle current mouse callback.
+
+ForceAwakening - MeitouClient 0.37.0
+Rebuilt for MeitouClient 0.37.0 and updated the minimum client version. Updated the mouse input hook. Updated source.zip.
+
+ForceAwakening - MeitouClient 0.29.0
+Rebuilt for MeitouClient 0.29.0 and updated the minimum client version. Open the grimoire with Ctrl+Shift+F. Updated source.zip.
+
+The Force Awakening — MeitouClient 0.28.1
+Rebuilt ForceAwakening.dll for MeitouClient 0.28.1. Requires 0.28.1 or later. Included the C# project and build instructions in source.zip.
+Updated simulation hooks for the current game API.
+
+This update was prepared with assistance from OpenAI Codex (GPT-6).

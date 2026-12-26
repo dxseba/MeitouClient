@@ -125,7 +125,8 @@ internal sealed class StockFlyingOrgans
                 ?? throw new MissingMethodException("UpdateModHits"), postfix: new HarmonyMethod(typeof(StockFlyingOrgans), nameof(AfterFrame)));
             context.Harmony.Patch(AccessTools.Method(host, "Run") ?? throw new MissingMethodException("Run"),
                 finalizer: new HarmonyMethod(typeof(StockFlyingOrgans), nameof(AfterRun)));
-            context.Harmony.Patch(AccessTools.Method(typeof(OgreMeshReader), nameof(OgreMeshReader.ReadFile), [typeof(string)])
+            context.Harmony.Patch(AccessTools.Method(typeof(OgreMeshReader), nameof(OgreMeshReader.ReadFile), [typeof(string), typeof(bool)])
+                ?? AccessTools.Method(typeof(OgreMeshReader), nameof(OgreMeshReader.ReadFile), [typeof(string)])
                 ?? throw new MissingMethodException("OgreMeshReader.ReadFile"), prefix: new HarmonyMethod(typeof(StockFlyingOrgans), nameof(ReadPrefix)));
             installed = hooks;
             context.Log("Brutality stock flying organs initialized");
