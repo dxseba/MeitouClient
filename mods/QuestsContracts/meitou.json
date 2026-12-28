@@ -1,5 +1,6 @@
 {
   "id": "dxseba.questscontracts",
+  "version": "1.0.1",
   "apiVersion": 2,
   "assemblies": ["QuestsContracts.dll"],
   "entry": "Meitou.QuestsContracts.QuestsContractsMod",

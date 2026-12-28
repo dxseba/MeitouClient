@@ -1,3 +1,6 @@
+DirectControl 1.0.1 - MeitouClient 0.55.1
+- Added Shift+Alt+G as a fallback for taking control when another mod uses G. For manual combat, enter direct control with Shift+V and press Z.
+
 MeitouClient 0.46.2 multiplayer preview. Adds per-player manual melee, server control checks, PvP targeting and short movement orders. Use Z for manual combat. Custom stances and weapon swaps remain local-only. Install matching versions on server and clients. Source included.
 
 DirectControl - Meitou 0.45.0 follow-up

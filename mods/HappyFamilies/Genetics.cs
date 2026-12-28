@@ -11,7 +11,9 @@ namespace Meitou.HappyFamilies;
 /// </summary>
 static class Genetics
 {
-    public const double PregnancyDays = 0.5, ChildhoodDays = 10;
+    internal static readonly FamilyTiming Timing = new();
+    public static double PregnancyDays => Math.Clamp(Timing.PregnancyHours, 1, 8760) / 24d;
+    public static double ChildhoodDays => Math.Clamp(Timing.ChildhoodDays, 1, 3650);
     public const double RetryMin = 0.1, RetryMax = 0.2;
     public const float PregnancyChance = 0.3f, ChildHealth = 0.3f, BellyGrowth = 200, StomachDefault = 100;
 
@@ -179,4 +181,13 @@ static class Genetics
     /// A body part's maximum at growth <paramref name="t"/>.
     /// </summary>
     public static float PartMax(float adult, float t) => adult * Lerp(ChildHealth, 1, t);
+}
+
+public sealed class FamilyTiming
+{
+    [Meitou.Modding.Setting("Pregnancy length (game hours)", Min = 1, Max = 8760, Hint = "Applies to new pregnancies. Default 12 hours.")]
+    public int PregnancyHours { get; set; } = 12;
+
+    [Meitou.Modding.Setting("Childhood length (game days)", Min = 1, Max = 3650, Hint = "Applies to newborns. Default 10 days.")]
+    public int ChildhoodDays { get; set; } = 10;
 }

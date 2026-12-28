@@ -24,7 +24,7 @@ sealed partial class Pilot
     void AddClassicKeys()
     {
         context.AddKeyAction("speed", "Cycle speed (Direct Control)", _ => WhenOn(CycleSpeed), Binding.Of(Key.X).With(KeyModifiers.Shift));
-        context.AddKeyAction("take", "Control the character under the cursor", Take, Binding.Of(Key.G));
+        context.AddKeyAction("take", "Control the character under the cursor", Take, Binding.Of(Key.G), Binding.Of(Key.G).With(KeyModifiers.Alt | KeyModifiers.Shift));
         context.AddKeyAction("first-person", "First-person view", key => CameraKey(key, View.FirstPerson), Binding.Of(Key.O).With(KeyModifiers.Shift));
         context.AddKeyAction("third-person", "Third-person action camera", key => CameraKey(key, View.Shoulder), Binding.Of(Key.U));
         context.AddKeyAction("shoulder", "Swap camera shoulder", _ => Shoulder = -Shoulder, Binding.Of(Key.N));

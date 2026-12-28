@@ -21,6 +21,15 @@ public sealed class JobTabsMod : IMod
         context.AddSettings(Settings);
         context.AddSystem("jobtabs", _ => Running = new JobTabsSystem(Settings), SystemAnchor.End);
         context.AddUi(new TabButtons());
+        // The Meitou dock scrolls the numbered buttons below long job lists.
+        IReadOnlyList<CharacterId> selected = [];
+        context.AddFrame(frame => selected = frame.Selected);
+        context.MeitouUi.AddUtilityPill("jobtab", 47, (_, canvas, area) =>
+        {
+            if (selected.Count == 0 || Running?.View(selected[0]) is not { } view) return;
+            if (canvas.Button("jobtab", area, $"Jobs {view.Active + 1}", tooltip: "Next job tab for selected characters"))
+                context.Enqueue(new SwitchTabOrder((view.Active + 1) % view.Jobs.Length) { Tick = context.Tick });
+        });
         context.Log("Job Tabs initialized");
     }
 }

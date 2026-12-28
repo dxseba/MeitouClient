@@ -115,11 +115,11 @@ sealed class JobTabsSystem(JobTabsSettings settings) : ITickSystem, IModSaveData
     {
         var views = new Dictionary<CharacterId, TabView>();
         var table = world.Characters;
-        foreach (var id in world.Player.Selection)
+        // Selection changes on the UI thread even while the simulation is paused.
+        for (int slot = 0; slot < table.HighWater; slot++)
         {
-            if (!table.TryResolveNext(id, out int slot) || table.Cold(slot) is not { IsPlayer: true } cold) continue;
-
-            views[id] = ViewOf(world, cold);
+            if (table.Next[slot].Alive && table.Cold(slot) is { IsPlayer: true } cold)
+                views[table.IdOf(slot)] = ViewOf(world, cold);
         }
 
         return views;

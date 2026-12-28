@@ -16,6 +16,7 @@ sealed class Lineage
     /// The game day it becomes an adult; NaN once it is one.
     /// </summary>
     public double ComeOfAge = double.NaN;
+    public double Duration = 10;
 
     public Dictionary<string, float> ChildSliders = new(StringComparer.Ordinal);
     public Dictionary<string, float> AdultSliders = new(StringComparer.Ordinal);
@@ -40,6 +41,7 @@ sealed class Lineage
 sealed class Pregnancy
 {
     public double Ends;
+    public double Duration = 0.5;
     public float StomachBefore;
     public ulong Father;
     public bool Said;
@@ -51,7 +53,7 @@ sealed class Pregnancy
 /// </summary>
 sealed class FamilyBook
 {
-    const int Version = 1;
+    const int Version = 2;
 
     public readonly Dictionary<ulong, Lineage> Lineages = [];
     public readonly Dictionary<ulong, Pregnancy> Pregnancies = [];
@@ -80,6 +82,7 @@ sealed class FamilyBook
             h.Add(l.Mother);
             h.Add(l.Father);
             h.Add(l.ComeOfAge);
+            h.Add(l.Duration);
             HashFloats(ref h, l.AdultSliders);
             HashFloats(ref h, l.AdultParts);
         }
@@ -89,6 +92,7 @@ sealed class FamilyBook
         {
             h.Add(id);
             h.Add(p.Ends);
+            h.Add(p.Duration);
             h.Add(p.StomachBefore);
             h.Add(p.Father);
             h.Add(p.Said);
@@ -128,6 +132,7 @@ sealed class FamilyBook
             w.Write(p.StomachBefore);
             w.Write(p.Father);
             w.Write(p.Said);
+            w.Write(p.Duration);
         }
 
         w.Write(NextTry.Count);
@@ -141,13 +146,14 @@ sealed class FamilyBook
     public void Read(Stream stream)
     {
         using var r = new BinaryReader(stream, Encoding.UTF8, leaveOpen: true);
-        if (r.ReadInt32() != Version) return;
+        int version = r.ReadInt32();
+        if (version is < 1 or > Version) return;
 
         Clear();
-        for (int n = r.ReadInt32(); n > 0; n--) Lineages[r.ReadUInt64()] = ReadLineage(r);
+        for (int n = r.ReadInt32(); n > 0; n--) Lineages[r.ReadUInt64()] = ReadLineage(r, version);
 
         for (int n = r.ReadInt32(); n > 0; n--)
-            Pregnancies[r.ReadUInt64()] = new Pregnancy { Ends = r.ReadDouble(), StomachBefore = r.ReadSingle(), Father = r.ReadUInt64(), Said = r.ReadBoolean() };
+            Pregnancies[r.ReadUInt64()] = new Pregnancy { Ends = r.ReadDouble(), StomachBefore = r.ReadSingle(), Father = r.ReadUInt64(), Said = r.ReadBoolean(), Duration = version >= 2 ? r.ReadDouble() : 0.5 };
 
         for (int n = r.ReadInt32(); n > 0; n--) NextTry[r.ReadUInt64()] = r.ReadDouble();
     }
@@ -160,18 +166,19 @@ sealed class FamilyBook
         w.Write(l.MotherName);
         w.Write(l.FatherName);
         w.Write(l.ComeOfAge);
+        w.Write(l.Duration);
         WriteFloats(w, l.ChildSliders);
         WriteFloats(w, l.AdultSliders);
         WriteFloats(w, l.AdultParts);
     }
 
-    static Lineage ReadLineage(BinaryReader r) => new()
+    static Lineage ReadLineage(BinaryReader r, int version) => new()
     {
         Mother = r.ReadUInt64(),
         Father = r.ReadUInt64(),
         MotherName = r.ReadString(),
         FatherName = r.ReadString(),
-        ComeOfAge = r.ReadDouble(),
+        ComeOfAge = r.ReadDouble(), Duration = version >= 2 ? r.ReadDouble() : 10,
         ChildSliders = ReadFloats(r),
         AdultSliders = ReadFloats(r),
         AdultParts = ReadFloats(r),

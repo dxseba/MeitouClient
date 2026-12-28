@@ -1,5 +1,6 @@
 {
   "id": "dxseba.jobtabs",
+  "version": "1.0.1",
   "apiVersion": 2,
   "assemblies": ["JobTabs.dll"],
   "entry": "Meitou.JobTabs.JobTabsMod",

@@ -18,7 +18,7 @@ sealed record FamilyView(string Name, string? Father, bool FatherGone, string? M
 /// <summary>
 /// A growing child's adult part maxima and the game day it comes of age (NaN: grown), for the part filter.
 /// </summary>
-sealed record PartPlan(FrozenDictionary<string, float> Adult, double ComeOfAge);
+sealed record PartPlan(FrozenDictionary<string, float> Adult, double ComeOfAge, double Duration);
 
 /// <summary>
 /// The families: every <see cref="Cadence"/> ticks, in the serial slow step, each living human player character grows if it is a child, else a
@@ -131,7 +131,7 @@ sealed partial class FamilySystem(ModContext context) : IModSaveData, IWorldRead
     {
         if (!_parts.TryGetValue(ask.Character, out var plan) || !plan.Adult.TryGetValue(ask.Record, out float adult)) return ask.Max;
 
-        return Genetics.PartMax(adult, Growth(world, plan.ComeOfAge));
+        return Genetics.PartMax(adult, Growth(world, plan.ComeOfAge, plan.Duration));
     }
 
     #region Helpers
@@ -141,9 +141,9 @@ sealed partial class FamilySystem(ModContext context) : IModSaveData, IWorldRead
     /// <summary>
     /// Growth 0 (newborn) to 1 (adult) of a child coming of age on <paramref name="comeOfAge"/>; 1 when NaN.
     /// </summary>
-    static float Growth(World world, double comeOfAge) => double.IsNaN(comeOfAge)
+    static float Growth(World world, double comeOfAge, double duration) => double.IsNaN(comeOfAge)
         ? 1
-        : (float)Math.Clamp(1 - (comeOfAge - Today(world)) / Genetics.ChildhoodDays, 0, 1);
+        : (float)Math.Clamp(1 - (comeOfAge - Today(world)) / duration, 0, 1);
 
     /// <summary>
     /// A living human (not an animal) with a look and a body, else null.

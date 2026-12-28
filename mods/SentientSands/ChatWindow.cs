@@ -83,6 +83,7 @@ sealed partial class ChatWindow(ModContext context, ServerBridge bridge, Sentien
         _hovered = frame.Hovered;
         bridge.Listen();
         bridge.RunReplies();
+        if (_recoverAt > 0 && _clock.ElapsedMilliseconds >= _recoverAt) Recover(frame.Tick);
         while (bridge.Incoming.TryDequeue(out string? message)) Take(message, frame.Tick);
 
         while (SentientSystem.Renamed.TryDequeue(out var renamed))
@@ -94,6 +95,11 @@ sealed partial class ChatWindow(ModContext context, ServerBridge bridge, Sentien
         Radiant(context.Interface.Paused);
     }
 
+    int _request;
+    long _recoverAt;
+    string? _recovered;
+    long _ignoreUntil;
+
     void Take(string message, long tick)
     {
         _heardMs = _clock.ElapsedMilliseconds;
@@ -102,6 +108,16 @@ sealed partial class ChatWindow(ModContext context, ServerBridge bridge, Sentien
             || message.StartsWith("CMD: REPORT:", StringComparison.Ordinal)) message = message[5..];
         if (Command(message)) return;
 
+        if (_open && ServerMessage.Sayer(message) == _npc && ServerMessage.Shown(message) is { } line)
+        {
+            _request++;
+            _recoverAt = 0;
+            if (line == _recovered && _clock.ElapsedMilliseconds < _ignoreUntil)
+            {
+                _recovered = null;
+                return;
+            }
+        }
         if (ServerMessage.Parse(message, _player) is { } command) context.Enqueue(command with { Tick = tick });
         if (ServerMessage.Shown(message) is { } shown && Concerns(message)) Add(shown);
     }
@@ -121,6 +137,7 @@ sealed partial class ChatWindow(ModContext context, ServerBridge bridge, Sentien
 
     void Add(string line)
     {
+        _shown = -1;
         _log.Add(line);
         if (_log.Count > 60) _log.RemoveAt(0);
     }
@@ -167,7 +184,19 @@ sealed partial class ChatWindow(ModContext context, ServerBridge bridge, Sentien
             return;
         }
 
-        bridge.Request("/chat", ChatBody(text), Answered);
+        int request = ++_request;
+        var target = _npc;
+        var speaker = _player;
+        bool direct = !_anyone;
+        _recoverAt = 0;
+        bridge.Request("/chat", ChatBody(text), answer =>
+        {
+            Answered(answer);
+            if (direct && request == _request && _open && !_anyone && target == _npc && speaker == _player
+                && answer is { ValueKind: System.Text.Json.JsonValueKind.Object } a
+                && a.TryGetProperty("status", out var status) && status.ToString() == "ok")
+                _recoverAt = _clock.ElapsedMilliseconds + 5000;
+        });
         _text = "";
         _refocus = true;
     }

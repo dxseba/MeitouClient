@@ -58,6 +58,7 @@ sealed partial class FamilySystem
         {
             Mother = Lasting(world, mother), Father = Lasting(world, father), MotherName = mum.Name, FatherName = dad.Name,
             ComeOfAge = Today(world) + Genetics.ChildhoodDays,
+            Duration = Genetics.ChildhoodDays,
             AdultParts = AdultParts(mum, dad, kid),
             ChildSliders = new(Genetics.ChildSlidersOf(kid.Race), StringComparer.Ordinal),
             DrawnGrowth = 0,
@@ -132,7 +133,7 @@ sealed partial class FamilySystem
     {
         if (!_book.Lineages.TryGetValue(id, out var lineage) || !lineage.Growing) return false;
 
-        float t = Growth(world, lineage.ComeOfAge);
+        float t = Growth(world, lineage.ComeOfAge, lineage.Duration);
         if (float.IsNaN(lineage.DrawnGrowth) || t - lineage.DrawnGrowth >= 0.01f || t >= 1)
         {
             lineage.DrawnGrowth = t;
@@ -163,7 +164,7 @@ sealed partial class FamilySystem
         foreach (var (id, lineage) in _book.Lineages)
         {
             int slot = SlotOf(world, id);
-            if (slot >= 0) parts[CurrentId(world, slot)] = new(lineage.AdultParts.ToFrozenDictionary(StringComparer.Ordinal), lineage.ComeOfAge);
+            if (slot >= 0) parts[CurrentId(world, slot)] = new(lineage.AdultParts.ToFrozenDictionary(StringComparer.Ordinal), lineage.ComeOfAge, lineage.Duration);
             RefreshNames(world, lineage);
         }
 

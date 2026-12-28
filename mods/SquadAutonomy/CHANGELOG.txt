@@ -1,3 +1,6 @@
+SquadAutonomy 1.1.4 - MeitouClient 0.55.1
+- Limit fallback town patrol during working hours while preserving explicitly assigned patrols.
+
 SquadAutonomy 1.1.3 - MeitouClient 0.51.0
 - Move the default AUT button away from town controls on small Meitou displays. Escape returns from a picker or closes the panel.
 

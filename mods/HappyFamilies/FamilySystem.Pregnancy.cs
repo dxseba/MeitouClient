@@ -28,13 +28,13 @@ sealed partial class FamilySystem
             return true;
         }
 
-        if (left <= Genetics.PregnancyDays / 3 && !pregnancy.Said)
+        if (left <= pregnancy.Duration / 3 && !pregnancy.Said)
         {
             Say(world, slot, "I think I'm pregnant...");
             pregnancy.Said = true;
         }
 
-        float stomach = pregnancy.StomachBefore + (float)(1 - left / Genetics.PregnancyDays) * Genetics.BellyGrowth;
+        float stomach = pregnancy.StomachBefore + (float)(1 - left / pregnancy.Duration) * Genetics.BellyGrowth;
         if (float.IsNaN(pregnancy.DrawnStomach) || MathF.Abs(stomach - pregnancy.DrawnStomach) >= 2) SetStomach(world, slot, pregnancy, stomach);
 
         return true;
@@ -127,9 +127,11 @@ sealed partial class FamilySystem
         _book.Pregnancies[id] = new Pregnancy
         {
             Ends = Today(world) + Genetics.PregnancyDays,
+            Duration = Genetics.PregnancyDays,
             StomachBefore = look.Get("Stomach", Genetics.StomachDefault),
             Father = Lasting(world, man),
         };
+        world.Post($"{world.Characters.NameOf(CurrentId(world, slot))} is pregnant. Birth expected in {Genetics.PregnancyDays * 24:0.#} game hours.");
     }
 
     /// <summary>

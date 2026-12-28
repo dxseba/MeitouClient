@@ -411,12 +411,16 @@ sealed class AutonomySystem(string modId, PopulationData population, GameDatabas
             bool off = OffWork(plan, hour);
             bool guardGate = squad.AssignedHome is { } home && HasGateDuty(plan)
                 && world.Fixtures.All.Any(f => f.IsGate && f.Building == home);
+            // Native fallback patrols must not displace a work package that never requests a patrol.
+            var duties = Wanted(plan, hour);
+            bool suppressPatrol = guardGate || duties.Count > 0 && !duties.Any(d =>
+                d.Package.Roles.Any(role => role.Any(goal => goal.Task.Type == TaskType.PatrolTown)));
             foreach (var member in squad.Members)
             {
                 if (_states.Of(world, member) is not { } self) continue;
 
                 rules[member] = new(plan.Switches, plan.Rules, plan.Labour, off, leaderInBed, relaxing, member == squad.Leader, self,
-                    guardGate);
+                    suppressPatrol);
             }
         }
 

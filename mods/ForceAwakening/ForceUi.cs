@@ -92,6 +92,12 @@ sealed class ForceUi(ForceAwakeningMod mod, ModContext context) : IUiExtension
     /// <summary>Esc cancels an armed cast; in skill mode 1-5 use the bar (the keys are taken, so they do not select squads).</summary>
     bool Key(UiKeyInput input)
     {
+        if (input.Cancel && _open && !Armed)
+        {
+            _open = false;
+            return true;
+        }
+
         if (input.Cancel && Armed)
         {
             _armed = (CharacterId.None, -1);
@@ -174,8 +180,8 @@ sealed class ForceUi(ForceAwakeningMod mod, ModContext context) : IUiExtension
         var root = new UiNode("force") { Placement = UiPlacement.Fill, Pickable = false };
         if (View() is not { } view) return root;
 
-        root.Children.Add(Bar(frame, view));
         if (_open) root.Children.Add(Grimoire(frame, view));
+        else root.Children.Add(Bar(frame, view));
         return root;
     }
 
@@ -237,9 +243,9 @@ sealed class ForceUi(ForceAwakeningMod mod, ModContext context) : IUiExtension
         lines.Add(Button("force-grim-renounce", ForceTexts.T("GRIM_RENOUNCE"), 200, Line, _renounce, "", true, false));
 
         float height = 16 + lines.Count * (Line + 2);
-        var window = new UiNode("force-grim")
+        var window = new UiNode("force-grim", height > frame.Viewport.Height - 100 ? UiNodeKind.ScrollView : UiNodeKind.Panel)
         {
-            Placement = new(width, height, Left: (frame.Viewport.Width - width) / 2, Top: 90), Style = _styles.Panel, Flow = UiFlow.Column,
+            Placement = new(width, Math.Min(height, frame.Viewport.Height - 100), Left: (frame.Viewport.Width - width) / 2, Top: 90), Style = _styles.Panel, Flow = UiFlow.Column,
             Padding = 6, Gap = 2,
         };
         window.Children.AddRange(lines);

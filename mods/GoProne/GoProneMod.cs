@@ -16,6 +16,13 @@ public sealed class GoProneMod : IMod
         context.AddSystem("prone", _ => new ProneSystem(context.Enqueue), SystemAnchor.End);
         var action = context.AddKeyAction("toggle", "Toggle prone", Pressed);
         action.After = Game.Host.Input.InputAction.ToggleSneak;
+        IReadOnlyList<CharacterId> selected = [];
+        context.AddFrame(frame => selected = frame.Selected);
+        context.MeitouUi.AddUtilityPill("prone", 46, (_, canvas, area) =>
+        {
+            if (canvas.Button("prone", area, "Prone", tooltip: "Toggle prone for selected characters") && selected.Count > 0)
+                context.Enqueue(new ToggleProneOrder(selected.ToArray()) { Tick = context.Tick });
+        });
         context.Log("Go Prone initialized");
     }
 

@@ -1,5 +1,6 @@
 {
   "id": "dxseba.directcontrol",
+  "version": "1.0.1",
   "apiVersion": 9,
   "assemblies": ["DirectControl.dll"],
   "entry": "Meitou.DirectControl.DirectControlMod",

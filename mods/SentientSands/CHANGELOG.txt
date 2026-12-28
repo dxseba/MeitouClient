@@ -1,3 +1,6 @@
+SentientSands 1.0.3 - MeitouClient 0.55.1
+- Recover missed direct NPC replies from the companion chat history and keep the latest messages visible when the log fills. The companion server is still required.
+
 SentientSands 1.0.2 - MeitouClient 0.51.0
 - Drag chat by title bar and cancel via Escape.
 - Keep Sentient Sands Rebirth installed. The chat still requires the companion server.

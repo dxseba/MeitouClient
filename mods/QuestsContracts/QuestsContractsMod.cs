@@ -41,8 +41,12 @@ public sealed class QuestsContractsMod : IMod, IModDataPhase
         ConversationPatch.Install(context);
         BountyPatch.Install(context);
         PickpocketPatch.Install(context);
-        context.AddKeyAction("ledger", "Open the Ledger", _ => LedgerWindow.Toggle(), Binding.Of(Key.K).With(KeyModifiers.Ctrl | KeyModifiers.Shift));
+        context.AddKeyAction("ledger", "Open the Ledger", _ => LedgerWindow.Toggle(), Binding.Of(Key.K).With(KeyModifiers.Ctrl | KeyModifiers.Shift), Binding.Of(Key.J).With(KeyModifiers.Alt));
         context.AddUi(new LedgerWindow(context));
+        context.MeitouUi.AddUtilityPill("ledger", 45, (_, canvas, area) =>
+        {
+            if (canvas.Button("ledger", area, "Ledger", tooltip: "Quests and contracts (default Alt+J or Ctrl+Shift+K)")) LedgerWindow.Toggle();
+        });
 
         var overlay = new LedgerOverlay(context, tables);
         overlay.Bind(context.AddKeyAction("overlay", "Ledger overlay (hold)", _ => { }, Binding.Of(Key.Y).With(KeyModifiers.Ctrl | KeyModifiers.Shift)));

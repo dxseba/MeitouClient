@@ -1,5 +1,6 @@
 {
   "id": "dxseba.goprone",
+  "version": "1.0.1",
   "apiVersion": 2,
   "assemblies": ["GoProne.dll"],
   "entry": "Meitou.GoProne.GoProneMod",

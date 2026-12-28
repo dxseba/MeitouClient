@@ -1,3 +1,6 @@
+ForceAwakening 1.0.2 - MeitouClient 0.55.1
+- Scroll the Force menu on small displays, hide the cast bar while browsing and allow Escape to close the menu.
+
 ForceAwakening 1.0.1 - MeitouClient 0.51.0
 - Handle current mouse callback.
 

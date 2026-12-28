@@ -19,7 +19,7 @@ public sealed class ExtraInventorySectionsMod : IMod
 
         var widgets = Sections.All.Select(s => (s.Section, s.CaptionWidget)).ToList();
         var original = settings.OriginalPlaces ? OriginalLayout.Read(context, widgets) : [];
-        bool replaced = settings.OriginalPlaces && ReplaceWindow(context);
+        bool replaced = settings.EnableEyes && settings.EnableHands && settings.EnableNeck && settings.OriginalPlaces && ReplaceWindow(context);
         var captions = AddSlots(context, settings, original);
 
         if (settings.Labels && !replaced)
@@ -37,6 +37,16 @@ public sealed class ExtraInventorySectionsMod : IMod
         var captions = new List<(string Section, string Caption)>();
         foreach (var section in Sections.All)
         {
+            if (!(section.Section switch
+            {
+                "eyes_eyes" => settings.EnableEyes,
+                "eyes_belts" => settings.EnableBelts,
+                "eyes_hats" => settings.EnableHats,
+                "gloves" => settings.EnableHands,
+                "neck" => settings.EnableNeck,
+                _ => true,
+            })) continue;
+
             var (x, y) = section.Fallback(settings);
             var place = original.GetValueOrDefault(section.Section);
             context.AddEquipmentSlot(new ModSlot(section.Section, section.FcsSlot, section.Width, section.Height, place?.X ?? x, place?.Y ?? y)
@@ -84,6 +94,21 @@ sealed record Sections(
 /// <summary>Where each section sits, in layout pixels from the character window's top-left corner at UI scale 1 (takes effect after a restart).</summary>
 public sealed class SectionSettings
 {
+    [Setting("Eyes slot", Hint = "Unequip before disabling. Restart to apply.")]
+    public bool EnableEyes { get; set; } = true;
+
+    [Setting("Belts slot", Hint = "Unequip before disabling. Restart to apply.")]
+    public bool EnableBelts { get; set; } = true;
+
+    [Setting("Hats slot", Hint = "Unequip before disabling. Restart to apply.")]
+    public bool EnableHats { get; set; } = true;
+
+    [Setting("Hands slot", Hint = "Unequip before disabling. Restart to apply.")]
+    public bool EnableHands { get; set; } = true;
+
+    [Setting("Neck slot", Hint = "Unequip before disabling. Restart to apply.")]
+    public bool EnableNeck { get; set; } = true;
+
     [Setting("Original's window",
         Hint = "Uses the installed original's character window layout, with its places and captions; off, or without it, the vanilla window "
             + "and the places below. Restart to apply.")]

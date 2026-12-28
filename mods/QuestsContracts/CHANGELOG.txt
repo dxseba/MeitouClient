@@ -1,0 +1,13 @@
+QuestsContracts 1.0.1 - MeitouClient 0.55.1
+- Open the Ledger with Alt+J or Ctrl+Shift+K. Plain J remains available for Rescue. The Ledger button now shows the shortcuts.
+
+QuestsContracts - MeitouClient 0.37.0
+Rebuilt for MeitouClient 0.37.0 and updated the minimum client version. Updated source.zip.
+
+QuestsContracts - MeitouClient 0.29.0
+Rebuilt for MeitouClient 0.29.0 and updated the minimum client version. Updated dialogue setup and contract completion for the new seat parameter. Open the ledger with Ctrl+Shift+K and hold Ctrl+Shift+Y for the overlay. Updated source.zip.
+
+Quests & Contracts — MeitouClient 0.28.1
+Rebuilt QuestsContracts.dll for MeitouClient 0.28.1. Requires 0.28.1 or later. Included the C# project and build instructions in source.zip.
+
+This update was prepared with assistance from OpenAI Codex (GPT-6).

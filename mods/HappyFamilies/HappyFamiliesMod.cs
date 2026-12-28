@@ -14,6 +14,7 @@ public sealed class HappyFamiliesMod : IMod
 {
     public void Initialize(ModContext context)
     {
+        context.AddSettings(Genetics.Timing);
         context.AddSystem("families", _ => new FamilySystem(context), SystemAnchor.End);
 
         var window = new FamilyWindow(context);

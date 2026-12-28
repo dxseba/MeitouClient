@@ -82,8 +82,34 @@ sealed partial class ChatWindow
     /// Asks for the thread already open with the target (with Anyone: the speaker's thread of lines to Anyone); the header says so meanwhile, as
     /// the original's does. An answer for an earlier target is dropped.
     /// </summary>
+    // If pipe delivery failed, only replay a new reply from the current direct conversation.
+    void Recover(long tick)
+    {
+        _recoverAt = 0;
+        if (!_open || _anyone || SentientSystem.Facts.Of(_npc) is not { } facts) return;
+        int request = _request;
+        var target = _npc;
+        var body = new Dictionary<string, object?> { ["npc_id"] = "h:" + facts.Key, ["anyone"] = false };
+        bridge.Request("/chat_thread", body, answer =>
+        {
+            if (!_open || _anyone || target != _npc || request != _request ||
+                answer is not { ValueKind: JsonValueKind.Object } a ||
+                !a.TryGetProperty("lines", out var lines) || lines.ValueKind != JsonValueKind.String) return;
+            string? last = lines.GetString()?.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).LastOrDefault();
+            string prefix = _npcName + ": ";
+            if (last == null || !last.StartsWith(prefix, StringComparison.Ordinal) || last.Length <= prefix.Length || _log.Contains(last)) return;
+            Thread(answer);
+            _recovered = last;
+            _ignoreUntil = _clock.ElapsedMilliseconds + 10000;
+            context.Enqueue(new ChatLine(target, last[prefix.Length..]) { Tick = tick });
+        });
+    }
+
     void FetchThread()
     {
+        _request++;
+        _recoverAt = 0;
+        _recovered = null;
         _header = context.Tr("Loading the conversation...");
         _log.Clear();
         var who = _anyone ? _player : _npc;
