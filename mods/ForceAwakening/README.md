@@ -52,8 +52,8 @@ records (holocrons, contract, masters, dialogue, the Grey One start) and particl
   force_leap to crack, deflect to faith_shield, force_heal to lay_hands, mind_trick to mark, battle_meditation to devotion_aura,
   force_choke to death_grip, force_lightning to strike, dark_rage to fury, thermal_detonator to fire, dirty_kick to dash, flamethrower to twin.
 - The DLL's effect table (438 rows: kind, `.pu` system, start, seconds) names the systems the port plays (`ARC_air_sweep_ring` ...).
-- Masters: table `jedi 5-/2-`, `sith 10-/7-`, `cacador 15-/12-`, `cinzento 20-/17-` (squad, character) at (2639, -51181), (-37504, -83004),
-  (15956, -61876), (2639, -51181); made when a player character is within 1500 and none lives, faction `51707-rebirth.mod`, at the nearest
+- Masters: table `jedi 5-/2-`, `sith 10-/7-`, `cacador 15-/12-`, `cinzento 20-/17-` (squad, character) at Meitou X/Z (-51181, 2639), (-83004, -37504),
+  (-61876, 15956), (-51181, 2639). **Observed** on 0.55.1 in The Hub, Mongrel and Squin. Spawned when a player character is within 1500 and none lives, faction `51707-rebirth.mod`, at the nearest
   town, 30 off the place.
 - Skill texts (durations 6 s, 4 s, 20 s, 3 s, 15 s, 2 minutes, 30 s, three bolts, 1.5 s) are the original's `DESC_*` lines in `translations.txt`.
 - The `.mod`'s own record names are Portuguese; the plugin shows `=id|field|en|pt|ja|ru|zh` lines of `translations.txt`. The port applies

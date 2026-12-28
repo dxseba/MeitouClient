@@ -72,6 +72,7 @@ original's shipped GPL source (`Ledger-source.zip`, read for facts only), its li
 ## Port
 
 - **Data phase:** each variable test becomes a `conditions` entry (DIALOG_ACTION, condition code 7300 + variable index, `compare by` 0/1/2).
+  **Observed** on 0.55.1 with Living Voices 0.10.4 in The Hub. Remove only converted Ledger tests from the native variable lists to avoid checking a second store. Use `ledger-context` to inspect the last conversation.
   Each signal line gets an effect of code 7290 whose value is the signal's index.
 - **Ride end talk:** `DialogueSystem.Start` with event 30 (reflection); the contract ends with `EndContract`.
 - **Chests:** a fixture's `Contents`.

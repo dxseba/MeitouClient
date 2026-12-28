@@ -81,13 +81,28 @@ internal sealed class StockProgression(GameConstants constants, BodyOptions opti
                 && method.GetParameters().Any(parameter => parameter.ParameterType == typeof(CharacterCold)));
         context.Harmony.Patch(write, postfix: new HarmonyMethod(typeof(StockProgression), nameof(CharacterWritten)));
         var population = context.Population;
-        context.AddSystem("progression", _ => new StockProgression(population.Bodies.Constants, population.BodyOptions),
+        WeakReference<StockProgression>? local = null;
+        context.AddSystem("progression", _ =>
+            {
+                var system = new StockProgression(population.Bodies.Constants, population.BodyOptions);
+                local = new(system);
+                return system;
+            },
             SystemAnchor.AfterPart(StandardParts.Combat));
         context.RegisterSnapshotExtra<CombatView>("combat-v1", new PortNetwork.ViewCodec<CombatView>());
         context.AddConsoleCommand("brutality-xp", "brutality-xp", "Selected actor and replicated torso cuts.", c =>
         {
             var view = c.Snapshot.Extra<CombatView>();
-            var row = view?.Skills.FirstOrDefault(x => c.Selected.Contains(x.Id));
+            if (c.Selected.Count == 0) return "Select a character first.";
+            // Single-player worlds skip replication. Read the same immutable XP view as the stats panel.
+            var id = c.Selected[0];
+            if (view is null)
+            {
+                if (local is null || !local.TryGetTarget(out var system)) return "Waiting for a progression snapshot.";
+                system.TryExperience(id, out float xp);
+                return $"actor={id} xp={xp} level={new BrutalityProgress(xp).Level} unrestricted={Unrestricted()}";
+            }
+            var row = view.Skills.FirstOrDefault(x => x.Id == id) ?? new Skill(id, 0);
             return $"actor={row?.Id} xp={row?.Xp} level={new BrutalityProgress(row?.Xp ?? 0).Level} cuts={view?.Cuts.Length} active={StockTorsoFragments.RemoteCount} limbs={view?.Limbs.Length} detached={StockLimbFragments.RemoteCount} heads={view?.Heads.Length} unrestricted={view?.Unlocked}";
         });
         StockProgressionUi.Install(context, hudButton);

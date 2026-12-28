@@ -39,6 +39,12 @@ public sealed class QuestsContractsMod : IMod, IModDataPhase
         context.AddDialogueEffect(DataBridge.SignalCode, Signal);
         context.AddSystem("ledger", _ => new LedgerSystem(tables, context.Population, context.RngPurpose, context.Log), SystemAnchor.End);
         ConversationPatch.Install(context);
+        context.AddConsoleCommand("ledger-context", "ledger-context", "Last dialogue context used by the Ledger.", _ =>
+        {
+            if (LedgerSystem.Running is not { } ledger) return "No active Ledger.";
+            return string.Join(" ", new[] { "ctx_town", "ctx_giver", "ctx_rep", "ctx_town_jobs", "offer", "job_state" }
+                .Select(name => $"{name}={ledger.Variable(tables.VariableIndex(name))}"));
+        });
         BountyPatch.Install(context);
         PickpocketPatch.Install(context);
         context.AddKeyAction("ledger", "Open the Ledger", _ => LedgerWindow.Toggle(), Binding.Of(Key.K).With(KeyModifiers.Ctrl | KeyModifiers.Shift), Binding.Of(Key.J).With(KeyModifiers.Alt));

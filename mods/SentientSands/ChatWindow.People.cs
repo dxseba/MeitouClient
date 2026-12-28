@@ -78,12 +78,12 @@ sealed partial class ChatWindow
 
     string SpeakerName => SentientSystem.Facts.Of(_player)?.Name ?? "";
 
-    /// <summary>
-    /// Asks for the thread already open with the target (with Anyone: the speaker's thread of lines to Anyone); the header says so meanwhile, as
-    /// the original's does. An answer for an earlier target is dropped.
-    /// </summary>
     // If pipe delivery failed, only replay a new reply from the current direct conversation.
-    void Recover(long tick)
+    static string WithoutTime(string line) =>
+        line.StartsWith("[Day ", StringComparison.Ordinal) && line.IndexOf(']') is int end && end >= 5
+            ? line[(end + 1)..].TrimStart() : line;
+
+    void Recover()
     {
         _recoverAt = 0;
         if (!_open || _anyone || SentientSystem.Facts.Of(_npc) is not { } facts) return;
@@ -95,16 +95,26 @@ sealed partial class ChatWindow
             if (!_open || _anyone || target != _npc || request != _request ||
                 answer is not { ValueKind: JsonValueKind.Object } a ||
                 !a.TryGetProperty("lines", out var lines) || lines.ValueKind != JsonValueKind.String) return;
-            string? last = lines.GetString()?.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).LastOrDefault();
+            if (!a.TryGetProperty("open", out var open) || open.ValueKind != JsonValueKind.True) return;
+            var history = lines.GetString()!.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            if (history.Length < 2 || _log.Contains(history[^1])) return;
+            string previous = WithoutTime(history[^2]);
+            string expected = SpeakerName + ": " + _pendingText;
+            if (previous != expected && previous != "(Whispered) " + expected && previous != "(Yelled) " + expected) return;
+            string last = WithoutTime(history[^1]);
             string prefix = _npcName + ": ";
-            if (last == null || !last.StartsWith(prefix, StringComparison.Ordinal) || last.Length <= prefix.Length || _log.Contains(last)) return;
+            if (!last.StartsWith(prefix, StringComparison.Ordinal) || last.Length <= prefix.Length) return;
             Thread(answer);
             _recovered = last;
             _ignoreUntil = _clock.ElapsedMilliseconds + 10000;
-            context.Enqueue(new ChatLine(target, last[prefix.Length..]) { Tick = tick });
+            context.Enqueue(new ChatLine(target, last[prefix.Length..]) { Tick = context.Tick });
         });
     }
 
+    /// <summary>
+    /// Asks for the thread already open with the target (with Anyone: the speaker's thread of lines to Anyone); the header says so meanwhile, as
+    /// the original's does. An answer for an earlier target is dropped.
+    /// </summary>
     void FetchThread()
     {
         _request++;

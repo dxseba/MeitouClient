@@ -40,6 +40,7 @@ required item. Enable SentientSandsRebirth.mod and this port. Trust both sources
 
 ## Facts
 
+- **Observed** in the companion’s `chat/chat_prompt.py` and `chat/routes.py`. Thread lines can start with `[Day …]` and mode labels. Direct reply recovery matches the latest player message before showing a missed bubble.
 - **Verified** (server `core/pipe.py`, `chat/routes.py`, `chat/offers.py`): one pipe message per connection to `\\.\pipe\SentientSands`, which
   the plugin serves; prefixes `NPC_SAY:`, `NPC_THINK:`, `PLAYER_SAY:`, `NPC_ACTION:`, `NOTIFY:`, `SET_CONFIG:`, `REPORT:`, `APPLY_TRANSLATION:`,
   else `CMD:`. A label is `Name|key`, optionally `>holder key`; actions `[ACTION: NAME: args]`, items as `name: count`. The offer command is
@@ -91,6 +92,7 @@ required item. Enable SentientSandsRebirth.mod and this port. Trust both sources
   carries (`GIVE_ITEM` / `TAKE_ITEM`); a deal tag naming goods the NPC lacks is dropped ("made an offer it can't keep"). The port sends the
   goods of an NPC's squad shop as `stock`; the first port sent none, so a shopkeeper offered only what it carried (player report: `[BARTER]`
   replies with no deal).
+- **Observed** in the companion’s `chat/chat_prompt.py` and `chat/routes.py`. Thread lines can start with `[Day …]` and mode labels. Direct reply recovery matches the latest player message before showing a missed bubble.
 - **Verified** (server `core/pipe.py`, `chat/routes.py` `answer_offer`; decompile: `{"answer": "show"}` to `/offer` on a send): the server
   drops a pipe message no pipe instance takes within 0.25 s; the `/chat` answer's `offer` says a popup is due, and `/offer` `show` sends it
   again (or `CMD: OFFER_GONE`). The original asks when the player sends a line while the popup is missing.

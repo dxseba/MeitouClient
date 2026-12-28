@@ -5,8 +5,8 @@ namespace Meitou.ForceAwakening;
 
 /// <summary>
 /// The four masters (<b>Verified</b>, the DLL's master table and its world-loop check): Jedi Master (squad <c>5-</c>, character <c>2-</c>) and Grey
-/// Master (<c>20-</c>, <c>17-</c>) at The Hub (2639, -51181), Sith Lord (<c>10-</c>, <c>7-</c>) at Mongrel (-37504, -83004), Veteran Hunter
-/// (<c>15-</c>, <c>12-</c>) at Squin (15956, -61876). When a player character comes within 1500 of a master's place and no character of that record
+/// Master (<c>20-</c>, <c>17-</c>) at The Hub, Sith Lord (<c>10-</c>, <c>7-</c>) at Mongrel, Veteran Hunter
+/// (<c>15-</c>, <c>12-</c>) at Squin. The original table stores Z before X. Meitou uses X before Z. When a player character comes within 1500 of a master's place and no character of that record
 /// lives, its squad is made there (30 off the place on each axis) for the faction <c>51707-rebirth.mod</c>, homed at the nearest town, as the
 /// original does. Spawned platoons carry this mod's tag, so a master is not made twice.
 /// </summary>
@@ -17,10 +17,10 @@ sealed partial class ForceSystem
 
     static readonly (string Key, string Squad, string Character, Vector2 At)[] Masters =
     [
-        ("jedi", "5-TheForceAwakening.mod", "2-TheForceAwakening.mod", new(2639, -51181)),
-        ("sith", "10-TheForceAwakening.mod", "7-TheForceAwakening.mod", new(-37504, -83004)),
-        ("cacador", "15-TheForceAwakening.mod", "12-TheForceAwakening.mod", new(15956, -61876)),
-        ("cinzento", "20-TheForceAwakening.mod", "17-TheForceAwakening.mod", new(2639, -51181)),
+        ("jedi", "5-TheForceAwakening.mod", "2-TheForceAwakening.mod", new(-51181, 2639)),
+        ("sith", "10-TheForceAwakening.mod", "7-TheForceAwakening.mod", new(-83004, -37504)),
+        ("cacador", "15-TheForceAwakening.mod", "12-TheForceAwakening.mod", new(-61876, 15956)),
+        ("cinzento", "20-TheForceAwakening.mod", "17-TheForceAwakening.mod", new(-51181, 2639)),
     ];
 
     void SpawnMasters(World world)

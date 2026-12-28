@@ -1,3 +1,6 @@
+SentientSands 1.0.4 - MeitouClient 0.55.1
+- Recognize day timestamps and whispered or yelled player lines when recovering a missed direct NPC reply. Check the speaker and message before showing a bubble and cancel pending recovery when chat closes. Requires the companion server.
+
 SentientSands 1.0.3 - MeitouClient 0.55.1
 - Recover missed direct NPC replies from the companion chat history and keep the latest messages visible when the log fills. The companion server is still required.
 

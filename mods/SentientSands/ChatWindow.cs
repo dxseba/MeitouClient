@@ -60,6 +60,8 @@ sealed partial class ChatWindow(ModContext context, ServerBridge bridge, Sentien
 
     void Close()
     {
+        _request++;
+        _recoverAt = 0;
         _open = false;
         _barter = false;
         Hold(false);
@@ -83,7 +85,7 @@ sealed partial class ChatWindow(ModContext context, ServerBridge bridge, Sentien
         _hovered = frame.Hovered;
         bridge.Listen();
         bridge.RunReplies();
-        if (_recoverAt > 0 && _clock.ElapsedMilliseconds >= _recoverAt) Recover(frame.Tick);
+        if (_recoverAt > 0 && _clock.ElapsedMilliseconds >= _recoverAt) Recover();
         while (bridge.Incoming.TryDequeue(out string? message)) Take(message, frame.Tick);
 
         while (SentientSystem.Renamed.TryDequeue(out var renamed))
@@ -97,6 +99,7 @@ sealed partial class ChatWindow(ModContext context, ServerBridge bridge, Sentien
 
     int _request;
     long _recoverAt;
+    string _pendingText = "";
     string? _recovered;
     long _ignoreUntil;
 
@@ -187,7 +190,9 @@ sealed partial class ChatWindow(ModContext context, ServerBridge bridge, Sentien
         int request = ++_request;
         var target = _npc;
         var speaker = _player;
-        bool direct = !_anyone;
+        bool direct = !_anyone && !_barter;
+        _pendingText = text;
+        _recovered = null;
         _recoverAt = 0;
         bridge.Request("/chat", ChatBody(text), answer =>
         {

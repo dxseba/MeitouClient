@@ -1,3 +1,6 @@
+ForceAwakening 1.0.3 - MeitouClient 0.55.1
+- Correct the X/Z spawn coordinates of the Jedi and Grey masters in The Hub, the Sith Lord in Mongrel and the Veteran Hunter in Squin. Verified all four spawns in game.
+
 ForceAwakening 1.0.2 - MeitouClient 0.55.1
 - Scroll the Force menu on small displays, hide the cast bar while browsing and allow Escape to close the menu.
 

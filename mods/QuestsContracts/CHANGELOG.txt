@@ -1,3 +1,6 @@
+QuestsContracts 1.0.2 - MeitouClient 0.55.1
+- Restore barman job choices by preventing duplicate checks of Ledger variables. Verified accepting a job and reloading it with Living Voices 0.10.4. Use ledger-context to inspect the last conversation.
+
 QuestsContracts 1.0.1 - MeitouClient 0.55.1
 - Open the Ledger with Alt+J or Ctrl+Shift+K. Plain J remains available for Rescue. The Ledger button now shows the shortcuts.
 

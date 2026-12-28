@@ -42,12 +42,17 @@ static class DataBridge
         HashSet<string> made)
     {
         var conditions = new List<FcsReference>();
+        var replaced = new Dictionary<string, List<FcsReference>>();
         foreach (var (list, compareBy) in Tests)
         {
             foreach (var r in line.GetReferences(list))
             {
                 if (!index.TryGetValue(r.TargetStringId, out int v)) continue;
 
+                // 0.55.1 also evaluates the original variable lists against its own store.
+                // Only remove tests now handled by the Ledger, leaving other mods' variables intact.
+                if (!replaced.TryGetValue(list, out var removals)) replaced[list] = removals = [];
+                removals.Add(new FcsReference(r.TargetStringId, int.MaxValue, int.MaxValue, int.MaxValue));
                 conditions.Add(new FcsReference(TestRecord(context, v, compareBy, made), r.Values.Value0, 0, 0));
             }
         }
@@ -58,6 +63,7 @@ static class DataBridge
         var edit = context.Edit(line.StringId);
         if (conditions.Count > 0)
         {
+            foreach (var (list, removals) in replaced) edit.References[list] = removals;
             edit.References["conditions"] = conditions;
             edit.Ints["score bonus"] = line.GetInt("score bonus") - conditions.Count;
         }
