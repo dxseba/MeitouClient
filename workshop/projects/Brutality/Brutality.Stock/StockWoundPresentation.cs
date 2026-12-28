@@ -136,19 +136,24 @@ internal sealed class StockWoundPresentation
         if (options.GetValue(host) is not { } graphics || blood.GetValue(graphics) is not true
             || renderer.Invoke(host, null) is not { } chars) return;
         var frame = simulation == null ? null : StockWoundRules.FrameAt(simulation, shown.ShownTick);
-        if (simulation == null && shown.CurrentSnapshot.Extra<StockProgression.CombatView>() is { Heads.Length: > 0 } remote)
+        if (simulation == null && shown.CurrentSnapshot.Extra<StockProgression.CombatView>() is { } remote)
         {
             var prior = display?.Frame;
-            if (prior != null && prior.Actors.Count == remote.Heads.Count(h => h.Attached)
-                && remote.Heads.All(h => !h.Attached || prior.Actors.GetValueOrDefault(h.Owner)?.AttachedHead == h.Cut.Shape))
+            if (prior != null && prior.Tick == remote.WoundTick &&
+                remote.Heads.All(h => !h.Attached || prior.Actors.GetValueOrDefault(h.Owner)?.AttachedHead == h.Cut.Shape)
+                && prior.Actors.Count == (remote.Wounds?.Length ?? 0))
                 frame = prior;
             else
             {
                 var actors = new Dictionary<CharacterId, StockWoundRules.View>();
+                foreach (var row in remote.Wounds ?? [])
+                    if (row.State is { Body.IsValid: true, Head.IsValid: true } wound &&
+                        wound.Scars is not { IsValid: false } && wound.Bruises is not { IsValid: false })
+                        actors[row.Owner] = wound;
                 foreach (var head in remote.Heads)
                     if (head.Attached && head.Cut.Shape.IsValid)
-                        actors[head.Owner] = StockWoundRules.EmptyView with { AttachedHead = head.Cut.Shape };
-                if (actors.Count != 0) frame = new(shown.ShownTick, actors);
+                        actors[head.Owner] = (actors.GetValueOrDefault(head.Owner) ?? StockWoundRules.EmptyView) with { AttachedHead = head.Cut.Shape };
+                if (actors.Count != 0) frame = new(remote.WoundTick, actors);
             }
         }
         var garmentFrame = simulation == null ? null : StockGarmentDamage.FrameAt(simulation, shown.ShownTick);

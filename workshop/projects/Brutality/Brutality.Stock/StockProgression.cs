@@ -48,7 +48,37 @@ internal sealed class StockProgression(GameConstants constants, BodyOptions opti
     internal bool TryExperience(CharacterId id, out float experience) => published.TryGetValue(id, out experience);
 
     internal sealed record Skill(CharacterId Id, float Xp);
-    internal sealed record CombatView(Skill[] Skills, StockTorsoRules.CutRequest[] Cuts, StockLimbRules.Request[] Limbs, StockHeadRules.RemoteHead[] Heads, bool Unlocked);
+    internal sealed record CombatView(Skill[] Skills, StockTorsoRules.CutRequest[] Cuts, StockLimbRules.Request[] Limbs, StockHeadRules.RemoteHead[] Heads, bool Unlocked,
+        RemoteWound[]? Wounds = null, long WoundTick = 0);
+    internal sealed record RemoteWound(CharacterId Owner, StockWoundRules.View State);
+
+    StockWoundRules.Frame? sentFrame;
+    RemoteWound[] sentWounds = [];
+
+    RemoteWound[] WoundsFor(World world, StockWoundRules.Frame? frame)
+    {
+        if (ReferenceEquals(frame, sentFrame)) return sentWounds;
+        // Leave room for skills and cut events in the shared 512 KiB packet.
+        var rows = new List<RemoteWound>();
+        int budget = 96 * 1024;
+        if (frame != null)
+        {
+            foreach (var pair in frame.Actors.OrderByDescending(p => world.Characters.Cold(p.Key.Slot)?.IsPlayer == true)
+                .ThenByDescending(p => p.Value.Scars?.HasAny == true).ThenBy(p => p.Key.Slot))
+            {
+                if (rows.Count >= 128 || budget < 128) break;
+                var row = new RemoteWound(pair.Key, pair.Value);
+                int bytes = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(row, woundOptions).Length + 1;
+                if (bytes > budget) continue;
+                budget -= bytes;
+                rows.Add(row);
+            }
+        }
+        sentFrame = frame;
+        return sentWounds = rows.ToArray();
+    }
+
+    static readonly System.Text.Json.JsonSerializerOptions woundOptions = new() { IncludeFields = true };
 
     object? ISnapshotSource.Publish(World world)
     {
@@ -58,7 +88,9 @@ internal sealed class StockProgression(GameConstants constants, BodyOptions opti
         var cuts = StockTorsoRules.CutOwners(world)
             .Select(id => StockTorsoRules.TryGetSaved(world, id, out var cut) ? cut : default)
             .Where(c => c.Shape.IsValid).OrderByDescending(c => c.Tick).Take(64).ToArray();
-        return new CombatView(skills, cuts, StockLimbRules.Recent(world), StockHeadRules.Recent(world), Unrestricted());
+        var frame = StockWoundRules.FrameAt(world, world.Tick + 1);
+        return new CombatView(skills, cuts, StockLimbRules.Recent(world), StockHeadRules.Recent(world), Unrestricted(),
+            WoundsFor(world, frame), frame?.Tick ?? 0);
     }
 
     internal static float Experience(ClientSession session, CharacterId id) =>
@@ -104,6 +136,13 @@ internal sealed class StockProgression(GameConstants constants, BodyOptions opti
             }
             var row = view.Skills.FirstOrDefault(x => x.Id == id) ?? new Skill(id, 0);
             return $"actor={row?.Id} xp={row?.Xp} level={new BrutalityProgress(row?.Xp ?? 0).Level} cuts={view?.Cuts.Length} active={StockTorsoFragments.RemoteCount} limbs={view?.Limbs.Length} detached={StockLimbFragments.RemoteCount} heads={view?.Heads.Length} unrestricted={view?.Unlocked}";
+        });
+        context.AddConsoleCommand("brutality-scars", "brutality-scars", "Replicated wound and scar owners.", c =>
+        {
+            var rows = c.Snapshot.Extra<CombatView>()?.Wounds;
+            if (rows is null) return "No remote wound snapshot.";
+            return $"wounded={rows.Length} scars=" + string.Join(",", rows.Where(r => r.State.Scars?.HasAny == true)
+                .Select(r => $"{r.Owner}/{r.State.Scars!.StateKey():X}"));
         });
         StockProgressionUi.Install(context, hudButton);
         context.AddDebugCommand("Brutality level (0-100)", debug =>

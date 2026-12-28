@@ -1,3 +1,10 @@
+Brutality 24.1.6 - MeitouClient 0.55.1
+- Fix missing scars, wounds and bruises on co-op clients by syncing their visual state from the server. Update the server and all clients together and restart Meitou.
+- Verified matching wound and scar data on two co-op clients with TimeLight Bounce 1.1.6 enabled. Source included in source.zip.
+
+Brutality 24.1.5 - MeitouClient 0.55.1
+- Improve compatibility with TimeLight Bounce by marking generated meshes as overlays and isolating vertex and index buffers during mesh preparation. Tested combat, saving and reloading with TimeLight Bounce 1.1.6. The reported intermittent armor distortion and crash were not reproduced. Restart Meitou after updating.
+
 Brutality 24.1.4 - MeitouClient 0.55.1
 - Fix blank brutality-xp output in single player by reading the local progression snapshot. Verified melee XP gain and save/reload persistence. No change to XP rates or save format.
 

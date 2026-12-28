@@ -503,7 +503,9 @@ internal static class StockHeadMeshes
         return bytes;
     }
 
-    static string MeshPath(long id) => FormattableString.Invariant($"{PathPrefix}{id}.mesh");
+    // These are already skinned render layers. TimeLight Bounce treats anonymous
+    // worn meshes as cloth, but leaves explicitly named overlays on their original bones.
+    static string MeshPath(long id) => FormattableString.Invariant($"{PathPrefix}overlay_{id}.mesh");
     static bool IsSynthetic(string path) => path.StartsWith(PathPrefix, StringComparison.OrdinalIgnoreCase);
     /// <summary>A generated bruise, scar or blood-run overlay mesh (the "skin bruise" surface).</summary>
     internal static bool IsBruise(string path) => IsSynthetic(path) && meshes.TryGetValue(path, out var entry) && entry.Surface == Surface.Bruise;
@@ -658,13 +660,13 @@ internal static class StockHeadMeshes
 
     static OgreMesh CopyForPreparation(OgreMesh source)
     {
-        // Stock welding changes vertex descriptors, indices, bone assignments and poses. Its replacements leave raw buffers intact.
+        // Keep the cached geometry immutable even when a mesh hook edits weights in place.
         static OgreVertexData? CopyVertices(OgreVertexData? data)
         {
             if (data is null) return null;
             var copy = new OgreVertexData { VertexCount = data.VertexCount };
             copy.Elements.AddRange(data.Elements);
-            foreach (var (index, buffer) in data.Buffers) copy.Buffers[index] = buffer;
+            foreach (var (index, buffer) in data.Buffers) copy.Buffers[index] = new OgreVertexBuffer(buffer.VertexSize, (byte[])buffer.Data.Clone());
             return copy;
         }
 
@@ -678,7 +680,7 @@ internal static class StockHeadMeshes
         {
             var copy = new OgreSubMesh
             {
-                MaterialName = submesh.MaterialName, UseSharedVertices = submesh.UseSharedVertices, Indices = submesh.Indices,
+                MaterialName = submesh.MaterialName, UseSharedVertices = submesh.UseSharedVertices, Indices = new OgreIndexBuffer(submesh.Indices.Is32Bit, (uint[])submesh.Indices.Indices.Clone()),
                 VertexData = CopyVertices(submesh.VertexData), Operation = submesh.Operation,
             };
             copy.BoneAssignments.AddRange(submesh.BoneAssignments);

@@ -1,5 +1,9 @@
 # Brutality for stock MeitouClient
 
+**Verified** in 24.1.6 on Meitou 0.55.1 with two co-op clients and TimeLight Bounce 1.1.6. Both clients received matching wound and scar data. Update the server and all clients together and restart Meitou.
+
+**Observed** with TimeLight Bounce 1.1.6 on Meitou 0.55.1. Its mesh classifier treats anonymous worn meshes as cloth and excludes overlays. Brutality labels generated layers as overlays and isolates the vertex and index arrays for each load.
+
 **Observed** on Meitou 0.29.0. Brutality now appears under Melee in the Combat column in both Meitou and Faithful. The mod retains its XP curve and Faithful description.
 
 Built against MeitouClient v0.37.0 (baff5f26b, .NET 11). Copy the whole `Brutality` folder into the configured Kenshi installationÃ¢â‚¬â„¢s `mods` folder. Enable `Brutality.mod` and trust its code in Meitou. Keep one Brutality build active per installation. The DLL loads through the stock code mod loader and uses the stock Meitou assemblies.
