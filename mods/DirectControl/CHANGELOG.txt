@@ -1,3 +1,6 @@
+DirectControl 1.0.3 - MeitouClient 0.59.2
+- Allow separate first-person camera clipping distance during falls.
+
 DirectControl 1.0.2 - MeitouClient 0.59.2
 - Expose Classic keyboard combat. Turn it off and restart for mouse attacks and guards. Shift+V toggles control. Use Shift+Alt+G if G is taken.
 

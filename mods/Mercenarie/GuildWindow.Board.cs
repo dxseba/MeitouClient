@@ -184,7 +184,7 @@ sealed partial class GuildWindow
     void SelectButtons(UiNode window, GuildView v, bool any, Design d, Styles st, Actions act)
     {
         bool negotiable = v.Level >= 2;
-        string select = _negotiating ? context.Tr("Accept contract") : _texts["board.design.select", "Select this contract"];
+        string select = Confirming ? context.Tr("Confirm contract") : _negotiating ? context.Tr("Accept contract") : _texts["board.design.select", "Select this contract"];
         window.Children.Add(Press("merc-select", d, 464, 862, negotiable ? 334 : 678, 52, select, 24, Dark, act.Accept, "", any, st, "Board77Gold"));
         if (negotiable) window.Children.Add(Press("merc-negotiate", d, 808, 862, 334, 52, context.Tr("Negotiate"), 22, Gold, act.Negotiate, "", any, st));
     }

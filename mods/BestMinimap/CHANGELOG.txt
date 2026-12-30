@@ -1,0 +1,14 @@
+BestMinimap 1.0.1 - MeitouClient 0.59.2
+- Adapt spacing between zoom and clock indicators.
+
+MeitouBestMinimap - MeitouClient 0.37.0
+Rebuilt for MeitouClient 0.37.0 and updated the minimum client version. Updated source.zip.
+
+MeitouBestMinimap - MeitouClient 0.29.0
+Rebuilt for MeitouClient 0.29.0 and updated the minimum client version. Updated source.zip.
+
+Best Minimap — MeitouClient 0.28.1
+Rebuilt BestMinimap.dll for MeitouClient 0.28.1. Requires 0.28.1 or later. Included the C# project and build instructions in source.zip.
+Updated minimap integration for the current UI methods.
+
+This update was prepared with assistance from OpenAI Codex (GPT-6).

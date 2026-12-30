@@ -1,5 +1,7 @@
 # Combat Levels (port)
 
+The host adds 17.5 levels per doubling of average full head and torso HP above 100 to both levels. Health settings change the baseline and rate or disable the bonus. The true level tooltip is optional.
+
 Port of *Combat Level* (Workshop 3845977790, CombatLevel 0.9.15 by PaiN, GPLv3), from its published source (`source/CombatLevel.cpp`,
 `cl_math.h`, `cl_defaults.h`), `CombatLevel.ini` and `README.txt`. Its box picture (`gui/fonts/CombatLevel_box.png`) is read at run time from
 the installed original (a required item); without it the framed box falls back to the game's label box.

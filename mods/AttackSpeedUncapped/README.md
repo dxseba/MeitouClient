@@ -23,7 +23,7 @@ Port of *Attack & Block Speed Uncapped* (攻速解锁, Workshop 3798599010), fro
   0; `[Hotkeys]` TogglePanel J. Cards 300 x 36 with a gap of 4, times min(w / 1920, h / 1080) held to [1, 3], from 0.4 % of the height, centred,
   skin `Kenshi_FloatingPanelThinSkin`; card texts as the DLL's in both languages. The skin has no text sub-skin in the game's
   `kenshi_skins.xml` (**Verified**: read from the file), so each caption is a label laid over its card.
-- The original warns when Desolation System is loaded (both hook the same function).
+- Use updated builds of both ports. Attack & Block Speed Uncapped sets both final caps, including counter bursts. Desolation applies its combat modifiers and reload bonuses. In multiplayer, use the same builds on the server and clients.
 - **Unknown**: not run in game.
 
 ## Port choices

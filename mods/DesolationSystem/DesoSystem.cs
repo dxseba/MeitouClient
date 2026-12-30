@@ -38,6 +38,7 @@ sealed partial class DesoSystem(DesoSettings settings, PopulationData population
 
     public void Inputs(World world, IReadOnlyList<SimCommand> commands)
     {
+        BindSpeed(world);
         _cfg = settings.Copy();
         Mastery.Scale = _cfg.EffectScale;
         foreach (var command in commands)

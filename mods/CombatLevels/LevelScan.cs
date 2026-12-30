@@ -76,10 +76,31 @@ sealed class LevelScan(LevelBoard board) : ISnapshotSource
             if (!asked && wanted is not null && (wanted.Me is null || Vector3.Distance(next[slot].Position, wanted.Centre) > wanted.Reach)) continue;
 
             bool now = wanted is null || cold.IsPlayer || id == wanted.Me || id == wanted.Shown;
-            levels[id] = new Levels(CombatMath.Level(Trained(stats)), now ? CombatMath.Level(Now(world, slot, cold, stats)) : null);
+            float health = HealthBonus(cold, CombatLevelsMod.Settings);
+            levels[id] = new Levels(CombatMath.Level(Trained(stats)) + health,
+                now ? CombatMath.Level(Now(world, slot, cold, stats)) + health : null);
         }
 
         return levels;
+    }
+
+    static float HealthBonus(CharacterCold cold, LevelSettings settings)
+    {
+        if (!settings.HealthBonus || cold.Medical is not { } body) return 0;
+        float sum = 0;
+        int count = 0;
+        foreach (var part in body.Parts)
+        {
+            if (part.Template.Type is not (BodyPartType.Head or BodyPartType.Torso)) continue;
+            float full = part.EffectiveBaseHp * part.HpMultiplier * part.BodyScale;
+            if (!float.IsFinite(full) || full <= 0) continue;
+            sum += full;
+            count++;
+        }
+
+        if (count == 0 || !float.IsFinite(sum)) return 0;
+        float ratio = sum / count / Math.Clamp(settings.HealthNormal, 10, 1000);
+        return ratio > 1 ? MathF.Log2(ratio) * Math.Clamp(settings.HealthPerDoubling, 0, 50) : 0;
     }
 
     /// <summary>

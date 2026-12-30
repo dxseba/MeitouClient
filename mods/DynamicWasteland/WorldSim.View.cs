@@ -114,13 +114,17 @@ sealed partial class WorldSim
     {
         var data = Pop(world)!.Data;
         var marks = new List<TownMark>();
+        var duplicates = data.Sites.GroupBy(s => s.Town.ShownName()).Where(g => g.Count() > 1)
+            .Select(g => g.Key).ToHashSet();
         for (int i = 0; i < data.Sites.Count && i < data.SiteFactions.Count; i++)
         {
             var site = data.Sites[i];
             if (!TownVersions.Contested(site.Town.Type) || data.FactionId(data.SiteFactions[i]) is not { } f || _state.Find(f) is null) continue;
 
             string owner = Name(world, f);
-            string tip = site.Town.ShownName() + "\n" + tr("Owner") + "\t" + owner;
+            string label = site.Town.ShownName();
+            if (duplicates.Contains(label)) label += $" [#{i}]";
+            string tip = label + "\n" + tr("Owner") + "\t" + owner;
             if (_state.Owners.ContainsKey(i)) tip += "\n" + tr("the occupation");
             if (_state.FindTown(i) is { } t)
                 tip += "\n" + tr("People") + "\t" + t.Population.ToString(CultureInfo.InvariantCulture) + "\n" + tr("Faith") + "\t" + FaithName(t.Religion);

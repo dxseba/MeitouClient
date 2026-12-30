@@ -5,6 +5,12 @@ namespace Meitou.Mercenarie;
 /// <summary>The original's options the port carries (<c>Options.ini</c> and its in-game options page).</summary>
 public sealed class GuildSettings
 {
+    [Setting("Confirm contract acceptance", Hint = "Select the same offer twice to accept it.")]
+    public bool ConfirmAccept { get; set; } = true;
+
+    [Setting("Show contract routes", Hint = "Draw active routes on the world map.")]
+    public bool ShowRoutes { get; set; } = true;
+
     [Setting("Contract rewards", Hint = "Scales Cats rewards only (the original's reward setting, 50 to 150 %); Guild XP and reputation stay.",
         Min = 50, Max = 150, Step = 5)]
     public int RewardPercent { get; set; } = 100;

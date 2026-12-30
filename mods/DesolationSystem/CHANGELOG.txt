@@ -1,0 +1,17 @@
+DesolationSystem 1.0.1 - MeitouClient 0.59.2
+- Support Attack & Block Speed Uncapped in either load order. Keep Desolation modifiers and use the other port's final speed caps. Update both ports together.
+
+DesolationSystem - MeitouClient 0.37.0 / 0.38.0 compatibility
+Use Alt+V for Phantom Pickpocket to avoid Push to Talk. Collapse the panel on short displays and fit all eight controls in two columns.
+
+DesolationSystem - MeitouClient 0.37.0
+Rebuilt for MeitouClient 0.37.0 and updated the minimum client version. Updated source.zip.
+
+DesolationSystem - MeitouClient 0.29.0
+Rebuilt for MeitouClient 0.29.0 and updated the minimum client version. Updated source.zip.
+
+Desolation System — MeitouClient 0.28.1
+Rebuilt DesolationSystem.dll for MeitouClient 0.28.1. Requires 0.28.1 or later. Included the C# project and build instructions in source.zip.
+Updated method selection for compatibility with the current game API.
+
+This update was prepared with assistance from OpenAI Codex (GPT-6).

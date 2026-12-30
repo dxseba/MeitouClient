@@ -1,3 +1,6 @@
+SlaverMod 1.1.2 - MeitouClient 0.59.2
+- Recheck trader availability and range. Charge for kits only after insertion. Support alternative restraints for incompatible slots on purchase and capture.
+
 SlaverMod 1.1.1 - MeitouClient 0.59.2
 - Treat player-owned cage releases as work releases. Respect the escape setting when the game checks distance.
 

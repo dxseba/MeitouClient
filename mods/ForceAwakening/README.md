@@ -20,7 +20,7 @@ records (holocrons, contract, masters, dialogue, the Grey One start) and particl
   a skill), every skill with its level, cost, cooldown and the auto-cast tick (ticked bar skills are used by themselves in a fight).
 - **The 21 skill kinds:** Force Push (cone: thrown back and knocked down), Force Wave (all round), Force Leap (leap onto the target; the
   landing knocks down those near), Command (a Force roll; on success the target forgets its hostility to your faction for 2 minutes; hurting it
-  breaks it), Deflect (6 s: shots that hit go back at the shooter), Force Heal (him and friends near), Mind Trick (4 s: the target forgets
+  breaks it), Deflect (6 s: shots that hit go back at the shooter), Force Heal (caster and nearby allies, preserving health above the current cap), Mind Trick (4 s: the target forgets
   why it fought), Battle Meditation (full pool: friends near get Attack and Defence for 20 s), Brainwash (30 s keeping the target in reach,
   then a roll; success brings it into the caster's squad), Force Choke (lifted, held 3 s, hurt each second), Force Lightning (three bolts
   leaping between enemies), Drain Life, Dark Rage (full Fury, 15 s: harder blows, never knocked down), Rapid Fire, Aimed Shot, Thermal

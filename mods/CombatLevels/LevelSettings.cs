@@ -30,6 +30,18 @@ public sealed class LevelSettings
         SubGroup = Where)]
     public bool StatsLine { get; set; } = true;
 
+    [Setting("Show true level tooltip", SubGroup = Where)]
+    public bool TooltipTotal { get; set; } = true;
+
+    [Setting("Health adds to level", SubGroup = "Health")]
+    public bool HealthBonus { get; set; } = true;
+
+    [Setting("Levels per health doubling", Min = 0, Max = 50, Step = 0.5f, SubGroup = "Health")]
+    public float HealthPerDoubling { get; set; } = 17.5f;
+
+    [Setting("Normal health", Min = 10, Max = 1000, SubGroup = "Health")]
+    public int HealthNormal { get; set; } = 100;
+
     /// <summary>
     /// <c>NameTags</c> ("Player"): your own characters' levels over their heads.
     /// </summary>

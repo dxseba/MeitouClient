@@ -20,6 +20,7 @@ sealed partial class GizmoWindow(ModContext context, GizmoSettings settings) : I
     /// The site the arrows are on (null: none), and the one closed with the cross.
     /// </summary>
     string? _site, _dismissed;
+    BuildingSnapshot? _materialsSite;
 
     /// <summary>
     /// Where the site stood when it was selected (Reset), and the place and yaw shown (moved by the arrows and the fields before Apply).
@@ -149,6 +150,7 @@ sealed partial class GizmoWindow(ModContext context, GizmoSettings settings) : I
             return;
         }
 
+        _materialsSite = site;
         Follow(site);
         _screen = ScreenGizmo.Of(frame, _shown);
     }

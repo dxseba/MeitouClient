@@ -38,7 +38,8 @@ sealed partial class Pilot
         var eye = head + new Vector3(0, settings.EyeDrop, 0) + flat * settings.EyeForward;
 
         // The near plane is a quarter of the distance (WorldCamera.Near, at least 0.5).
-        float distance = MathF.Max(2, 4 * settings.NearClip);
+        bool down = me.Body is { Unconscious: true } || me.Ragdoll is not null;
+        float distance = MathF.Max(2, 4 * (down ? settings.DownNearClip : settings.NearClip));
         Place(camera, eye + forward * distance, distance);
         _gameFov ??= camera.FieldOfView;
         camera.FieldOfView = Math.Clamp(settings.Fov, 50, 110) * MathF.PI / 180;

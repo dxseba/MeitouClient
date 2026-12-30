@@ -175,36 +175,60 @@ sealed class AutonomySystem(string modId, PopulationData population, GameDatabas
         var settings = SquadAutonomyMod.Settings;
         if ((!settings.AutoShop || string.IsNullOrWhiteSpace(settings.ShoppingList)) &&
             (!settings.AutoSell || string.IsNullOrWhiteSpace(settings.SellList))) return;
-        if (
-            world.Systems.OfType<Meitou.Simulation.Trading.TradeSystem>().FirstOrDefault()?.PublishTrade() is not { } trade ||
-            !world.Characters.TryResolveNext(trade.Trader, out int trader) ||
-            world.Characters.Cold(trader) is not { IsPlayer: false } seller ||
-            !world.Squads.All.Any(squad => squad.Faction != seller.Faction && squad.Autonomous && squad.AutonomyOwner == modId && squad.Members.Contains(trade.Customer))) return;
+        var trading = world.Systems.OfType<Meitou.Simulation.Trading.TradeSystem>().FirstOrDefault();
+        if (trading is null) return;
 
+        // Shared wallets must not spend the same reserve twice in one tick.
+        var seats = world.Players.Seats;
+        HashSet<int>? used = null;
+        for (int i = 0; i < seats.Count; i++)
+        {
+            var seat = seats[(int)((world.Tick / 30 + i) % seats.Count)];
+            if (seat.Away || used?.Contains(seat.Faction.Index) == true ||
+                trading.PublishTrade(world, seat) is not { } trade ||
+                !world.Characters.TryResolveNext(trade.Trader, out int trader) ||
+                world.Characters.Cold(trader) is not { IsPlayer: false } seller || seller.Faction == seat.Faction.Index) continue;
+            var party = world.Squads.All.FirstOrDefault(squad => squad.Faction == seat.Faction.Index &&
+                squad.Autonomous && squad.AutonomyOwner == modId && squad.Members.Contains(trade.Customer));
+            if (party is null || (seat.Id != 0 && !seat.Faction.Roles.MayControl(party.Id, seat.MemberKey))) continue;
+            if (ShopOrder(world, trade, party) is not { } order) continue;
+            if (seats.Count == 1) { enqueue(order); return; }
+            world.Commands.Enqueue(order with { Seat = seat.Id });
+            (used ??= []).Add(seat.Faction.Index);
+        }
+    }
+
+    SimCommand? ShopOrder(World world, Meitou.Simulation.Trading.TradeView trade, Squad party)
+    {
+        var settings = SquadAutonomyMod.Settings;
         const StringSplitOptions options = StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries;
-        var buy = settings.ShoppingList.Split(';', options);
+        var buy = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        foreach (var key in settings.ShoppingList.Split(';', options))
+            buy[key] = buy.GetValueOrDefault(key) + 1;
         if (settings.AutoSell && trade.ShopMoney > 0)
         {
             var sell = settings.SellList.Split(';', options);
             foreach (var item in trade.Goods)
             {
                 if (item.Section is not ("main" or "backpack_content") || item.Container || item.Stolen || item.UnitPrice <= 0
-                    || item.UnitPrice > trade.ShopMoney || !sell.Any(Matches) || buy.Any(Matches)) continue;
-                enqueue(new Meitou.Simulation.Trading.SellItem(item.Token, 1) { Tick = world.Tick + 1, From = trade.Customer });
-                return;
+                    || item.UnitPrice > trade.ShopMoney || !sell.Any(Matches) || buy.Keys.Any(Matches)) continue;
+                return new Meitou.Simulation.Trading.SellItem(item.Token, 1) { Tick = world.Tick + 1, From = trade.Customer };
 
                 bool Matches(string key) => item.Record == key || item.Name.Equals(key, StringComparison.OrdinalIgnoreCase);
             }
         }
-        if (!settings.AutoShop) return;
-        foreach (string wanted in buy)
+        if (!settings.AutoShop) return null;
+        int members = settings.PerMember ? Math.Max(1, party.Members.Count(id =>
+            world.Characters.TryResolveNext(id, out int slot) && world.Characters.Cold(slot) is { IsPlayer: true } member
+            && member.Medical?.Dead != true)) : 1;
+        foreach (var (wanted, copies) in buy)
         {
             var item = trade.Stock.FirstOrDefault(i => i.Record == wanted || i.Name.Equals(wanted, StringComparison.OrdinalIgnoreCase));
             if (item is null || item.UnitPrice < 0 || item.UnitPrice > trade.PlayerMoney - settings.Reserve) continue;
-            if (trade.Goods.Where(i => i.Record == item.Record).Sum(i => i.Quantity) >= settings.StockTarget) continue;
-            enqueue(new Meitou.Simulation.Trading.BuyItem(item.Token, 1) { Tick = world.Tick + 1, Into = trade.Customer });
-            return;
+            if (trade.Goods.Where(i => i.Record == item.Record).Sum(i => i.Quantity) >= (long)Math.Clamp(settings.StockTarget, 1, 100) * members * copies) continue;
+            return new Meitou.Simulation.Trading.BuyItem(item.Token, 1) { Tick = world.Tick + 1, Into = trade.Customer };
         }
+        return null;
     }
 
     #region Orders

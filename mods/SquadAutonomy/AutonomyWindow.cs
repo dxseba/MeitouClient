@@ -17,10 +17,12 @@ sealed partial class AutonomyWindow(ModContext context, PackageList packages) : 
     readonly Dictionary<int, SquadRow> _queued = [];
     AutonomySystem? _session;
     bool _paused;
+    Simulation.WorldSnapshot? _snapshot;
 
     internal void OnFrame(ModFrame frame)
     {
         _paused = frame.Paused;
+        _snapshot = frame.Snapshot;
         if (!_paused || _session != SquadAutonomyMod.Running) _queued.Clear();
         _session = SquadAutonomyMod.Running;
     }
@@ -200,7 +202,11 @@ sealed partial class AutonomyWindow(ModContext context, PackageList packages) : 
         var s = SquadAutonomyMod.Settings;
         if (c.Kind == UiEventKind.Press) _dragged = false;
         else if (c.Kind == UiEventKind.Drag && !s.LockPosition && c.Delta != System.Numerics.Vector2.Zero) Move(c);
-        else if (c.Kind == UiEventKind.Release && !_dragged) _open = !_open;
+        else if (c.Kind == UiEventKind.Release && !_dragged)
+        {
+            _open = !_open;
+            if (_open) (_requested, _pick) = (_snapshot?.Characters.FirstOrDefault(x => x.Selected && x.IsPlayer)?.SquadId, Pick.None);
+        }
     }
 
     static (float Left, float Top) ButtonPosition(UiFrameContext frame)

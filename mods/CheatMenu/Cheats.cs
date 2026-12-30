@@ -117,7 +117,7 @@ public enum Deed
 public sealed record SetToggle(Toggle Which, bool On) : SimCommand, IPausedCommand;
 
 /// <summary>Moves <paramref name="Which"/> to its next value (the last wraps to the first).</summary>
-public sealed record CycleTier(Tier Which) : SimCommand, IPausedCommand;
+public sealed record CycleTier(Tier Which, bool Reverse = false) : SimCommand, IPausedCommand;
 
 /// <summary>
 /// A one-shot cheat on <paramref name="Targets"/> (the selection, the squad or the characters near the camera, as the button names), with a number

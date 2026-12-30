@@ -1,0 +1,16 @@
+ElementalEnchantment 1.0.1 - MeitouClient 0.59.2
+- Read the Citadel boss table, skip the campaign record and retain support for older tables.
+
+ElementalEnchantment - MeitouClient 0.37.0 UI update
+Add an Enchant shortcut and avoid covering stats at small widths.
+
+ElementalEnchantment - MeitouClient 0.37.0
+Rebuilt for MeitouClient 0.37.0 and updated the minimum client version. Updated source.zip.
+
+ElementalEnchantment - MeitouClient 0.29.0
+Rebuilt for MeitouClient 0.29.0 and updated the minimum client version. Updated source.zip.
+
+Elemental Enchantment — MeitouClient 0.28.1
+Rebuilt ElementalEnchantment.dll for MeitouClient 0.28.1. Requires 0.28.1 or later. Included the C# project and build instructions in source.zip.
+
+This update was prepared with assistance from OpenAI Codex (GPT-6).

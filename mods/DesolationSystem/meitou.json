@@ -1,8 +1,8 @@
 {
   "id": "dxseba.desolationsystem",
+  "version": "1.0.1",
   "apiVersion": 2,
   "assemblies": ["DesolationSystem.dll"],
   "entry": "Meitou.DesolationSystem.DesolationSystemMod",
-  "gameVersion": ">=0.37.0",
-  "incompatible": ["dxseba.attackspeeduncapped"]
+  "gameVersion": ">=0.37.0"
 }

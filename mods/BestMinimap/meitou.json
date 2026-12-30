@@ -1,5 +1,6 @@
 {
   "id": "dxseba.bestminimap",
+  "version": "1.0.1",
   "apiVersion": 2,
   "assemblies": ["BestMinimap.dll"],
   "entry": "Meitou.BestMinimap.BestMinimapMod",

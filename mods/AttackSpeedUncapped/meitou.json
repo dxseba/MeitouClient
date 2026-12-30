@@ -1,5 +1,6 @@
 {
   "id": "dxseba.attackspeeduncapped",
+  "version": "1.0.1",
   "apiVersion": 2,
   "assemblies": ["AttackSpeedUncapped.dll"],
   "entry": "Meitou.AttackSpeedUncapped.AttackSpeedUncappedMod",

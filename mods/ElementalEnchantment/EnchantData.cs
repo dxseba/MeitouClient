@@ -42,7 +42,7 @@ static class EnchantData
         if (bosses is null)
         {
             bossSource = "plugin";
-            bosses = FromPlugin(plugin, "bosses", context.Log, pe => PluginTables.Bosses(pe, TypeOf));
+            bosses = FromPlugin(plugin, "bosses", context.Log, pe => PluginTables.Bosses(pe, TypeOf, context.Log));
         }
 
         Bosses = bosses ?? FrozenDictionary<string, (Element, Element, int)>.Empty;

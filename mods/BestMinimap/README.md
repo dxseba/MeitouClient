@@ -1,5 +1,7 @@
 # Best Minimap (port)
 
+Release 6 layout update. The zoom and clock strip measures translated text, pads each row and moves above a bottom-aligned map when needed.
+
 Port of *Best Minimap (QoL)* (Workshop 3824087152, Nexus 2242, version 5), from the original's DLL (`BestMinimap.dll`, Ghidra decompile),
 its `BestMinimap.defaults.ini`, README and `best_minimap.mo` catalogues. The original is a required Workshop item: its catalogues are read at
 runtime from its folder; nothing of it is shipped.

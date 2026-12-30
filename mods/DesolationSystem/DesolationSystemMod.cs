@@ -33,6 +33,7 @@ public sealed class DesolationSystemMod : IMod
         context.AddSystem("desolation", build => Running = new DesoSystem(Settings, context.Population, build.Find<CombatSystem>(), context.RngPurpose)
         {
             Xp = xp,
+            SpeedLog = message => context.Log(message),
             Crimes = build.Find<CrimeSystem>(),
         }, SystemAnchor.End);
 

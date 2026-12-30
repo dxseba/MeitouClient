@@ -43,7 +43,8 @@ sealed partial class GuildSystem
             if (pool.Count == 0) continue;
 
             ulong h = Roll(world, site, (int)kind);
-            board.Add(Offer(world, kind, site, pool[(int)(h % (ulong)pool.Count)].Index, h >> 16));
+            var offer = Offer(world, kind, site, pool[(int)(h % (ulong)pool.Count)].Index, h >> 16);
+            if (!Taken(offer)) board.Add(offer);
         }
 
         return board;
@@ -102,6 +103,14 @@ sealed partial class GuildSystem
         return Vector2.Distance(p, a + t * ab);
     }
 
+    // Reopening a board rerolls the same daily offers. Match routes independently of price and spawn tags.
+    bool Taken(Contract offer) =>
+        _state.Active.Any(c => c.Kind == offer.Kind && c.From == offer.From && c.To == offer.To)
+        || _state.History.Any(c => c.Day == _day && c.Kind == offer.Kind &&
+            (c.Origin is int origin && c.Destination is int destination
+                ? origin == offer.From && destination == offer.To
+                : c.FromName == offer.FromName && c.ToName == offer.ToName));
+
     void Accept(World world, AcceptOffer accept)
     {
         if (_board is not { } board || (uint)accept.Index >= (uint)board.Count) return;
@@ -113,6 +122,7 @@ sealed partial class GuildSystem
         }
 
         var c = board[accept.Index];
+        if (accept.OfferKey != Key(c) || Taken(c)) return;
         if (_negotiation is { Index: var i, Offered: > 0 } n && i == accept.Index) c = c with { Reward = n.Offered, Negotiated = n.Percent };
 
         if (c.Kind != ContractKind.Mail)
@@ -146,10 +156,11 @@ sealed partial class GuildSystem
         }
 
         var c = board[n.Index];
+        if (n.OfferKey != Key(c) || Taken(c)) return;
         int attempts = _negotiation is { Index: var i } old && i == n.Index ? old.Attempts : 0;
         if (attempts >= 2) return;
 
-        int budget = (int)(Roll(world, c.From, 16 + n.Index) % 16);
+        int budget = (int)(Roll(world, c.From, 16 + (int)c.Kind) % 16);
         int percent = Math.Clamp(n.Percent, -20, 25);
         bool agreed = percent <= budget;
         int offered = Pricing.Negotiated(c.Reward, agreed ? percent : budget);

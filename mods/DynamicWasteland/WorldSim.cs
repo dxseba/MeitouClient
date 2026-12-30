@@ -187,7 +187,14 @@ sealed partial class WorldSim(string modId, DwSettings settings, RngPurpose purp
     }
 
     /// <summary>A site's shown name.</summary>
-    static string TownName(World world, int site) => Pop(world)!.Data.Sites[site].Town.ShownName();
+    static string TownName(World world, int site)
+    {
+        var sites = Pop(world)!.Data.Sites;
+        string name = sites[site].Town.ShownName();
+        for (int i = 0; i < sites.Count; i++)
+            if (i != site && sites[i].Town.ShownName() == name) return $"{name} [#{site}]";
+        return name;
+    }
 
     /// <summary>The contested sites a faction holds now, in site order.</summary>
     static List<int> TownsOf(World world, string faction)

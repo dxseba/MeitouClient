@@ -1,5 +1,7 @@
 # Build Mode Gizmo
 
+Show site materials adds a remaining total with a delivered/required tooltip to the transform panel. On Meitou 0.59.2 town reassessment receives the site owner when placing the moved building.
+
 **Observed** on Meitou 0.29.0. Select a placed, unfinished standalone construction site. The transform panel now clears the tutorial list at 1280x720. Press Ctrl+Shift+G to reopen a dismissed panel or use Move arrows.
 
 Port of *Build Mode Gizmo* release 5 (workshop 3813761881), from its DLL (`BuildModeGizmo.dll`, Ghidra decompile), `README.txt`,

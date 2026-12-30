@@ -97,13 +97,13 @@ sealed class ForceEffects(ModContext context)
 
     public StatusEffect Meditation { get; } = context.AddStatusEffect(new StatusEffect("force.meditation", Name("SHORT_battle_meditation", "Battle Meditation"))
     {
-        Tone = StatusEffectTone.Good, Stacking = StatusEffectStacking.Refresh, MaxStacks = 100, Description = Text("DESC_battle_meditation"),
+        Tone = StatusEffectTone.Good, Stacking = StatusEffectStacking.Stack, MaxStacks = 100, Description = Text("DESC_battle_meditation"),
         Modifiers = [new(StatsEnumerated.MeleeAttack, 1), new(StatsEnumerated.MeleeDefence, 1)],
     });
 
     public StatusEffect Hunt { get; } = context.AddStatusEffect(new StatusEffect("force.hunt", Name("SPELL_526", "Smuggler's Luck"))
     {
-        Tone = StatusEffectTone.Good, Stacking = StatusEffectStacking.Refresh, MaxStacks = 100,
+        Tone = StatusEffectTone.Good, Stacking = StatusEffectStacking.Stack, MaxStacks = 100,
         Modifiers = [new(StatsEnumerated.Athletics, 1), new(StatsEnumerated.Dodge, 1)],
     });
 

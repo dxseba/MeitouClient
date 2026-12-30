@@ -1,3 +1,6 @@
+CombatLevels 1.0.1 - MeitouClient 0.59.2
+- Add configurable health-based level scaling and an optional true-level tooltip.
+
 MeitouClient 0.46.2 multiplayer preview. Synchronizes trained and effective levels from the server. Separates overhead labels from names and damage numbers. Use in trusted co-op only. Level data is shared across seats, up to 2,048 active characters. Install matching versions on server and clients. Source included.
 
 CombatLevels - Meitou 0.45.0 preview

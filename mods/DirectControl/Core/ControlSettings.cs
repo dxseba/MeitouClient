@@ -136,6 +136,9 @@ public sealed class ControlSettings
         SubGroup = "First person")]
     public float NearClip { get; set; } = 1;
 
+    [Setting("Clipping distance when down", Hint = "First-person clipping while unconscious or ragdolled. Meitou minimum is 0.5.", Min = 0.5, Max = 5, Step = 0.05, SubGroup = "First person")]
+    public float DownNearClip { get; set; } = 0.5f;
+
     [Setting("Hide your own head", Hint = "Hide your head, hair and headgear in first person.", SubGroup = "First person")]
     public bool HideHead { get; set; } = true;
 

@@ -1,5 +1,7 @@
 # SlaverMod
 
+For purchases, Alternative restraint is tried if the primary restraint cannot be equipped. The default is SHACKLES-BODY. Clear the setting to disable the fallback.
+
 **Observed** on Meitou 0.29.0. When Meitou marks a tracked player-owned slave as escaped, transfer the character to an NPC squad and retain the runaway record. Voluntary releases still use the submission rules.
 
 Port of *SlaverMod* (Cappuccino-SKT, Workshop 3828708454), from its shipped `SlaverMod.ini` (every key commented), its `lang/_template.txt`,
@@ -106,3 +108,7 @@ required item: its `SlaverMod.mod` (collar, shackle kit, the caravan squads and 
 Install the same version on the server and clients. The server validates orders against the issuing player and faction capacity. Trade windows are tracked per seat. Caravans rotate among clans with towns, visiting each clan’s first town.
 
 Verified on Meitou 0.46.2 with SlaverMod.mod. Squad 6 names 95766-rebirth.mod as leader. Spawning that record returned Slaver Caravan Boss. Its order menu needs explicit trade actions even without an item shop.
+
+The trade window checks trader availability and range again at confirmation. Characters outside the trade radius are skipped. A shackle kit is charged only if the inventory accepts it.
+
+During capture, a closed boots slot selects the alternative restraint (default SHACKLES-BODY). Replace incompatible loose shackles first. A required kit is kept if the new pair cannot be added to inventory.

@@ -19,7 +19,7 @@ public sealed class MercenarieMod : IMod
         context.AddSettings(settings);
         GuildSystem.Network(context);
         context.AddSystem("guild", build => new GuildSystem(context, settings, context.Population, build.Find<PopulationSystem>()), SystemAnchor.End);
-        context.AddUi(new GuildWindow(context));
+        context.AddUi(new GuildWindow(context, settings));
         ModUi.OverviewOverlay.Register(context, MeitouOverviewTab.Map, "guild", "Guild",
             GuildWindow.Show, "Open the Mercenarie guild window");
         context.AddKeyAction("guild", "Open the Mercenarie guild window", _ => GuildWindow.Toggle(), Binding.Of(Key.J).With(KeyModifiers.Shift));

@@ -64,6 +64,17 @@ internal sealed partial class CheatWindow(ModContext context) : IUiExtension
         registration.Contribute(UiSlots.Overlay, frame => Build(frame), order: 57);
     }
 
+    bool _shift;
+
+    internal void Recover()
+    {
+        _rebinding = false;
+        MenuKey?.Rebind(Game.Host.Input.Binding.Of(Game.Host.Input.Key.F8).With(Game.Host.Input.KeyModifiers.Alt));
+        _open = true;
+        _page = Page.Main;
+        _status = "";
+    }
+
     internal void Toggle()
     {
         _open = !_open;
@@ -74,6 +85,7 @@ internal sealed partial class CheatWindow(ModContext context) : IUiExtension
     /// <summary>Each frame: what the actions need from the screen (the selection, the camera's point, the snapshot).</summary>
     internal void Frame(ModFrame frame)
     {
+        _shift = frame.Shift;
         _snapshot = frame.Snapshot;
         _selected = [.. frame.Selected];
         _camera = frame.CameraTarget;
@@ -146,7 +158,7 @@ internal sealed partial class CheatWindow(ModContext context) : IUiExtension
         if (which == CheatMenu.Toggle.Raids && !on) Send(new CameraAt(_camera) { Tick = T });
     }
 
-    void CycleTier(Tier which) => Send(new CycleTier(which) { Tick = T });
+    void CycleTier(Tier which) => Send(new CycleTier(which, _shift) { Tick = T });
 
     /// <summary>Queues a command for the running world, stamped with the current tick.</summary>
     void Send(SimCommand command) => context.Enqueue(command);

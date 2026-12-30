@@ -94,7 +94,7 @@ Port of *Desolation System - Skills & Combat Overhaul* (xuw377, Workshop 3796024
   maximum after the perk is lost.
 - Keys: Meitou binds every F key itself (F8 takes screenshots, F6 is its own), so the panel is Shift+F8 and the scope Ctrl+F8; "9 + 0" is not
   a chord Meitou binds, so the realms key is unbound. **Verified** in the 0.24.3 log: a mod default of plain F8 is left out as Screenshot's.
-- Incompatible with the Attack & Block Speed Uncapped port (`incompatible` in `meitou.json`), as the originals warn about each other.
+- Use updated builds of both ports. Attack & Block Speed Uncapped sets both final caps, including counter bursts. Desolation applies its combat modifiers and reload bonuses. In multiplayer, use the same builds on the server and clients.
 
 ## Harmony
 

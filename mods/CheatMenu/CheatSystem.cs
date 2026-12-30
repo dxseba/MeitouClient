@@ -60,10 +60,10 @@ internal sealed partial class CheatSystem(PopulationData data, GameRules rules)
             changed |= command switch
             {
                 SetToggle set => Set(world, set),
-                CycleTier cycle => Cycle(world, cycle.Which),
+                CycleTier cycle => Cycle(world, cycle.Which, cycle.Reverse),
                 DoDeed deed => Do(world, deed),
                 CameraAt at => Camera(at.Point),
-                CycleSkillXp skill => CycleSkill(skill.Stat),
+                CycleSkillXp skill => CycleSkill(skill.Stat, skill.Reverse),
                 _ => BaseInputs(world, command) | WorldInputs(world, command),
             };
         }
@@ -78,10 +78,11 @@ internal sealed partial class CheatSystem(PopulationData data, GameRules rules)
         return true;
     }
 
-    bool Cycle(World world, Tier tier)
+    bool Cycle(World world, Tier tier, bool reverse)
     {
         int i = (int)tier;
-        _tier[i] = (_tier[i] + 1) % Tiers.Values(tier).Length;
+        int count = Tiers.Values(tier).Length;
+        _tier[i] = (_tier[i] + (reverse ? count - 1 : 1)) % count;
         rules.Apply(world, this);
         return true;
     }

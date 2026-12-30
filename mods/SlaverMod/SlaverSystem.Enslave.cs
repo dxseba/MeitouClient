@@ -50,34 +50,52 @@ sealed partial class SlaverSystem
             return;
         }
         if (_state.Pending.ContainsKey(Lasting(world, order.Target))) return;
-        if (settings.RequireShackles && !UseKit(world, o))
+        bool worn = LockSystem.WornShackles(target) is not null;
+        var carried = LockSystem.CarriedShackles(owner);
+        if (!worn && carried is not null && Simulation.Items.InventoryCommands.SectionClosedFor(target, carried.EquipmentSection, carried))
+        {
+            world.Post("Cannot enslave: replace the carried shackles with a compatible pair");
+            return;
+        }
+        var pay = settings.RequireShackles ? FindKit(world, o) : null;
+        if (settings.RequireShackles && pay is null)
         {
             world.Post("Cannot enslave: no shackle kit: buy one from a slave trader");
             return;
         }
 
+        Simulation.Items.ItemInstance? added = null;
+        if (!worn && carried is null)
+        {
+            if (!settings.GiveShackles && !settings.RequireShackles) return;
+            foreach (string record in new[] { settings.ShackleItem, settings.ShackleItemAlt }.Distinct())
+            {
+                if (string.IsNullOrWhiteSpace(record) || population.Items.Create(record) is not { Lock: not null } item
+                    || Simulation.Items.InventoryCommands.SectionClosedFor(target, item.EquipmentSection, item)) continue;
+                item.Lock.Locked = false;
+                if (owner.Inventory?.Add(item) != true) continue;
+                added = item;
+                break;
+            }
+            if (added is null)
+            {
+                world.Post("Cannot enslave: no space or no compatible shackles");
+                return;
+            }
+        }
+        if (pay is not null && !pay())
+        {
+            if (added is not null) owner.Inventory!.Remove(added);
+            return;
+        }
+
         ulong lasting = Lasting(world, order.Target);
         _state.Pending[lasting] = (Lasting(world, order.Owner), world.Tick + (long)(120 / world.TickSeconds));
-        if (LockSystem.WornShackles(target) is not null) return;   // already shackled: enslaved by the pending check
-
-        if (LockSystem.CarriedShackles(owner) is null && (settings.GiveShackles || settings.RequireShackles)) GiveShackles(owner);
-
-        world.Defer(new PutShacklesOrder([order.Owner], order.Target) { Seat = order.Seat, Tick = world.Tick + 1 });
+        if (!worn) world.Defer(new PutShacklesOrder([order.Owner], order.Target) { Seat = order.Seat, Tick = world.Tick + 1 });
     }
 
-    void GiveShackles(CharacterCold owner)
-    {
-        if (population.Items.Create(settings.ShackleItem) is not { Lock: not null } item) return;
-
-        item.Lock.Locked = false;
-        owner.Inventory?.Add(item);
-    }
-
-    /// <summary>
-    /// Uses up one shackle kit carried by the owner or a free member within the supervision range (loose shackles count and are kept for the
-    /// put-on). False when there is none.
-    /// </summary>
-    bool UseKit(World world, int owner)
+    // Resolve payment before generating shackles, consume the kit only after the pair fits.
+    Func<bool>? FindKit(World world, int owner)
     {
         var table = world.Characters;
         for (int i = 0; i < table.Next.Length; i++)
@@ -86,11 +104,11 @@ sealed partial class SlaverSystem
             if (m.Faction != table.Cold(owner)?.Faction) continue;
             if (i != owner && Distance(world, i, owner) > settings.SupervisionRange) continue;
 
-            if (LockSystem.CarriedShackles(m) is not null) return true;
-            if (inv.All().FirstOrDefault(it => it.Record == settings.ShackleKitItem) is { } kit && inv.RemoveOne(kit)) return true;
+            if (LockSystem.CarriedShackles(m) is not null) return static () => true;
+            if (inv.All().FirstOrDefault(it => it.Record == settings.ShackleKitItem) is { } kit) return () => inv.RemoveOne(kit);
         }
 
-        return false;
+        return null;
     }
 
     /// <summary>The enslavements under way: shackles on means enslaved; past the time limit they are dropped.</summary>

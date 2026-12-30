@@ -127,11 +127,14 @@ public sealed class AutonomySettings
     [Setting("Auto shopping", SubGroup = "Shopping", Hint = "Restock autonomous customers at an open shop. Uses the normal trade price and inventory checks.")]
     public bool AutoShop { get; set; }
 
-    [Setting("Shopping list", SubGroup = "Shopping", Hint = "Item names or record IDs separated by semicolons. Example: Bread; Dried Meat", MaxLength = 400)]
+    [Setting("Shopping list", SubGroup = "Shopping", Hint = "Item names or record IDs separated by semicolons. Repeat to multiply the target. Example: Bread; Bread; Dried Meat", MaxLength = 400)]
     public string ShoppingList { get; set; } = "";
 
     [Setting("Units per item", SubGroup = "Shopping", Min = 1, Max = 100)]
     public int StockTarget { get; set; } = 1;
+
+    [Setting("Stock per squad member", SubGroup = "Shopping", Hint = "Multiply the shopping target by living player squad members. Purchases go to the trading customer.")]
+    public bool PerMember { get; set; }
 
     [Setting("Keep this many cats", SubGroup = "Shopping", Min = 0, Max = 1000000)]
     public int Reserve { get; set; } = 1000;

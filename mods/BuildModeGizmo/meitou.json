@@ -1,5 +1,6 @@
 {
   "id": "dxseba.buildmodegizmo",
+  "version": "1.0.1",
   "apiVersion": 2,
   "assemblies": ["BuildModeGizmo.dll"],
   "entry": "Meitou.BuildModeGizmo.BuildModeGizmoMod",

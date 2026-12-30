@@ -77,10 +77,17 @@ sealed class MoveSystem(Action<string> log) : ITickSystem
         return walk.GroundHeight(to.X, to.Z, to.Y) + lift;
     }
 
-    static readonly Action<World, PlayerTown?, ConstructionSystem?>? ReassessTown =
-        AccessTools.TypeByName("Meitou.Simulation.Construction.TownRefit") is { } refit && AccessTools.Method(refit, "Reassess") is { } method
-            ? AccessTools.MethodDelegate<Action<World, PlayerTown?, ConstructionSystem?>>(method)
-            : null;
+    static readonly Action<World, PlayerTown?, int, ConstructionSystem?>? ReassessTown = BindReassess();
+
+    static Action<World, PlayerTown?, int, ConstructionSystem?>? BindReassess()
+    {
+        if (AccessTools.TypeByName("Meitou.Simulation.Construction.TownRefit") is not { } refit) return null;
+        if (AccessTools.Method(refit, "Reassess", [typeof(World), typeof(PlayerTown), typeof(int), typeof(ConstructionSystem)]) is { } current)
+            return current.CreateDelegate<Action<World, PlayerTown?, int, ConstructionSystem?>>();
+        if (AccessTools.Method(refit, "Reassess", [typeof(World), typeof(PlayerTown), typeof(ConstructionSystem)]) is not { } old) return null;
+        var legacy = old.CreateDelegate<Action<World, PlayerTown?, ConstructionSystem?>>();
+        return (world, town, _, kinds) => legacy(world, town, kinds);
+    }
 
     /// <summary>
     /// The player's outposts are reassessed as after a placement (the town the site is in now, then the others: the engine's
@@ -89,7 +96,7 @@ sealed class MoveSystem(Action<string> log) : ITickSystem
     static void Reassess(World world, BuildSite site)
     {
         var kinds = world.Systems.OfType<ConstructionSystem>().FirstOrDefault();
-        ReassessTown?.Invoke(world, TownLookup.PlayerTownOf(world, site), kinds);
+        ReassessTown?.Invoke(world, TownLookup.PlayerTownOf(world, site), site.Owner, kinds);
     }
 
     /// <summary>

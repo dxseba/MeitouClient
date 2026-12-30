@@ -1,3 +1,6 @@
+SquadAutonomy 1.2.2 - MeitouClient 0.59.2
+- Route automatic trades through the correct multiplayer seat with squad permissions and shared-wallet limits. Support repeated shopping entries and per-member targets. Open AUT on the selected squad.
+
 SquadAutonomy 1.2.0 - MeitouClient 0.59.2
 - Reduce idle sitting during assigned work and prevent automatic unloading of stolen gear. Add optional selling by list during NPC trade. Equipped items, stolen goods and bags are excluded.
 

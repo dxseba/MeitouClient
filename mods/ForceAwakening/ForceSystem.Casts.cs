@@ -277,7 +277,12 @@ sealed partial class ForceSystem
         _timed.RemoveAll(t => t.Kind == kind && t.Who == who && !who.IsNone);
         var timed = new Timed { Kind = kind, Who = who, By = by, End = world.Tick + Ticks(world, seconds), Power = power, NextStep = world.Tick };
         _timed.Add(timed);
-        if (Shown(kind) is { } effect && !who.IsNone) effect.Apply(world, who, double.PositiveInfinity, Math.Clamp((int)MathF.Round(power), 1, 100));
+        if (Shown(kind) is { } effect && !who.IsNone)
+        {
+            // Stack count represents spell strength. Recasting replaces the old bonus.
+            if (kind is Lasting.BattleMeditation or Lasting.Hunt) effect.Remove(world, who);
+            effect.Apply(world, who, double.PositiveInfinity, Math.Clamp((int)MathF.Round(power), 1, 100));
+        }
         return timed;
     }
 

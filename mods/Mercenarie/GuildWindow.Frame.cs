@@ -13,6 +13,7 @@ sealed partial class GuildWindow
 
     UiNode Build(UiFrameContext frame, Styles st, Actions act)
     {
+        if (!s_open || s_page != 0 || !settings.ConfirmAccept) _pendingOffer = null;
         if (!s_open) return new UiNode("merc-hidden") { Visible = false };
 
         var d = Design.For(frame.Viewport);

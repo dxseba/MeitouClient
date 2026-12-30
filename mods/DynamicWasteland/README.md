@@ -1,5 +1,7 @@
 # Dynamic Wasteland
 
+Map tooltips, events and mission labels distinguish same-name settlements by site number.
+
 Port of *Dynamic Wasteland* 1.2.0 (Workshop 3788937435): the in-game side of its geopolitical simulation, from the original's native
 `DynamicWasteland.dll` (Ghidra decompile), its `DynamicWasteland.ini`, `Heroes.ini` and strings. The original's data mod
 (`DynamicWasteland.mod`: the Rising Heroes, their squads, dialogue and starts) loads as any data mod when the original is enabled.

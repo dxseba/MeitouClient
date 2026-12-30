@@ -30,6 +30,8 @@ public sealed class CheatMenuMod : IMod
             window.Toggle();
             return "Cheat Menu toggled.";
         });
+        context.AddKeyAction("recover", "Restore cheat menu shortcut and open", _ => window.Recover(),
+            Binding.Of(Key.F8).With(KeyModifiers.Ctrl | KeyModifiers.Shift));
         context.AddUi(window);
         context.AddFrame(window.Frame);
         Patches.Install(context);

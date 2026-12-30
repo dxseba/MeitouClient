@@ -62,9 +62,11 @@ sealed partial class GizmoWindow
 
     UiNode Window(Styles s, Actions a)
     {
+        var site = settings.ShowMaterials && _materialsSite?.Id == _site ? _materialsSite : null;
+        bool materials = site is { Materials.Count: > 0 };
         var body = new UiNode("gizmo-window")
         {
-            Placement = new(Width, 214, Left: 180, Top: 120),
+            Placement = new(Width, materials ? 240 : 214, Left: 180, Top: 120),
             Style = s.Panel,
             Flow = UiFlow.Column,
             Padding = 6,
@@ -75,6 +77,17 @@ sealed partial class GizmoWindow
         title.Children.Add(Label("gizmo-name", _name, s.Text, Width - 52));
         title.Children.Add(Button("gizmo-close", "X", a.Close, "", s.Button, 26));
         body.Children.Add(title);
+        if (materials && site is not null)
+        {
+            float left = site.Materials.Sum(m => MathF.Max(0, m.Required - m.Delivered));
+            body.Children.Add(new UiNode("gizmo-materials", UiNodeKind.Label)
+            {
+                Text = $"{context.Tr("Materials remaining")}: {left:0.##}",
+                Tooltip = string.Join("\n", site.Materials.Select(m =>
+                    $"{context.Data.Find(m.Item)?.Name ?? m.Item}: {m.Delivered:0.##} / {m.Required:0.##}")),
+                Placement = new(Width - 24, Line), Style = s.Text, Pickable = true,
+            });
+        }
         body.Children.Add(FieldRow("x", "X", _x, s, a));
         body.Children.Add(FieldRow("y", "Y", _y, s, a));
         body.Children.Add(FieldRow("z", "Z", _z, s, a));

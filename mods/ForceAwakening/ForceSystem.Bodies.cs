@@ -112,7 +112,8 @@ sealed partial class ForceSystem
         {
             if (part.MaxHp <= 0) continue;
 
-            part.Flesh = MathF.Min(part.MaxHp, part.Flesh + amount);
+            // Imported saves and other mods can grant health above the current cap.
+            if (part.Flesh < part.MaxHp) part.Flesh = MathF.Min(part.MaxHp, part.Flesh + amount);
             part.Stun = MathF.Max(0, part.Stun - amount);
         }
 

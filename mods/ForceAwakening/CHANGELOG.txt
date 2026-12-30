@@ -1,3 +1,6 @@
+ForceAwakening 1.0.5 - MeitouClient 0.59.2
+- Preserve above-cap health when healing. Scale Battle Meditation and Smuggler's Luck bonuses with ability power and replace previous bonuses on recast.
+
 ForceAwakening 1.0.4 - MeitouClient 0.59.2
 - Correct the displayed Ctrl+Shift+F shortcut and keep HUD controls within smaller viewports.
 

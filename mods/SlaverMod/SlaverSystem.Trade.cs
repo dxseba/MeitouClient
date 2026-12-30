@@ -106,9 +106,21 @@ sealed partial class SlaverSystem
         return worth * MathF.Max(0.1f, 1 - settings.TradeMissingLimbPenalty * missing);
     }
 
+    bool TradeInRange(World world, TradeView view)
+    {
+        var table = world.Characters;
+        if (table.TryResolveNext(view.Player, out int buyer) && table.TryResolveNext(view.Slaver, out int trader)
+            && table.Cold(buyer) is { IsPlayer: true, Medical.Incapacitated: false }
+            && table.Cold(trader) is { IsPlayer: false, Medical.Incapacitated: false, IsImprisoned: false }
+            && Distance(world, buyer, trader) <= settings.TradeRadius) return true;
+        Trade = null;
+        world.Post("The trader is no longer available.");
+        return false;
+    }
+
     void Confirm(World world, TradeConfirm confirm)
     {
-        if (Trade is not { } view) return;
+        if (Trade is not { } view || !TradeInRange(world, view)) return;
 
         var rows = view.Rows.Where(r => confirm.Characters.Contains(r.Character)).ToList();
         if (rows.Count == 0)
@@ -119,6 +131,9 @@ sealed partial class SlaverSystem
 
         foreach (var row in rows)
         {
+            if (!world.Characters.TryResolveNext(row.Character, out int target)
+                || !world.Characters.TryResolveNext(view.Slaver, out int trader)
+                || Distance(world, target, trader) > settings.TradeRadius) continue;
             if (view.Selling) Sell(world, view, row);
             else if (!Buy(world, view, row)) break;
         }
@@ -148,11 +163,16 @@ sealed partial class SlaverSystem
         }
 
         clan.Money -= row.Price;
-        if (LockSystem.WornShackles(c) is null && population.Items.Create(settings.ShackleItem) is { Lock: not null } shackles)
+        if (c.Inventory is not null && LockSystem.WornShackles(c) is null)
         {
-            shackles.Lock.Locked = true;
-            if (Simulation.Items.InventoryCommands.TryEquip(c.Inventory!, shackles, c))
+            foreach (string record in new[] { settings.ShackleItem, settings.ShackleItemAlt }.Distinct())
+            {
+                if (string.IsNullOrWhiteSpace(record) || population.Items.Create(record) is not { Lock: not null } shackles) continue;
+                shackles.Lock.Locked = true;
+                if (!Simulation.Items.InventoryCommands.TryEquip(c.Inventory, shackles, c)) continue;
                 CharacterRefresh.Refresh(population, c, CharacterRefreshKind.Equipment);
+                break;
+            }
         }
 
         Say(world, row.Character, "BoughtSlave");
@@ -182,7 +202,7 @@ sealed partial class SlaverSystem
 
     void BuyKit(World world, BuyKitOrder _)
     {
-        if (Trade is not { } view) return;
+        if (Trade is not { } view || !TradeInRange(world, view)) return;
 
         if (!world.Characters.TryResolveNext(view.Player, out int buyer)
             || world.Characters.Cold(buyer) is not { IsPlayer: true } actor || world.Players.Of(actor.Faction) is not { } clan) return;
@@ -200,7 +220,11 @@ sealed partial class SlaverSystem
             return;
         }
 
-        inv.Add(kit);
+        if (!inv.Add(kit))
+        {
+            world.Post("No room for a shackle kit.");
+            return;
+        }
         clan.Money -= price;
         world.Post($"{world.Characters.Cold(p)!.Name} bought a shackle kit.");
         Trade = view with { Money = clan.Money };

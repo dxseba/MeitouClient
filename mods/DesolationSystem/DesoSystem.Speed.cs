@@ -19,6 +19,25 @@ sealed partial class DesoSystem : ICombatSpeedFilter
 
     internal XpService? Xp { get; init; }
 
+    internal Action<string>? SpeedLog { get; init; }
+    bool _checkedSpeed;
+    Func<World, CombatSpeedAsk, (float Rate, float Cap)>? _speed;
+
+    void BindSpeed(World world)
+    {
+        if (_checkedSpeed) return;
+        _checkedSpeed = true;
+        foreach (var filter in world.Systems.OfType<ICombatSpeedFilter>())
+        {
+            var type = filter.GetType();
+            if (type.FullName != "Meitou.AttackSpeedUncapped.SpeedCapSystem") continue;
+            _speed = type.GetMethod("BindDesolation", Type.EmptyTypes)?.Invoke(filter, null)
+                as Func<World, CombatSpeedAsk, (float, float)>;
+            SpeedLog?.Invoke(_speed is null ? "Update Attack Speed Uncapped for combined speed caps" : "Attack Speed Uncapped supplies both combat caps");
+            break;
+        }
+    }
+
     public float Rate(World world, in CombatSpeedAsk ask)
     {
         if (!world.Characters.TryResolveNext(ask.Character, out int slot) || world.Characters.Cold(slot) is not { Stats: { } stats } cold)
@@ -37,11 +56,12 @@ sealed partial class DesoSystem : ICombatSpeedFilter
 
     float Attack(World world, int slot, CharacterCold cold, CharacterStats stats, DesoSettings cfg, bool scoped, in CombatSpeedAsk ask)
     {
-        float cap = cfg.AttackCap;
+        var combined = _speed?.Invoke(world, ask);
+        float cap = combined?.Cap ?? cfg.AttackCap;
         float swim = cold.WaterState == 3 ? SwimFactor : 1;
-        float rate = ask.Rate / swim;
+        float rate = (combined?.Rate ?? ask.Rate) / swim;
         if (_view.WildSquads.Contains(cold.SquadId) && Gates.IsAnimal(cold) && cfg.AscWldBuff) rate *= 1.2f;
-        if (rate >= AtCap && cap > Raised) rate = Math.Max(rate, Recalculated(world, slot, cold, stats));
+        if (combined is null && rate >= AtCap && cap > Raised) rate = Math.Max(rate, Recalculated(world, slot, cold, stats));
 
         if (scoped) rate *= RyuSpeed(ask.Character, stats, cfg) * Momentum(stats, cfg) * Martial(cold, stats, cfg);
         if (cfg.AscMartSwift && Gates.Reached(cold, cfg, Gates.Realm.Universal)) rate *= 1.5f;
@@ -49,17 +69,19 @@ sealed partial class DesoSystem : ICombatSpeedFilter
         rate = Math.Clamp(rate, 0, cap);
         if (_view.Bursts.TryGetValue(ask.Character, out long until) && world.Tick < until) rate *= 1.5f;
 
+        if (combined is not null) rate = Math.Min(rate, cap);
         return rate > 0 && float.IsFinite(rate) ? rate * swim : ask.Rate;
     }
 
     float Block(World world, CharacterCold cold, CharacterStats stats, DesoSettings cfg, bool scoped, in CombatSpeedAsk ask)
     {
-        float rate = ask.Rate;
+        var combined = _speed?.Invoke(world, ask);
+        float rate = combined?.Rate ?? ask.Rate;
         if (scoped) rate *= Momentum(stats, cfg);
         if (cfg.AscMartSwift && Gates.Reached(cold, cfg, Gates.Realm.Universal)) rate *= 1.5f;
         rate *= SlowOf(world, ask.Character);
         float cap = cfg.AttackCap >= 9.59f ? 8 : 4;
-        rate = Math.Min(rate, Math.Max(cap, ask.Rate));
+        rate = Math.Min(rate, combined?.Cap ?? Math.Max(cap, ask.Rate));
         return rate > 0 && float.IsFinite(rate) ? rate : ask.Rate;
     }
 

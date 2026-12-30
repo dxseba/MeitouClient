@@ -32,7 +32,7 @@ sealed class StatsLine(LevelBoard board, LevelOverlay overlay, LevelSettings set
 
         var colour = overlay.ColourOf(context.Id, levels.True, mine, overlay.Mine?.True);
         string label = Capitals(context) ? "COMBAT LVL." : "Combat Lvl.";
-        var line = new UiCharacterLine(label, value, Tooltip: "True Combat Lvl. " + CombatMath.TwoDecimals(levels.True))
+        var line = new UiCharacterLine(label, value, Tooltip: settings.TooltipTotal ? "True Combat Lvl. " + CombatMath.TwoDecimals(levels.True) : null)
         {
             Style = new UiLineStyle(colour, colour),
         };

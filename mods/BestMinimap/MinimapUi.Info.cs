@@ -20,15 +20,23 @@ sealed partial class MinimapUi
         var fields = InfoFields();
         if (fields.Count == 0) return;
 
-        float width = MathF.Max(InfoMinWidth, v.Rect.Width);
+        var screen = Minimap.ScreenSize;
+        if (screen.X <= InfoPad * 2 || screen.Y <= 0) return;
+        float widest = fields.Max(text => frame.Measure(text).X);
+        float width = MathF.Min(screen.X, MathF.Max(MathF.Max(InfoMinWidth, v.Rect.Width), widest + InfoPad * 2));
         var rows = PackRows(fields, width - InfoPad * 2, frame);
-        var r = new UiRect(v.Rect.X + (v.Rect.Width - width) / 2, v.Rect.Y + v.Rect.Height + 4, width, rows.Count * InfoRow + 8);
+        float rowHeight = MathF.Max(InfoRow, MathF.Ceiling(rows.Max(text => frame.Measure(text).Y)) + 6);
+        float height = rows.Count * rowHeight + 8;
+        float x = Math.Clamp(v.Rect.X + (v.Rect.Width - width) / 2, 0, screen.X - width);
+        float y = v.Rect.Y + v.Rect.Height + 4;
+        if (y + height > screen.Y && v.Rect.Y >= height + 4) y = v.Rect.Y - height - 4;
+        var r = new UiRect(x, y, width, height);
         var strip = new UiNode("bm-info") { Style = _panel, Pickable = true, Placement = At(r) };
         for (int i = 0; i < rows.Count; i++)
         {
             strip.Children.Add(new UiNode($"bm-info{i}", UiNodeKind.Label)
             {
-                Text = rows[i], Style = _label, Pickable = false, Placement = new(width, InfoRow, Left: 0, Top: 4 + i * InfoRow),
+                Text = rows[i], Style = _label, Pickable = false, Placement = new(width - 8, rowHeight, Left: 4, Top: 7 + i * rowHeight),
             });
         }
 

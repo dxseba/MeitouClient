@@ -55,7 +55,11 @@ sealed record Contract(ContractKind Kind, int From, string FromName, int To, str
 }
 
 /// <summary>A closed contract, for the board's history.</summary>
-sealed record ClosedContract(ContractKind Kind, string FromName, string ToName, int Reward, int Xp, int Day, bool Success);
+sealed record ClosedContract(ContractKind Kind, string FromName, string ToName, int Reward, int Xp, int Day, bool Success)
+{
+    public int? Origin { get; init; }
+    public int? Destination { get; init; }
+}
 
 /// <summary>A registered Guild House: the building's instance key, its town and name.</summary>
 sealed record GuildHouse(string Building, string Town, string Name)
@@ -94,7 +98,7 @@ sealed class GuildState
     public void Close(Contract c, int day, int xp, bool success, int paid = 0)
     {
         Active.Remove(c);
-        History.Add(new ClosedContract(c.Kind, c.FromName, c.ToName, success ? paid : 0, xp, day, success));
+        History.Add(new ClosedContract(c.Kind, c.FromName, c.ToName, success ? paid : 0, xp, day, success) { Origin = c.From, Destination = c.To });
         if (History.Count > 100) History.RemoveAt(0);
     }
 

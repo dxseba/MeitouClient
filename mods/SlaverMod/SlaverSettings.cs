@@ -25,6 +25,9 @@ public sealed class SlaverSettings
     [Setting("Shackle item", Hint = "Restraint put on new slaves (item string id).")]
     public string ShackleItem { get; set; } = "SHACKLES";
 
+    [Setting("Alternative restraint", Hint = "Alternative for purchases or captures when the usual restraint slot is unavailable. Leave blank to disable.")]
+    public string ShackleItemAlt { get; set; } = "SHACKLES-BODY";
+
     [Setting("Animals can be slaves")]
     public bool AnimalSlaves { get; set; }
 

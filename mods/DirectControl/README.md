@@ -1,5 +1,7 @@
 # Direct Control
 
+The first-person camera uses a separate clipping distance while unconscious or ragdolled, subject to the 0.5 minimum of the camera.
+
 Port of *Direct Control (Re_Kenshi)* 1.5.1 (smokefoolius, workshop 3737240806, [source](https://github.com/smokefoolius/Kenshi-Direct-Control);
 GPLv3), from its DLL (`WASDCombatPlugin.dll`, Ghidra decompile), `WASDCombatPlugin.ini`, `README.txt` and Workshop description. The shared code
 in `Core/` is also compiled into the [Action RPG](../ActionRpg/README.md) port.

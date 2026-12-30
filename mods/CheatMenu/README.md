@@ -4,6 +4,7 @@ Port of *Kenshi Cheat Menu (9 Languages)* 1.11.2 (Kandro78, Workshop 3833747223)
 its `.data` tables read with a script), its README and Workshop description. The original is a required Workshop item: the port reads its
 translations from it at start. Its plugin is never loaded.
 
+- **Ctrl+Shift+F8** restores Alt+F8 and opens the menu. Plain F8 is reserved for screenshots. Hold Shift while clicking a multiplier or skill XP to step backwards.
 - **Alt+F8** (key action "Cheat menu", rebind on the Controls page or with the window's Menu key button; Esc cancels) opens a window in the game's
   skins (`Kenshi_WindowCX`, `Kenshi_Button1`). The main page holds Quick cheats, the category buttons and the menu key; each category is a page
   with a Back button. Esc closes a page, then the window.

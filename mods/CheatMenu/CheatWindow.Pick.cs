@@ -26,7 +26,7 @@ internal sealed partial class CheatWindow
             case "skill": SetSkill((StatsEnumerated)int.Parse(value, CultureInfo.InvariantCulture)); break;
             case "town": Travel(int.Parse(value, CultureInfo.InvariantCulture)); break;
             case "squad": SpawnSquad(value); break;
-            case "skillxp": Send(new CycleSkillXp((StatsEnumerated)int.Parse(value, CultureInfo.InvariantCulture)) { Tick = T }); break;
+            case "skillxp": Send(new CycleSkillXp((StatsEnumerated)int.Parse(value, CultureInfo.InvariantCulture), _shift) { Tick = T }); break;
         }
     }
 

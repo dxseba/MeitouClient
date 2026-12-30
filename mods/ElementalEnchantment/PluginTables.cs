@@ -44,18 +44,40 @@ static partial class PluginTables
     /// The boss table: CHARACTER id to main element, secondary (or none) and level. A row whose id is another type of record in the loaded data is
     /// left out: no character can have it.
     /// </summary>
-    public static FrozenDictionary<string, (Element Main, Element Second, int Level)> Bosses(PeImage pe, Func<string, FcsRecordType?> typeOf)
+    public static FrozenDictionary<string, (Element Main, Element Second, int Level)> Bosses(PeImage pe, Func<string, FcsRecordType?> typeOf, Action<string> log)
     {
-        ulong at = Single(pe, BossAccessor, "boss table");
-        int count = pe.ByteAt(at + 2);
+        var matches = pe.FindCode(BossAccessor);
+        int count;
+        ulong table;
+        if (matches.Count == 1)
+        {
+            ulong at = matches[0];
+            count = pe.ByteAt(at + 2);
+            table = pe.RipTarget(at + 14, at + 18);
+        }
+        else
+        {
+            // The Citadel release has 144 rows and no longer uses the byte-count accessor.
+            // Accept only one complete run of record pointers. BossRow validates every field below.
+            count = 144;
+            var rows = pe.FindDataPointers(p => pe.Utf8At(p, 260) is { Length: > 0 } id
+                && char.IsAsciiDigit(id[0]) && StringId().IsMatch(id)).ToHashSet();
+            var starts = rows.Where(p => !rows.Contains(p - BossRowSize)
+                && !rows.Contains(p + (ulong)(count * BossRowSize))
+                && Enumerable.Range(1, count - 1).All(i => rows.Contains(p + (ulong)(i * BossRowSize)))).ToList();
+            if (starts.Count != 1) throw new FormatException($"Citadel boss table found {starts.Count} times");
+            table = starts[0];
+        }
         if (count is 0 or > MaxBosses) throw new FormatException($"boss count {count}");
-
-        ulong table = pe.RipTarget(at + 14, at + 18);
         var map = new Dictionary<string, (Element, Element, int)>(StringComparer.Ordinal);
         for (int i = 0; i < count; i++)
         {
             var (id, boss) = BossRow(pe, table + (ulong)(i * BossRowSize));
-            if (typeOf(id) is { } type && type != FcsRecordType.Character) continue;
+            if (typeOf(id) is { } type && type != FcsRecordType.Character)
+            {
+                log($"Ignoring boss row {i}: {id} resolves to {type}, not a character.");
+                continue;
+            }
             if (!map.TryAdd(id, boss)) throw new FormatException($"boss row {i} repeats an id");
         }
 

@@ -83,3 +83,10 @@ packages) arrives with it as a required item.
 ## Shared co-op (Meitou 0.46.2)
 
 Install matching builds on the server and clients. In shared co-op the server checks squad permissions and publishes plans. Observed the same package and autonomy switch on both clients. Original package data is still required for custom jobs. Free Clans filters the panel to the local faction. Orders require squad control. Only the editing client retains a private plan preview. After reconnect, replacing a private plan resets its schedule.
+
+Shopping quantities. Each repeated entry multiplies its target. With Stock per squad member enabled, a three-person squad and Bread; Bread; Dried Meat target six breads and three meats at one unit per item. The trading customer holds the stock.
+The main AUT button opens on the squad of the selected player character. Observed on Meitou 0.59.2 with Guard gate active after quickload.
+
+Pack animals. Open trade with a human speaker, then select a nearby pack animal with a fitted backpack while the shop is open. Enable autonomy on the animal's squad for automatic purchases and sales.
+
+In multiplayer the server checks each open shop against the player's squad permissions. Auto-trade uses the server shopping list and issues at most one automatic order per faction every 30 ticks.

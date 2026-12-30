@@ -35,7 +35,18 @@ sealed class SpeedCapSystem(XpService xp) : ICombatSpeedFilter, IStateHashed
         _blockCap = settings.Block;
     }
 
-    public float Rate(World world, in CombatSpeedAsk ask)
+    bool _combined;
+
+    // Desolation binds once per world. The returned delegate reads the current tick's settings.
+    public Func<World, CombatSpeedAsk, (float Rate, float Cap)> BindDesolation()
+    {
+        _combined = true;
+        return (world, ask) => (Adjusted(world, ask), ask.Kind == CombatSpeedKind.Block ? _blockCap : _attackCap);
+    }
+
+    public float Rate(World world, in CombatSpeedAsk ask) => _combined ? ask.Rate : Adjusted(world, ask);
+
+    float Adjusted(World world, in CombatSpeedAsk ask)
     {
         float cap = ask.Kind switch
         {

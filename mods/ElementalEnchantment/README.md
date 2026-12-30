@@ -1,5 +1,7 @@
 # Elemental Enchantment (port)
 
+Observed with the Citadel Workshop release on Meitou 0.59.2. The 144-row boss table contains 143 usable entries. Row 32 resolves to a faction campaign and is skipped. The earlier table reader remains available for older originals.
+
 Port of *Elemental Enchantment* (workshop 3832978749), rebuilt from its description and its decompiled plugin (`ElementalEnchantmentTest.dll`).
 The original's data (`Elemental Enchantment.mod`: Elemental Haven's town, raids, bosses, wards, cores, recalibrators, vendors, workbench) and
 particles load when that mod is enabled beside this one.

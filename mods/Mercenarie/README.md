@@ -1,5 +1,7 @@
 # The Mercenarie
 
+Confirm contract acceptance requires a second click on the same offer within eight seconds. Show contract routes controls the active route overlay on the world map.
+
 Port of *The Mercenarie* (Workshop 3798671709, plugin `GuildEscortContracts.dll`), from the DLL (Ghidra decompile, and its data read at the
 addresses the code names), its `Options.ini`, `Localization/en.json` and `Guild Escort Contracts.mod` (a scratch FCS dump). The original is a
 required item: its `.mod` carries the clients, caravans, scientists, wanted groups, chairs and factions. Nothing of it is shipped.
@@ -157,3 +159,5 @@ required item: its `.mod` carries the clients, caravans, scientists, wanted grou
 ## Meitou 0.39.1
 
 Anchor the bench press pose to the bench and turn off terrain foot placement for its lifting clips. Display stored weapons on selected three-slot racks and use fill meshes for ore hoppers, material pallets and plate racks. Other furniture types and moving barbell parts are not covered.
+
+A board excludes an active contract of the same kind and route and any matching contract closed today. New history rows retain both settlement IDs. Legacy rows fall back to town names. The simulation rejects stale offer keys. Existing accepted contracts remain payable.

@@ -1,3 +1,6 @@
+Mercenarie 1.1.2 - MeitouClient 0.59.2
+- Confirm contracts before acceptance, reject duplicate active routes and same-day repeats, validate stale offers and add a route display option.
+
 Mercenarie 1.1.1 - MeitouClient 0.59.2
 - Allow mail delivery to a trader in the destination town when the bartender is missing. Update server and clients together.
 

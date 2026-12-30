@@ -12,7 +12,7 @@ namespace Meitou.Mercenarie;
 /// same frame. Also the replies to bartenders and Guild House clients, and the building panel's actions. Interface thread only; the world
 /// changes through queued commands.
 /// </summary>
-sealed partial class GuildWindow(ModContext context) : IUiExtension
+sealed partial class GuildWindow(ModContext context, GuildSettings settings) : IUiExtension
 {
     /// <summary>The design's colours: cream text, gold accents, bronze rules, the gold button's dark text, and dimmed text.</summary>
     static readonly Vector4 Cream = new(.88f, .85f, .79f, 1), Gold = new(.90f, .71f, .42f, 1), Bronze = new(.44f, .37f, .25f, 1),
@@ -26,6 +26,9 @@ sealed partial class GuildWindow(ModContext context) : IUiExtension
     CharacterId _bartender, _player;
     int _selected, _percent;
     bool _negotiating;
+    string? _pendingOffer;
+    long _confirmUntil;
+    bool Confirming => _pendingOffer is not null && _pendingOffer == OfferKey() && Environment.TickCount64 < _confirmUntil;
     BoardArt? _art;
     BoardTexts _texts = BoardTexts.Empty;
     readonly BoardMap _map = new();
@@ -52,7 +55,7 @@ sealed partial class GuildWindow(ModContext context) : IUiExtension
         var styles = RegisterStyles(registration);
         var actions = RegisterActions(registration);
         registration.Contribute(UiSlots.Overlay, frame => Build(frame, styles, actions), order: 61);
-        registration.AddScreenControls("overview", "MapImage", UiAnchorPlacement.Inside, c => ActiveRoutes(c, styles));
+        registration.AddScreenControls("overview", "MapImage", UiAnchorPlacement.Inside, c => settings.ShowRoutes ? ActiveRoutes(c, styles) : null);
         registration.AddDialogueReplies(Replies);
         registration.AddBuildingActions(BuildingActions);
         if (GuildNames.Load(context) is { } names) registration.AddText(names.Text);
@@ -82,7 +85,15 @@ sealed partial class GuildWindow(ModContext context) : IUiExtension
                 _negotiating = true;
                 return;
             }
-            Send(new AcceptOffer(_selected, _bartender, _player) { OfferKey = OfferKey(), Tick = context.Tick });
+            if (OfferKey() is not { } key) return;
+            if (settings.ConfirmAccept && !Confirming)
+            {
+                _pendingOffer = key;
+                _confirmUntil = Environment.TickCount64 + 8000;
+                return;
+            }
+            _pendingOffer = null;
+            Send(new AcceptOffer(_selected, _bartender, _player) { OfferKey = key, Tick = context.Tick });
             _negotiating = false;
         }),
         r.RegisterAction("cancel", a =>
@@ -93,10 +104,10 @@ sealed partial class GuildWindow(ModContext context) : IUiExtension
         }),
         r.RegisterAction("close", _ => s_open = false),
         r.RegisterAction("pick", a => Pick(int.Parse(a.Argument))),
-        r.RegisterAction("demand", a => _percent = Math.Clamp(_percent + int.Parse(a.Argument), -20, 25)),
+        r.RegisterAction("demand", a => { _pendingOffer = null; _percent = Math.Clamp(_percent + int.Parse(a.Argument), -20, 25); }),
         r.RegisterAction("propose", _ => Send(new NegotiateOffer(_selected, _percent) { OfferKey = OfferKey(), Player = _player, Bartender = _bartender, Tick = context.Tick })),
         r.RegisterAction("exchange", _ => Send(new ExchangeCats(1) { Tick = context.Tick })),
-        r.RegisterAction("negotiate", _ => _negotiating = !_negotiating),
+        r.RegisterAction("negotiate", _ => { _pendingOffer = null; _negotiating = !_negotiating; }),
         r.RegisterAction("map", _map.Input));
 
     string? OfferKey() => GuildSystem.Current?.Board is { } board && (uint)_selected < (uint)board.Count
@@ -107,7 +118,7 @@ sealed partial class GuildWindow(ModContext context) : IUiExtension
     /// <summary>Selects offer <paramref name="index"/>: its details, its route on the map, the negotiation's target.</summary>
     void Pick(int index)
     {
-        if (index != _selected) (_percent, _negotiating) = (0, false);
+        if (index != _selected) (_percent, _negotiating, _pendingOffer) = (0, false, null);
 
         _selected = index;
         _map.Reset();
@@ -127,6 +138,7 @@ sealed partial class GuildWindow(ModContext context) : IUiExtension
         Action<SimCommand> enqueue = c.Enqueue;
         if (board) yield return new UiDialogueReply(context.Tr("I am looking for a contract."), () =>
         {
+            _pendingOffer = null;
             (_bartender, _player, _selected, _percent, _negotiating) = (giver, player, 0, 0, false);
             _map.Reset();
             enqueue(new AskBoard(giver, player) { Tick = c.Tick });

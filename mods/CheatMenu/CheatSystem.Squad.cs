@@ -7,7 +7,7 @@ using Meitou.Simulation.Locks;
 namespace Meitou.CheatMenu;
 
 /// <summary>Moves one stat's own experience multiplier (XP per skill) to its next value.</summary>
-public sealed record CycleSkillXp(StatsEnumerated Stat) : SimCommand, IPausedCommand;
+public sealed record CycleSkillXp(StatsEnumerated Stat, bool Reverse = false) : SimCommand, IPausedCommand;
 
 /// <summary>
 /// The squad cheats that need more than a filter: XP per skill (the original's per-stat multipliers, the larger of it and Skill XP counting),
@@ -32,12 +32,13 @@ internal sealed partial class CheatSystem : IModSaveData, IWorldReady
 
     float SkillValue(StatsEnumerated stat) => (int)stat is > 0 and < SkillSlots ? SkillValues[_skillTier[(int)stat]] : 1;
 
-    bool CycleSkill(StatsEnumerated stat)
+    bool CycleSkill(StatsEnumerated stat, bool reverse)
     {
         int i = (int)stat;
         if (i is <= 0 or >= SkillSlots) return false;
 
-        _skillTier[i] = (_skillTier[i] + 1) % SkillValues.Length;
+        int count = SkillValues.Length;
+        _skillTier[i] = (_skillTier[i] + (reverse ? count - 1 : 1)) % count;
         return true;
     }
 

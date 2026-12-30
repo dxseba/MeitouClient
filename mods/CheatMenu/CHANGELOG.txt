@@ -1,3 +1,6 @@
+CheatMenu 1.0.4 - MeitouClient 0.59.2
+- Restore the menu shortcut with Ctrl+Shift+F8 and correct reversed rule multipliers.
+
 CheatMenu 1.0.2 - MeitouClient 0.59.2
 - Keep the skill level input and +/- controls visible while scrolling. Restore race and gender editing through the character menu. Add the cheat-menu console shortcut.
 
