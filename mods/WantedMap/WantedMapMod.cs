@@ -27,7 +27,7 @@ public sealed class WantedMapMod : IMod
         var towns = new TownPlaces(context.Population);
         context.RegisterSnapshotExtra<WantedSystem.PosterMap>("posters-v1", new PortNetwork.ViewCodec<WantedSystem.PosterMap>());
         context.AddSystem("wanted", _ => Running = new WantedSystem(posters, towns, Settings, context.Log), SystemAnchor.End);
-        context.AddUi(new WantedMarkers(new PosterBadge(files), context.Tr));
+        context.AddUi(new WantedMarkers(new PosterBadge(files), context.Tr, context.Log));
         context.Log($"Wanted Map initialized: {posters.Count} posters matched");
         if (Settings.Debug) LogTable(context, posters);
     }
@@ -152,7 +152,7 @@ public sealed class WantedSettings
 /// <summary>
 /// The map markers, filtered to the posters the selected characters carry.
 /// </summary>
-sealed class WantedMarkers(PosterBadge badge, Func<string, string> tr) : IUiExtension
+sealed class WantedMarkers(PosterBadge badge, Func<string, string> tr, Action<string> log) : IUiExtension
 {
     static readonly Vector4 Red = new(.90f, .20f, .15f, 1), Orange = new(.95f, .55f, .15f, 1), Yellow = new(.95f, .85f, .20f, 1),
         Blue = new(.30f, .55f, .95f, 1), Grey = new(.60f, .60f, .60f, 1);
@@ -161,6 +161,7 @@ sealed class WantedMarkers(PosterBadge badge, Func<string, string> tr) : IUiExte
     /// The last non-empty selection (host thread).
     /// </summary>
     static HashSet<CharacterId> s_lastSelected = [];
+    string? _lastSummary;
 
     public string Id => "dxseba.wantedmap.ui";
 
@@ -195,8 +196,14 @@ sealed class WantedMarkers(PosterBadge badge, Func<string, string> tr) : IUiExte
         else selected = s_lastSelected;
 
         var shown = markers.Where(m => settings.AllCharacters || selected.Contains(m.Carrier))
-            .DistinctBy(m => m.Target, StringComparer.Ordinal)
+            .DistinctBy(m => (m.Name, m.At, m.State))
             .ToList();
+        if (settings.Debug)
+        {
+            string summary = $"Map: {markers.Count} markers, {shown.Count} shown, carriers {string.Join(",", markers.Select(m => m.Carrier).Distinct())}, selected {string.Join(",", selected)}";
+            if (_lastSummary != summary) log(summary);
+            _lastSummary = summary;
+        }
         Shown = [.. shown.Select(Exported)];
         return shown.Select(m => Marker(m, settings.ShowLabels)).ToList();
     }
@@ -230,7 +237,7 @@ sealed class WantedMarkers(PosterBadge badge, Func<string, string> tr) : IUiExte
 
         string label = word.Length > 0 ? $"{m.Name} ({word})" : m.Name;
         string tooltip = word.Length > 0 ? $"{tr("Wanted")}\t{m.Name}\n{tr("State")}\t{word}" : $"{tr("Wanted")}\t{m.Name}";
-        return new(m.At, group, colour, labels ? label : null, tooltip);
+        return new(m.At, group, colour, labels ? label : null, tooltip, Scale: 1.5f);
     }
 
     /// <summary>

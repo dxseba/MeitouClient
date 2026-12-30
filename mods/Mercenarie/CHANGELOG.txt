@@ -1,3 +1,6 @@
+Mercenarie 1.1.1 - MeitouClient 0.59.2
+- Allow mail delivery to a trader in the destination town when the bartender is missing. Update server and clients together.
+
 Mercenarie 1.1.0 - MeitouClient 0.59.2
 - Share the contract board, active jobs and routes in co-op. Synchronize acceptance, negotiation, reporting and cancellation. Check offers on the server. Update server and clients together.
 

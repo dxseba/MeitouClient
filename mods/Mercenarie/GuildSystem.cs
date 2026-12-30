@@ -209,14 +209,16 @@ sealed partial class GuildSystem(ModContext context, GuildSettings settings, Pop
     IReadOnlySet<int> BarSquads(World world) => world.Squads.All.Where(s => IsBarTemplate(s.TemplateId)).Select(s => s.Id).ToHashSet();
 
     /// <summary>A bartender, or the client waiting in a Guild House, with its town site.</summary>
-    (int Site, CharacterCold Cold, Vector3 At)? Giver(World world, CharacterId id)
+    (int Site, CharacterCold Cold, Vector3 At)? Giver(World world, CharacterId id, bool mail = false)
     {
         var table = world.Characters;
         if (!table.TryResolveNext(id, out int s) || table.Cold(s) is not { IsPlayer: false } c) return null;
-        if (!IsBartender(world, c) && !IsHouseClient(world, c)) return null;
-
         var at = table.Next[s].Position;
         int site = population.TownAt(at);
+        // Occupied towns can lose the bar. Only a destination trader may receive mail.
+        if (!IsBartender(world, c) && !IsHouseClient(world, c) &&
+            !(mail && _state.Active.Any(a => a.Kind == ContractKind.Mail && a.To == site) &&
+              world.Systems.OfType<Simulation.Dialogue.DialogueSystem>().Any(t => t.Trades(world, s)))) return null;
         return site < 0 ? null : (site, c, at);
     }
 

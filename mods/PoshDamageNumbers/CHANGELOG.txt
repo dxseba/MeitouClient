@@ -1,3 +1,6 @@
+PoshDamageNumbers - MeitouClient 0.59.2
+- Prevent overlapping native and custom damage numbers and separate knockout and kill messages from hit values.
+
 MeitouClient 0.46.2 multiplayer preview. Displays replicated hits, co-op healing, KNOCKOUT, SEVERED and KILLED. In Free Clans, healing follows available medical details. Keep native damage floaters enabled and turn on Show healing to see healing numbers. Install matching versions on server and clients. Source included.
 
 PoshDamageNumbers - Meitou 0.45.0 preview

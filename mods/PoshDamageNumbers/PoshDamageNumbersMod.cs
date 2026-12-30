@@ -29,6 +29,15 @@ public sealed class PoshDamageNumbersMod : IMod
         return false;
     }
 
+    // Also intercept the HUD before it builds a native label. Some clients
+    // compile the formatter into the draw loop before mods are loaded.
+    static void FilterHud(Meitou.Simulation.Floater __0, ref bool __result)
+    {
+        if (__result || !Settings.Enabled || __0.Kind != Meitou.Simulation.FloaterKind.Damage) return;
+        string? text = null;
+        __result = !FilterDamage(__0, ref text);
+    }
+
     #pragma warning restore IDE1006
     internal static bool Remote { get; set; }
     internal static readonly DamageSettings Settings = new();
@@ -58,6 +67,9 @@ public sealed class PoshDamageNumbersMod : IMod
         if (type is not null && HarmonyLib.AccessTools.Method(type, "Format") is { } format)
             context.Harmony.Patch(format, prefix: new HarmonyLib.HarmonyMethod(typeof(PoshDamageNumbersMod), nameof(FilterDamage)));
         else context.Log("Cannot suppress native damage text: FloaterText.Format missing.");
+        var hud = HarmonyLib.AccessTools.TypeByName("Meitou.Game.Ui.DamageFloaters");
+        if (hud is not null && HarmonyLib.AccessTools.Method(hud, "OutOfRange", [typeof(Meitou.Simulation.Floater)]) is { ReturnType: var result } range && result == typeof(bool))
+            context.Harmony.Patch(range, postfix: new HarmonyLib.HarmonyMethod(typeof(PoshDamageNumbersMod), nameof(FilterHud)));
         Atlas = Atlas.Load(context);
         context.RegisterSnapshotExtra<HealTotals>("heals-v1", new HealCodec());
         context.AddSystem("hits", _ => new HitWatch(Settings, context.Log), SystemAnchor.End);

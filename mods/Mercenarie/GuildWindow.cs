@@ -118,11 +118,14 @@ sealed partial class GuildWindow(ModContext context) : IUiExtension
     IEnumerable<UiDialogueReply> Replies(UiDialogueContext c)
     {
         var view = GuildSystem.Current;
-        if (c.Npc is not { } npc || !IsGiver(npc, view)) yield break;
+        if (c.Npc is not { } npc) yield break;
+        bool board = IsGiver(npc, view);
+        if (!board && (!npc.IsTrader || npc.IsPlayer || view?.Active.Any(a =>
+            a.Kind == ContractKind.Mail && a.To == context.Population.TownAt(npc.Position)) != true)) yield break;
 
         var (giver, player) = (npc.Id, c.Conversation.Player);
         Action<SimCommand> enqueue = c.Enqueue;
-        yield return new UiDialogueReply(context.Tr("I am looking for a contract."), () =>
+        if (board) yield return new UiDialogueReply(context.Tr("I am looking for a contract."), () =>
         {
             (_bartender, _player, _selected, _percent, _negotiating) = (giver, player, 0, 0, false);
             _map.Reset();

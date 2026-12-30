@@ -42,7 +42,7 @@ sealed partial class GuildSystem : ISnapshotSource
             _ => (CharacterId.None, CharacterId.None)
         };
         if (!Peer.Owns(world, command, player) || world.Characters.Cold(player.Slot) is not { Medical.Incapacitated: false }
-            || guild.Giver(world, giver) is not { } npc || npc.Cold.Medical is not { Incapacitated: false }
+            || guild.Giver(world, giver, command is ReportToBartender) is not { } npc || npc.Cold.Medical is not { Incapacitated: false }
             || Vector3.DistanceSquared(world.Characters.Next[player.Slot].Position, npc.At) > 250 * 250) return false;
         if (command is AskBoard or ReportToBartender) return true;
         int index = command is AcceptOffer offer ? offer.Index : ((NegotiateOffer)command).Index;

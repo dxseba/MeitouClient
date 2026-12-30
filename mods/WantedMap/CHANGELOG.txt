@@ -1,3 +1,6 @@
+WantedMap 1.1.1 - MeitouClient 0.59.2
+- Merge duplicate markers with the same name, location and status. Enlarge markers and improve debug diagnostics.
+
 WantedMap 1.1.0 - MeitouClient 0.59.2
 - Send wanted markers to shared co-op clients. Update server and clients together.
 

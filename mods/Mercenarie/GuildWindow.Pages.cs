@@ -45,7 +45,7 @@ sealed partial class GuildWindow
 
     string Stage(Contract c) => context.Tr(c switch
     {
-        { Kind: ContractKind.Mail } => "talk to a bartender at the destination and choose Report a contract",
+        { Kind: ContractKind.Mail } => "report to a bartender or trader at the destination",
         { Kind: ContractKind.Bounty, Stage: 3 } => "report to the bartender",
         { Kind: ContractKind.Bounty } => "hunt them down",
         { Squad: < 0 } => "the client is on the way",

@@ -164,7 +164,7 @@ sealed partial class GuildSystem
     /// <summary>A bartender hears a delivered letter (its destination town) or a finished bounty (its issuing town).</summary>
     void Report(World world, ReportToBartender report)
     {
-        if (Giver(world, report.Bartender) is not { } b) return;
+        if (Giver(world, report.Bartender, mail: true) is not { } b) return;
 
         var mail = _state.Active.FirstOrDefault(c => c.Kind == ContractKind.Mail && c.To == b.Site);
         var bounty = _state.Active.FirstOrDefault(c => c.Kind == ContractKind.Bounty && c.Stage == 3 && c.From == b.Site);

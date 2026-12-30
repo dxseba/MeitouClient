@@ -36,8 +36,11 @@ public sealed class NumbersUi : IUiExtension
         {
             float px = Math.Clamp(f.Body * s.NumberSize, s.MinNumberPx * res, MathF.Max(s.MinNumberPx, s.MaxNumberPx) * res) * f.Size;
             var centre = new Vector2(f.At.X + f.Offset.X * px + f.Shake.X * res, f.At.Y + f.Offset.Y * px + f.Shake.Y * res);
-            if (PoshDamageNumbersMod.Remote && f.Word is not null)
-                centre.Y = Math.Max(px, centre.Y - MathF.Max(54, 80 * res));
+            if (f.Word is not null)
+            {
+                float separation = MathF.Max(54, 80 * res);
+                centre.Y = centre.Y < separation + px ? centre.Y + separation : centre.Y - separation;
+            }
             if (atlas is not null) Glyphs(root, atlas, f, centre, px * f.Pop, i++);
             else root.Children.Add(Label(f, centre, px * f.Pop, res, style, i++));
         }

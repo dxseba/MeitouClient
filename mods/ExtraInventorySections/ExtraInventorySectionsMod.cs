@@ -1,3 +1,5 @@
+using Meitou.Data.Characters;
+using Meitou.Data;
 using Meitou.Game.Ui;
 using Meitou.Modding;
 using Meitou.Simulation.Items;
@@ -28,7 +30,26 @@ public sealed class ExtraInventorySectionsMod : IMod
             context.AddUi(new SectionLabels(captions));
         }
 
+        if (HarmonyLib.AccessTools.Method(typeof(CharacterAppearance), "AddWornItems") is { } add)
+            context.Harmony.Patch(add, prefix: new HarmonyLib.HarmonyMethod(typeof(ExtraInventorySectionsMod), nameof(KeepSecondary)));
+        else context.Log("Secondary gear display unavailable: AddWornItems missing.");
         context.Log("Extra Inventory Sections initialized");
+    }
+
+    // The renderer keeps one armour per FCS slot. Restore only items actually worn
+    // alongside an extra section, from the already visibility-filtered loadout.
+    static void KeepSecondary(List<GameRecord> worn, Loadout? loadout)
+    {
+        if (loadout is null) return;
+        foreach (var extra in loadout.Clothing)
+        {
+            if (extra.Section is not ("eyes_eyes" or "eyes_belts" or "eyes_hats")) continue;
+            int slot = extra.Record.GetInt("slot", -1);
+            if (slot is not (3 or 4 or 14)) continue;
+            foreach (var other in loadout.Clothing)
+                if (other.Record.GetInt("slot", -1) == slot && !worn.Contains(other.Record))
+                    worn.Add(other.Record);
+        }
     }
 
     /// <summary>Adds the five sections; answers the captions of those that have one.</summary>

@@ -1,3 +1,6 @@
+ExtraInventorySections 1.0.2 - MeitouClient 0.59.2
+- Keep accessories visible alongside belt and head equipment when items share an armour category.
+
 ExtraInventorySections 1.0.1 - MeitouClient 0.55.1
 - Toggle eyes, belts, hats, gloves and neck slots separately. Unequip items before disabling a slot and restart to apply.
 

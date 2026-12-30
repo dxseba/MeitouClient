@@ -53,6 +53,11 @@ public sealed class ToastUi(LevelUpSettings settings) : IUiExtension
         float gap = (int)(settings.ToastSpacing * scale);
         var origin = Origin(frame.Viewport.Width, frame.Viewport.Height, anchor, box, gap, toasts.Count, scale);
 
+        // The top-right Feedback and Admin buttons are drawn over the HUD.
+        if (anchor == 2 && settings.OffsetY >= 0)
+            origin.Y = Math.Max(origin.Y, Math.Min(Math.Max(32f, frame.Viewport.Height * 0.045f),
+                Math.Max(0, frame.Viewport.Height - toasts.Count * height - (toasts.Count - 1) * gap)));
+
         var colour = Colour();
         float opacity = Math.Clamp(settings.Opacity / 100f, 0, 1) * colour.W;
         float textScale = Math.Clamp(font / FontPixels, 0.01f, UiHost.MaxTextScale);

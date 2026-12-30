@@ -1,3 +1,6 @@
+LevelUpNotify 1.1.1 - MeitouClient 0.59.2
+- Move level notifications below the Feedback button at small resolutions.
+
 LevelUpNotify 1.1.0 - MeitouClient 0.59.2
 - Relay level-up events to co-op clients for on-screen notifications. Update server and clients together.
 
