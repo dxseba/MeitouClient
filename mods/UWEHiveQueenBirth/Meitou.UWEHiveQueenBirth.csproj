@@ -7,6 +7,7 @@
     <WorkshopTitle>[Meitou Client] UWE Hive Queen Birth Port</WorkshopTitle>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../Multiplayer/PortNetwork.cs" Link="PortNetwork.cs" />
     <Compile Include="../HiveBirthing/*.cs" LinkBase="HiveBirthing" />
   </ItemGroup>
   <ItemGroup>

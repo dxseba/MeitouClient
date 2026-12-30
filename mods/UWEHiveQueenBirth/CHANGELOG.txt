@@ -1,3 +1,6 @@
+UWEHiveQueenBirth 1.1.0 - MeitouClient 0.59.2
+- Synchronize UWE queen births in shared co-op. Tested with a Hive Prince. The server checks squad control and handles spawning and costs. Automatic character editing stays in single-player to avoid pausing the server. Update server and clients together. Separate clans are unsupported.
+
 UWEHiveQueenBirth 1.0.1 - MeitouClient 0.59.2
 - Increase starting hunger reserves for robotic newborns in this hive expansion.
 

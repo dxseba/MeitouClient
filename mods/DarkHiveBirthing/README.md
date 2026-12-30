@@ -32,6 +32,10 @@ templates, the Dark Hive queen race renamed *Dark Hive DQuen*, the Dark Queen's 
   the window; the worker and soldier rows each gave birth to a Dark Hive drone in her squad, knocked out, with the editor open on it; after the
   soldier the button read TOO HUNGRY (3.00 - 2.30).
 
+## Shared co-op
+
+Install matching builds on the server and clients. The server validates squad control, spawns the newborn and charges the queen. Automatic newborn editing is single-player only. Separate clans are unsupported.
+
 ## Missing
 
 - Nothing beyond the deliberate differences above.

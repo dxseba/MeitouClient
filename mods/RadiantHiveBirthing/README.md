@@ -34,6 +34,10 @@ it needs *Radiant Primordial Hive* (2545328388). The code is shared with the Dar
   popup opens below the window and stays open with the pointer on the button; the worker and prince rows each gave birth to a Primordial
   Hive drone in her squad, knocked out, with the editor open on it; after the prince the button read TOO HUNGRY (3.00 - 2.30).
 
+## Shared co-op
+
+Install matching builds on the server and clients. The server validates squad control, spawns the newborn and charges the queen. Automatic newborn editing is single-player only. Separate clans are unsupported.
+
 ## Missing
 
 - Nothing beyond the deliberate differences above.

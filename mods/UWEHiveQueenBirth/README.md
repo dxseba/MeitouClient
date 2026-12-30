@@ -35,6 +35,10 @@ is shared with the Dark and Radiant hive birthing ports (`mods/HiveBirthing`).
 - **Not tried in game** (Universal Wasteland Expansion not installed): the shared code is the Dark and Radiant ports' (Observed there).
   **Unknown**: whether a mechanical queen's blood in Meitou has the original's 0-100 range.
 
+## Shared co-op
+
+Install matching builds on the server and clients. The server validates squad control, spawns the newborn and charges the queen. Automatic newborn editing is single-player only. Separate clans are unsupported.
+
 ## Missing
 
 - With the Queen Birthing port also on, a queen both take (a race name containing `Queen`, e.g. *Western Hive Queen*) would show two

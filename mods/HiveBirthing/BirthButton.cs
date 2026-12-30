@@ -149,6 +149,8 @@ sealed class BirthButton(string id, BirthVariant variant) : IUiExtension
         if (!HiveBirthingMod.Settings.Enabled) return null;
         if (context.Character is not { IsPlayer: true, Body: { Dead: false } } queen) return null;
 
+        if (BirthSystem.Replica)
+            return BirthSystem.Remote?.Queens.FirstOrDefault(q => q.Slot == queen.Id.Slot && q.Generation == queen.Id.Generation)?.State;
         return BirthSystem.Queens is { } queens && queens.TryGetValue(queen.Id, out var state) ? state : null;
     }
 

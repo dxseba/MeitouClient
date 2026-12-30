@@ -17,8 +17,18 @@ sealed record QueenState(float Amount, BirthPlan Plan);
 /// (<c>PopulationSystem.SpawnIntoPlayerSquad</c>), then the queen pays and is knocked out, and the newborn gets its hunger and knock-out (the
 /// originals' constants). Publishes the player's queens every 30th tick for the menu.
 /// </summary>
-sealed class BirthSystem(BirthSettings settings, BirthVariant variant, QueenRules rules, Action<string> log) : ITickSystem
+sealed class BirthSystem(BirthSettings settings, BirthVariant variant, QueenRules rules, Action<string> log) : ITickSystem, ISnapshotSource
 {
+    internal sealed record Row(int Slot, int Generation, QueenState State);
+    internal sealed record Roster(Row[] Queens);
+    internal static Roster? Remote;
+    internal static bool Replica;
+    Roster? _roster;
+
+    object? ISnapshotSource.Publish(World world) =>
+        world.Players.Seats.Count > 1 && world.Players.Seats.All(s => s.Faction.Index == world.Player.Faction)
+            ? _roster : null;
+
     /// <summary>
     /// The originals' <c>DRONE_KNOCKOUT_TIME</c> (seconds) and <c>DRONE_HUNGER</c> (raw hunger the newborn starts at).
     /// </summary>
@@ -53,7 +63,7 @@ sealed class BirthSystem(BirthSettings settings, BirthVariant variant, QueenRule
     {
         foreach (var command in commands)
         {
-            if (command is GiveBirthOrder order) _orders.Add(order);
+            if (settings.Enabled && command is GiveBirthOrder order && !_orders.Any(o => o.Queen == order.Queen)) _orders.Add(order);
         }
     }
 
@@ -62,7 +72,11 @@ sealed class BirthSystem(BirthSettings settings, BirthVariant variant, QueenRule
         foreach (var order in _orders) Birth(world, order);
         _orders.Clear();
 
-        if (world.Tick % 30 == 0) Queens = FindQueens(world);
+        if (world.Tick % 30 == 0 || _roster is null)
+        {
+            Queens = FindQueens(world);
+            _roster = new Roster(Queens.Select(q => new Row(q.Key.Slot, q.Key.Generation, q.Value)).ToArray());
+        }
     }
 
     /// <summary>
@@ -140,7 +154,7 @@ sealed class BirthSystem(BirthSettings settings, BirthVariant variant, QueenRule
             medical.KnockOut(NewbornKnockout);
         }
 
-        if (settings.OpenEditorOnBirth) EditorOpener.Request(newborn);
+        if (settings.OpenEditorOnBirth && world.Players.Seats.Count <= 1) EditorOpener.Request(newborn);
     }
 
     /// <summary>

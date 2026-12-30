@@ -1,3 +1,4 @@
+using Meitou.PortNetwork;
 using Meitou.Data.Fcs;
 using Meitou.Modding;
 using Meitou.Simulation;
@@ -34,6 +35,17 @@ public abstract class HiveBirthingMod : IMod
         var data = context.Data;
         var queens = new QueenRules(variant, templates, id => data.Find(id)?.Name);
         context.AddSystem("birthing", _ => new BirthSystem(Settings, variant, queens, context.Log), SystemAnchor.End);
+        context.RegisterSnapshotExtra<BirthSystem.Roster>("queens-v1", new ViewCodec<BirthSystem.Roster>());
+        context.RegisterCommand<GiveBirthOrder>("birth-v1", new ActorCodec<GiveBirthOrder>(
+            c => c.Queen, c => (byte)c.Kind, (id, kind, tick) => new GiveBirthOrder(id, kind) { Tick = tick }, 2),
+            (world, command) => command is GiveBirthOrder order && Settings.Enabled &&
+                world.Players.Seats.All(s => s.Faction.Index == world.Player.Faction) &&
+                Peer.Owns(world, order, order.Queen));
+        context.AddFrame(frame =>
+        {
+            BirthSystem.Replica = Peer.Replica(frame);
+            BirthSystem.Remote = BirthSystem.Replica ? frame.Snapshot.Extra<BirthSystem.Roster>() : null;
+        });
         var button = new BirthButton(UiId, variant);
         context.AddUi(button);
         context.AddFrame(button.Frame);
