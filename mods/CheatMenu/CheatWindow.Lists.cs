@@ -119,10 +119,6 @@ internal sealed partial class CheatWindow
     {
         string who = _snapshot?.Characters.FirstOrDefault(c => Target.Contains(c.Id))?.Name ?? "";
         yield return Head(who.Length > 0 ? Tr("Skills: ") + who : Tr("Skills: select a character"));
-        var row = Kit.Row("cheat-skill-value");
-        row.Children.Add(Kit.Label("cheat-skill-value-label", Tr("Level (1-99)"), _styles.Text, 200));
-        row.Children.Add(Kit.TextBox("cheat-skill-value-box", _value, _actions.Value, 100, 4));
-        yield return row;
         foreach (var stat in CheatSystem.AllStats)
             yield return Kit.Button("cheat-skill-" + stat, Tr(StatName(stat)), _styles.Button, _actions.Pick, "skill:" + (int)stat);
     }

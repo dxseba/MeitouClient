@@ -114,7 +114,7 @@ sealed class BirthSystem(BirthSettings settings, BirthVariant variant, QueenRule
         Pay(medical, plan.Resource, kind.Cost);
         medical.KnockOut(variant.QueenKnockout);
         SettleNewborn(world, newborn);
-        log($"{variant.LogName}: spawned from {kind.Template} with hunger {NewbornHunger} and knocked out for {NewbornKnockout} seconds");
+        log($"{variant.LogName}: spawned from {kind.Template} and knocked out for {NewbornKnockout} seconds");
         world.Post($"{queen.Name} gave birth.");
     }
 
@@ -135,7 +135,8 @@ sealed class BirthSystem(BirthSettings settings, BirthVariant variant, QueenRule
         var table = world.Characters;
         if (table.TryResolveNext(newborn, out int slot) && table.Cold(slot)?.Medical is { } medical)
         {
-            medical.Hunger = NewbornHunger;
+            // Mechanical newborns cannot eat to clear a malnutrition penalty.
+            medical.Hunger = table.Cold(slot)?.Race?.IsRobot == true ? 3f : NewbornHunger;
             medical.KnockOut(NewbornKnockout);
         }
 

@@ -1,3 +1,6 @@
+CheatMenu 1.0.2 - MeitouClient 0.59.2
+- Keep the skill level input and +/- controls visible while scrolling. Restore race and gender editing through the character menu. Add the cheat-menu console shortcut.
+
 CheatMenu 1.0.1 - MeitouClient 0.51.0
 - Support current production hook.
 

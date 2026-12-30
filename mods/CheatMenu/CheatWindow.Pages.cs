@@ -6,21 +6,31 @@ namespace Meitou.CheatMenu;
 /// <summary>The pages' contents, in the original's order and wording (README "Facts").</summary>
 internal sealed partial class CheatWindow
 {
-    UiNode Build()
+    UiNode Build(UiFrameContext frame)
     {
         var root = new UiNode("cheat-root") { Placement = UiPlacement.Fill, Layer = UiOverlayLayer.Popup, Pickable = false };
         if (!_open) return root;
 
+        float height = Math.Clamp(frame.Viewport.Height - 24, 200, Kit.Height);
         var window = new UiNode("cheat-window")
         {
-            Placement = new(Kit.Width, Kit.Height, Left: 120, Top: 80),
+            Placement = new(Kit.Width, height, Left: Math.Clamp((frame.Viewport.Width - Kit.Width) / 2, 0, 120), Top: Math.Clamp((frame.Viewport.Height - height) / 2, 0, 80)),
             Style = _styles.Window,
             Flow = UiFlow.Column,
             Padding = 12,
             Gap = Kit.Gap,
         };
         window.Children.Add(Title());
-        var body = Kit.Scroll("cheat-body", Kit.Height - 4 * (Kit.Line + Kit.Gap) - 24, _styles.List);
+        if (_page == Page.Skills)
+        {
+            var level = Kit.Row("cheat-skill-value");
+            level.Children.Add(Kit.Label("cheat-skill-value-label", Tr("Level (1-99)"), _styles.Text, 150));
+            level.Children.Add(Kit.Button("cheat-minus", "-", _styles.Button, _actions.Pick, "adjust:-1", 42));
+            level.Children.Add(Kit.TextBox("cheat-skill-value-box", _value, _actions.Value, 100, 4));
+            level.Children.Add(Kit.Button("cheat-plus", "+", _styles.Button, _actions.Pick, "adjust:1", 42));
+            window.Children.Add(level);
+        }
+        var body = Kit.Scroll("cheat-body-" + _page, height - (_page == Page.Skills ? 5 : 4) * (Kit.Line + Kit.Gap) - 24, _styles.List);
         foreach (var node in Content()) body.Children.Add(node);
         window.Children.Add(body);
         window.Children.Add(Kit.Label("cheat-status", _status, _styles.Text));

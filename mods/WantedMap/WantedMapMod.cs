@@ -25,6 +25,7 @@ public sealed class WantedMapMod : IMod
         var files = new OriginalFiles(context);
         var posters = PosterIndex.Build(context.Data, files, stopWords);
         var towns = new TownPlaces(context.Population);
+        context.RegisterSnapshotExtra<WantedSystem.PosterMap>("posters-v1", new PortNetwork.ViewCodec<WantedSystem.PosterMap>());
         context.AddSystem("wanted", _ => Running = new WantedSystem(posters, towns, Settings, context.Log), SystemAnchor.End);
         context.AddUi(new WantedMarkers(new PosterBadge(files), context.Tr));
         context.Log($"Wanted Map initialized: {posters.Count} posters matched");
@@ -182,7 +183,7 @@ sealed class WantedMarkers(PosterBadge badge, Func<string, string> tr) : IUiExte
     IEnumerable<UiMapMarker> Markers(UiMapContext map)
     {
         var settings = WantedMapMod.Settings;
-        if (!settings.Enabled || WantedMapMod.Running?.Markers is not { Count: > 0 } markers)
+        if (!settings.Enabled || (map.Snapshot.Extra<WantedSystem.PosterMap>()?.Rows ?? WantedMapMod.Running?.Markers) is not { Count: > 0 } markers)
         {
             Shown = [];
             return [];

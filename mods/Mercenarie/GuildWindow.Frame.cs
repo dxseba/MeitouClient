@@ -24,7 +24,7 @@ sealed partial class GuildWindow
         };
         _art?.Paint(window, "Board77Frame", w, h);
         Header(window, d, st, act);
-        Page(window, GuildSystem.Running?.View, d, st, act);
+        Page(window, GuildSystem.Current, d, st, act);
 
         var root = new UiNode("merc-root") { Placement = UiPlacement.Fill, Pickable = false, Layer = UiOverlayLayer.Popup };
         root.Children.Add(window);

@@ -134,10 +134,34 @@ internal sealed partial class CheatWindow
 
     void Skip(double hour, string english) => Say(Clock.SkipTo(hour) ? Tr(english) : Tr("not changed"));
 
+    [ThreadStatic] static bool s_cheatEditor;
+
+    // Use the same editor mode as DebugCharactersWindow only for this menu's synchronous request.
+    internal static void InstallEditor(ModContext mod)
+    {
+        var panel = HarmonyLib.AccessTools.TypeByName("Meitou.Game.Editor.CharacterEditorPanel");
+        if (panel is null) return;
+        var open = HarmonyLib.AccessTools.Method(panel, "OpenEditor",
+            [typeof(Simulation.Editing.EditKind), typeof(IReadOnlyList<CharacterId>), typeof(CharacterId), typeof(bool), typeof(bool)]);
+        if (open != null) mod.Harmony.Patch(open, prefix: new HarmonyLib.HarmonyMethod(typeof(CheatWindow), nameof(EditorMode)));
+    }
+
+    static void EditorMode(ref bool anyCharacter)
+    {
+        if (s_cheatEditor) anyCharacter = true;
+    }
+
     void EditLook()
     {
         var targets = Target.Where(id => _snapshot?.Characters.FirstOrDefault(c => c.Id == id) is { IsPlayer: true }).ToList();
-        bool opened = targets.Count > 0 && context.Interface.OpenScreen(ModScreen.CharacterEditor, new ScreenTarget { Characters = targets });
+        bool opened;
+        try
+        {
+            s_cheatEditor = true;
+            opened = targets.Count > 0 && context.Interface.OpenScreen(ModScreen.CharacterEditor, new ScreenTarget { Characters = targets });
+        }
+        finally { s_cheatEditor = false; }
+        if (opened) _open = false;
         Say(opened ? Tr("Edit appearance and race") : Tr("Skills: select a character"));
     }
 

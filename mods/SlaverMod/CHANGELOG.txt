@@ -1,3 +1,6 @@
+SlaverMod 1.1.1 - MeitouClient 0.59.2
+- Treat player-owned cage releases as work releases. Respect the escape setting when the game checks distance.
+
 SlaverMod 1.1.0 - MeitouClient 0.46.2 multiplayer preview
 Server-validated recruitment, rewards and trade. Simultaneous purchases cannot charge twice for the same NPC. Rebellions are evaluated per clan. Caravans rotate between clan outposts and their leaders now offer buying and selling. Keep the original SlaverMod enabled.
 Tested in co-op and Free Clans PvP with two clients. Install matching versions on server and clients, then restart. Source included in source.zip.

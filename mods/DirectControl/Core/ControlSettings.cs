@@ -11,6 +11,7 @@ public sealed class ControlSettings
     /// <summary>
     /// The Direct Control scheme (keyboard combat, P / Ctrl views); false: the Action RPG scheme (mouse combat, one shoulder/first-person view).
     /// </summary>
+    [Setting("Classic keyboard combat", Hint = "Turn off for Action RPG mouse controls. Restart Meitou after changing. Shift+V toggles control. Left mouse attacks and right mouse guards in mouse mode.", SubGroup = "Keys")]
     public bool Classic { get; set; } = true;
 
     [Setting("Use V instead of Shift+V", Hint = "Restart required. Free V in Controls first (Push to Talk). Custom bindings take precedence.", SubGroup = "Keys")]

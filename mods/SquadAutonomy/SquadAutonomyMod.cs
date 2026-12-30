@@ -37,6 +37,12 @@ public sealed class SquadAutonomyMod : IMod
 
     // Built homes otherwise lose the gate flag used by the guard AI.
 #pragma warning disable IDE1006
+    static void SkipImplicitSeat(World __0, int __1, ref (Meitou.Data.Gameplay.Ai.TaskType Type, string Site)? __result)
+    {
+        if (__result?.Type == Meitou.Data.Gameplay.Ai.TaskType.SitAround && Running?.Working(__0.Characters.IdOf(__1)) == true)
+            __result = null;
+    }
+
     static void MarkGate(ref Meitou.Data.World.TownBuilding __result)
     {
         if (__result is { IsGate: false } && s_data?.Find(__result.BuildingId) is { } building &&
@@ -53,6 +59,9 @@ public sealed class SquadAutonomyMod : IMod
         var built = HarmonyLib.AccessTools.Method(autonomy, "BuiltHome") ?? HarmonyLib.AccessTools.Method(autonomy, "Built");
         if (built is not null)
             context.Harmony.Patch(built, postfix: new HarmonyLib.HarmonyMethod(typeof(SquadAutonomyMod), nameof(MarkGate)));
+        var pick = HarmonyLib.AccessTools.Method(typeof(Meitou.Simulation.Production.ProductionSystem), "ImplicitPick", [typeof(World), typeof(int)]);
+        if (pick?.ReturnType == typeof((Meitou.Data.Gameplay.Ai.TaskType, string)?))
+            context.Harmony.Patch(pick, postfix: new HarmonyLib.HarmonyMethod(typeof(SquadAutonomyMod), nameof(SkipImplicitSeat)));
         SettingsGroup = context.AddSettings(Settings);
         AutonomyLog.Sink = context.Log;
 
@@ -109,16 +118,22 @@ public sealed class SquadAutonomyMod : IMod
 /// </summary>
 public sealed class AutonomySettings
 {
-    [Setting("Auto shopping", Hint = "Restock autonomous customers at an open shop. Uses the normal trade price and inventory checks.")]
+    [Setting("Auto sell", SubGroup = "Shopping", Hint = "Sell listed loose items at an open NPC shop. Never sells equipped gear, bags or stolen items.")]
+    public bool AutoSell { get; set; }
+
+    [Setting("Sell list", SubGroup = "Shopping", Hint = "Exact item names or IDs separated by semicolons. Items on the shopping list are protected.", MaxLength = 400)]
+    public string SellList { get; set; } = "";
+
+    [Setting("Auto shopping", SubGroup = "Shopping", Hint = "Restock autonomous customers at an open shop. Uses the normal trade price and inventory checks.")]
     public bool AutoShop { get; set; }
 
-    [Setting("Shopping list", Hint = "Item names or record IDs separated by semicolons. Example: Bread; Dried Meat", MaxLength = 400)]
+    [Setting("Shopping list", SubGroup = "Shopping", Hint = "Item names or record IDs separated by semicolons. Example: Bread; Dried Meat", MaxLength = 400)]
     public string ShoppingList { get; set; } = "";
 
-    [Setting("Units per item", Min = 1, Max = 100)]
+    [Setting("Units per item", SubGroup = "Shopping", Min = 1, Max = 100)]
     public int StockTarget { get; set; } = 1;
 
-    [Setting("Keep this many cats", Min = 0, Max = 1000000)]
+    [Setting("Keep this many cats", SubGroup = "Shopping", Min = 0, Max = 1000000)]
     public int Reserve { get; set; } = 1000;
 
     /// <summary>

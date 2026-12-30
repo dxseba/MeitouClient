@@ -1,5 +1,6 @@
 using System.Reflection;
 using HarmonyLib;
+using Meitou.Simulation.Locks;
 using Meitou.Modding;
 using Meitou.Simulation;
 using Meitou.Simulation.Aggro;
@@ -28,10 +29,25 @@ static class VetoPatches
     static Action<string> s_log = _ => { };
     static bool s_faulted;
 
+    #pragma warning disable IDE1006
+    // Owner-directed cage exits are releases for work. SlaverMod rolls escapes separately.
+    static void AfterEscapeFlag(CharacterCold __1, ref bool __result)
+    {
+        if (SlaverSystem.Running?.Settings.Enabled == true && SlaverSystem.PlayerSlave(__1)) __result = false;
+    }
+
+    static bool AllowEscapeTag(CharacterCold __1) =>
+        SlaverSystem.Running?.Settings is not { Enabled: true, EscapeEnabled: false } || !SlaverSystem.PlayerSlave(__1);
+
+    #pragma warning restore IDE1006
+
     internal static void Install(ModContext context)
     {
         s_log = context.Log;
         const BindingFlags any = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+        Patch(context, typeof(FixtureRegistry).GetMethod("EscapeFlag", any), nameof(AfterEscapeFlag));
+        if (typeof(FixtureRegistry).GetMethod("TagEscaped", any, [typeof(World), typeof(CharacterCold)]) is { } tag)
+            context.Harmony.Patch(tag, prefix: new HarmonyMethod(typeof(VetoPatches), nameof(AllowEscapeTag)));
         Patch(context, typeof(CaptiveSystem).GetMethod("FreeSlaveToProcess", any), nameof(AfterFreeSlave));
         Patch(context, typeof(CaptiveSystem).GetMethod("ProcessTarget", any), nameof(AfterProcessTarget));
         Patch(context, typeof(CombatSystem).GetMethod("ChooseTurretTarget", any), nameof(AfterTurret));

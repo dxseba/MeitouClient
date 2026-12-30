@@ -132,6 +132,8 @@ sealed class AutonomySystem(string modId, PopulationData population, GameDatabas
 
     AutonomyChoices Choices => _choices ??= new(() => _members, new WorkplaceStats(population.Db));
 
+    internal bool Working(CharacterId id) => _members?.TryGetValue(id, out var rule) == true && !rule.OffWork;
+
     public void Register(ChooserRegistry chooser) => chooser.DesireFilter(new AutonomyDesire(() => _members));
 
     public bool Allows(World world, in BedAsk ask) => Choices.Allows(world, ask);
@@ -171,13 +173,31 @@ sealed class AutonomySystem(string modId, PopulationData population, GameDatabas
     void Shop(World world)
     {
         var settings = SquadAutonomyMod.Settings;
-        if (!settings.AutoShop || string.IsNullOrWhiteSpace(settings.ShoppingList) ||
+        if ((!settings.AutoShop || string.IsNullOrWhiteSpace(settings.ShoppingList)) &&
+            (!settings.AutoSell || string.IsNullOrWhiteSpace(settings.SellList))) return;
+        if (
             world.Systems.OfType<Meitou.Simulation.Trading.TradeSystem>().FirstOrDefault()?.PublishTrade() is not { } trade ||
             !world.Characters.TryResolveNext(trade.Trader, out int trader) ||
             world.Characters.Cold(trader) is not { IsPlayer: false } seller ||
             !world.Squads.All.Any(squad => squad.Faction != seller.Faction && squad.Autonomous && squad.AutonomyOwner == modId && squad.Members.Contains(trade.Customer))) return;
 
-        foreach (string wanted in settings.ShoppingList.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        const StringSplitOptions options = StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries;
+        var buy = settings.ShoppingList.Split(';', options);
+        if (settings.AutoSell && trade.ShopMoney > 0)
+        {
+            var sell = settings.SellList.Split(';', options);
+            foreach (var item in trade.Goods)
+            {
+                if (item.Section is not ("main" or "backpack_content") || item.Container || item.Stolen || item.UnitPrice <= 0
+                    || item.UnitPrice > trade.ShopMoney || !sell.Any(Matches) || buy.Any(Matches)) continue;
+                enqueue(new Meitou.Simulation.Trading.SellItem(item.Token, 1) { Tick = world.Tick + 1, From = trade.Customer });
+                return;
+
+                bool Matches(string key) => item.Record == key || item.Name.Equals(key, StringComparison.OrdinalIgnoreCase);
+            }
+        }
+        if (!settings.AutoShop) return;
+        foreach (string wanted in buy)
         {
             var item = trade.Stock.FirstOrDefault(i => i.Record == wanted || i.Name.Equals(wanted, StringComparison.OrdinalIgnoreCase));
             if (item is null || item.UnitPrice < 0 || item.UnitPrice > trade.PlayerMoney - settings.Reserve) continue;

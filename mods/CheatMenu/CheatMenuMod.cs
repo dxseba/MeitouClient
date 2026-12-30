@@ -22,8 +22,14 @@ public sealed class CheatMenuMod : IMod
         var rules = new GameRules(context, context.Population.Bodies.Constants);
         context.AddSystem("cheats", _ => NewSystem(context, rules), SystemAnchor.End);
 
+        CheatWindow.InstallEditor(context);
         var window = new CheatWindow(context);
         window.MenuKey = context.AddKeyAction("menu", "Cheat menu", _ => window.Toggle(), Binding.Of(Key.F8).With(KeyModifiers.Alt));
+        context.AddConsoleCommand("cheat-menu", "cheat-menu", "Toggle the cheat window if its hotkey is in use.", _ =>
+        {
+            window.Toggle();
+            return "Cheat Menu toggled.";
+        });
         context.AddUi(window);
         context.AddFrame(window.Frame);
         Patches.Install(context);

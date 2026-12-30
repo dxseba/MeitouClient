@@ -1,3 +1,6 @@
+Brutality 24.1.7 - MeitouClient 0.59.2
+- Keep a backup of player Brutality XP in character stats for imports. Save once with this update before importing. Reduce repeated progression writes and temporary allocations.
+
 Brutality 24.1.6 - MeitouClient 0.55.1
 - Fix missing scars, wounds and bruises on co-op clients by syncing their visual state from the server. Update the server and all clients together and restart Meitou.
 - Verified matching wound and scar data on two co-op clients with TimeLight Bounce 1.1.6 enabled. Source included in source.zip.

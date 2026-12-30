@@ -1,3 +1,6 @@
+SquadAutonomy 1.2.0 - MeitouClient 0.59.2
+- Reduce idle sitting during assigned work and prevent automatic unloading of stolen gear. Add optional selling by list during NPC trade. Equipped items, stolen goods and bags are excluded.
+
 SquadAutonomy 1.1.4 - MeitouClient 0.55.1
 - Limit fallback town patrol during working hours while preserving explicitly assigned patrols.
 

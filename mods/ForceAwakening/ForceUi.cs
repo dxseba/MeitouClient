@@ -10,10 +10,12 @@ namespace Meitou.ForceAwakening;
 /// <summary>
 /// The skill bar (above the HUD, <c>hud_bottom</c> pixels from the screen's foot), skill mode (G: 1-5 use the bar, otherwise they select squads),
 /// the click-a-target cast (a target skill waits for the next left click in the world, <see cref="ClickPatch"/>; Esc cancels) and the grimoire
-/// (L): the path, its specializations and passives, the five bar slots, every skill of the path with its auto-cast tick, Renounce. Host thread.
+/// (Ctrl+Shift+F): the path, its specializations and passives, the five bar slots, every skill of the path with its auto-cast tick, Renounce. Host thread.
 /// </summary>
 sealed class ForceUi(ForceAwakeningMod mod, ModContext context) : IUiExtension
 {
+    internal ModKeyAction? BookKey { get; set; }
+
     const float SlotWidth = 118, Line = 22;
 
     readonly record struct Styles(string Panel, string Text, string Dim, string Button, string Lit);
@@ -198,30 +200,31 @@ sealed class ForceUi(ForceAwakeningMod mod, ModContext context) : IUiExtension
 
     UiNode Bar(UiFrameContext frame, BarView view)
     {
-        float width = SlotWidth * 6 + 7 * 4, height = Line + 48 + 12;
+        float slotWidth = Math.Clamp((frame.Viewport.Width - 36) / 6, 48, SlotWidth);
+        float width = slotWidth * 6 + 7 * 4, height = Line + 48 + 12;
         var bar = new UiNode("force-bar")
         {
-            Placement = new(width, height, Left: (frame.Viewport.Width - width) / 2, Top: frame.Viewport.Height - mod.Config.HudBottom - height),
+            Placement = new(width, height, Left: (frame.Viewport.Width - width) / 2, Top: Math.Clamp(frame.Viewport.Height - mod.Config.HudBottom - height, 0, Math.Max(0, frame.Viewport.Height - height))),
             Style = _styles.Panel, Flow = UiFlow.Column, Padding = 4, Gap = 2,
         };
         string head = $"{view.Name}  -  {PoolLine(view)}" + (_mode ? "   " + ForceTexts.T("HUD_MODE", "G") : "");
         bar.Children.Add(Label("force-bar-head", head, UiLength.Fill, _styles.Text));
 
         var row = Row("force-bar-row", 48);
-        for (int i = 0; i < view.Slots.Count; i++) row.Children.Add(SlotButton(view, i));
-        row.Children.Add(Button("force-bar-grim", ForceTexts.T("HUD_GRIMOIRE", "L"), SlotWidth, 48, _grimoire, "", true, false));
+        for (int i = 0; i < view.Slots.Count; i++) row.Children.Add(SlotButton(view, i, slotWidth));
+        row.Children.Add(Button("force-bar-grim", BookKey?.Keys is { Count: > 0 } keys ? keys[0].ToString() : "Book", slotWidth, 48, _grimoire, "", true, false));
         bar.Children.Add(row);
         return bar;
     }
 
-    UiNode SlotButton(BarView view, int i)
+    UiNode SlotButton(BarView view, int i, float slotWidth)
     {
         var slot = view.Slots[i];
-        if (slot.Spell is not { } spell) return Button($"force-slot-{i}", $"{i + 1}\n" + ForceTexts.T("GRIM_EMPTY"), SlotWidth, 48, "", "", false, false);
+        if (slot.Spell is not { } spell) return Button($"force-slot-{i}", $"{i + 1}\n" + ForceTexts.T("GRIM_EMPTY"), slotWidth, 48, "", "", false, false);
 
         string state = slot.Cooldown > 0 ? ForceTexts.T("HUD_COOLDOWN", $"{slot.Cooldown:0}") : spell.Full ? ForceTexts.T("HUD_ALL", "") : $"{spell.Cost:0}";
         bool lit = _armed.Slot == i && _armed.Caster == view.Id;
-        return Button($"force-slot-{i}", $"{i + 1}  {ForceTexts.Short(spell)}\n{state}", SlotWidth, 48, _slot, $"{i}", slot.Usable || lit, lit);
+        return Button($"force-slot-{i}", $"{i + 1}  {ForceTexts.Short(spell)}\n{state}", slotWidth, 48, _slot, $"{i}", slot.Usable || lit, lit);
     }
 
     UiNode Grimoire(UiFrameContext frame, BarView view)

@@ -1,3 +1,6 @@
+ForceAwakening 1.0.4 - MeitouClient 0.59.2
+- Correct the displayed Ctrl+Shift+F shortcut and keep HUD controls within smaller viewports.
+
 ForceAwakening 1.0.3 - MeitouClient 0.55.1
 - Correct the X/Z spawn coordinates of the Jedi and Grey masters in The Hub, the Sith Lord in Mongrel and the Veteran Hunter in Squin. Verified all four spawns in game.
 

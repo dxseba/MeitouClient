@@ -1,0 +1,13 @@
+LevelUpNotify 1.1.0 - MeitouClient 0.59.2
+- Relay level-up events to co-op clients for on-screen notifications. Update server and clients together.
+
+MeitouLevelUpNotify - MeitouClient 0.37.0
+Rebuilt for MeitouClient 0.37.0 and updated the minimum client version. Updated source.zip.
+
+MeitouLevelUpNotify - MeitouClient 0.29.0
+Rebuilt for MeitouClient 0.29.0 and updated the minimum client version. Updated source.zip.
+
+Level Up Notify — MeitouClient 0.28.1
+Rebuilt LevelUpNotify.dll for MeitouClient 0.28.1. Requires 0.28.1 or later. Included the C# project and build instructions in source.zip.
+
+This update was prepared with assistance from OpenAI Codex (GPT-6).

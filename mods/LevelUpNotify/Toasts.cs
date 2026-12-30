@@ -46,10 +46,12 @@ static class Toasts
 
     static void Update(ModFrame frame)
     {
-        if (s_running is not { } watch) return;
+        bool remote = PortNetwork.Peer.Replica(frame);
+        var watch = remote ? null : s_running;
+        var rows = remote ? frame.Snapshot.Extra<LevelFeed>()?.Rows : watch?.Recent;
 
         long now = Stopwatch.GetTimestamp();
-        TakeNew(frame, watch, now);
+        TakeNew(frame, watch, rows, now);
         if (s_preview)
         {
             s_preview = false;
@@ -59,23 +61,32 @@ static class Toasts
         Shown.RemoveAll(t => Age(t, now) >= s_settings.Duration);
     }
 
-    static void TakeNew(ModFrame frame, LevelWatchSystem watch, long now)
+    static bool s_ready;
+
+    static void TakeNew(ModFrame frame, LevelWatchSystem? watch, LevelUp[]? rows, long now)
     {
-        if (!ReferenceEquals(watch, s_watch))
+        if (rows is null)
         {
+            s_ready = false;
+            Shown.Clear();
+            return;
+        }
+        if (!s_ready || !ReferenceEquals(watch, s_watch) || rows.LastOrDefault().Number < s_lastNumber)
+        {
+            s_ready = true;
             s_watch = watch;
             Shown.Clear();
-            s_lastNumber = watch.Recent.LastOrDefault().Number;
+            s_lastNumber = rows.LastOrDefault().Number;
             return;
         }
 
         var selected = s_settings.WholeSquad || frame.Selected.Count == 0 ? (Simulation.CharacterId?)null : frame.Selected[0];
-        foreach (var level in watch.Recent)
+        foreach (var level in rows)
         {
             if (level.Number <= s_lastNumber) continue;
 
             s_lastNumber = level.Number;
-            if (s_settings.WholeSquad || selected == level.Character) Add(level.Text, now);
+            if (s_settings.Enabled && (s_settings.WholeSquad || selected == level.Character)) Add(level.Text, now);
         }
     }
 

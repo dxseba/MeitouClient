@@ -13,6 +13,7 @@ public sealed class LevelUpNotifyMod : IMod
     {
         var settings = new LevelUpSettings();
         context.AddSettings(settings);
+        context.RegisterSnapshotExtra<LevelFeed>("levels-v1", new PortNetwork.ViewCodec<LevelFeed>());
         context.AddSystem("levels", _ => Toasts.Watch(settings), SystemAnchor.End);
         Toasts.Install(context, settings);
         context.AddUi(new ToastUi(settings));
@@ -22,13 +23,18 @@ public sealed class LevelUpNotifyMod : IMod
 
 /// <summary>A level up: who, its toast text, and a running number the interface tells new ones by.</summary>
 public readonly record struct LevelUp(CharacterId Character, string Text, long Number);
+sealed record LevelFeed(LevelUp[] Rows);
 
 /// <summary>
 /// Polls the player's characters' skills every <see cref="LevelUpSettings.PollMs"/> in the serial slow phase. A character's first sighting (spawn,
 /// load, recruit) only records its levels. Level ups are presentation only, so this state is neither saved nor hashed.
 /// </summary>
-sealed class LevelWatchSystem(LevelUpSettings settings) : ITickSystem
+sealed class LevelWatchSystem(LevelUpSettings settings) : ITickSystem, ISnapshotSource
 {
+    object? ISnapshotSource.Publish(World world) =>
+        world.Players.Seats.Count > 1 && world.Players.Seats.All(s => s.Faction.Index == world.Player.Faction)
+            ? new LevelFeed(Recent) : null;
+
     const int Kept = 64;
     readonly Dictionary<CharacterId, int[]> _seen = [];
     volatile LevelUp[] _recent = [];

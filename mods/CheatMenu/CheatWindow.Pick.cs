@@ -19,6 +19,10 @@ internal sealed partial class CheatWindow
             case "maker": _maker = (_maker + 1) % (Makers.Count + 1); break;
             case "give": Give(int.Parse(value, CultureInfo.InvariantCulture)); break;
             case "relation": StepRelation(value); break;
+            case "adjust":
+                int.TryParse(_value, out int current);
+                _value = Math.Clamp(current + (value == "1" ? 1 : -1), 1, 99).ToString(CultureInfo.InvariantCulture);
+                break;
             case "skill": SetSkill((StatsEnumerated)int.Parse(value, CultureInfo.InvariantCulture)); break;
             case "town": Travel(int.Parse(value, CultureInfo.InvariantCulture)); break;
             case "squad": SpawnSquad(value); break;

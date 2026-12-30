@@ -29,8 +29,14 @@ readonly record struct PosterProgress(int Total, int Done, int Captive);
 /// where they stand, off-screen ones at their platoon, never-seen ones at their home town, the recently dead where they died. Deaths and the targets seen so far are remembered per playthrough (saved with the world).
 /// </summary>
 sealed class WantedSystem(PosterIndex posters, TownPlaces towns, WantedSettings settings, Action<string> log)
-    : ICharacterDeathObserver, IModSaveData
+    : ICharacterDeathObserver, IModSaveData, ISnapshotSource
 {
+    internal sealed record PosterMap(TargetMarker[] Rows);
+
+    object? ISnapshotSource.Publish(World world) =>
+        world.Players.Seats.Count > 1 && world.Players.Seats.All(s => s.Faction.Index == world.Player.Faction)
+            ? new PosterMap(Markers.Take(256).ToArray()) : null;
+
     const int Version = 2;
 
     /// <summary>

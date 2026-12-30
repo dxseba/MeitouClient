@@ -76,23 +76,31 @@ sealed partial class GuildWindow(ModContext context) : IUiExtension
         r.RegisterAction("page", a => s_page = int.Parse(a.Argument)),
         r.RegisterAction("accept", _ =>
         {
-            if (!_negotiating && GuildSystem.Running?.View is { Level: >= 2, Board: { } board }
+            if (!_negotiating && GuildSystem.Current is { Level: >= 2, Board: { } board }
                 && (uint)_selected < (uint)board.Count && board[_selected].Kind is ContractKind.Escort or ContractKind.Caravan)
             {
                 _negotiating = true;
                 return;
             }
-            Send(new AcceptOffer(_selected, _bartender, _player) { Tick = context.Tick });
+            Send(new AcceptOffer(_selected, _bartender, _player) { OfferKey = OfferKey(), Tick = context.Tick });
             _negotiating = false;
         }),
-        r.RegisterAction("cancel", a => Send(new CancelContract(int.Parse(a.Argument)) { Tick = context.Tick })),
+        r.RegisterAction("cancel", a =>
+        {
+            var parts = a.Argument.Split('|', 2);
+            if (parts.Length == 2 && int.TryParse(parts[0], out int index))
+                Send(new CancelContract(index) { ContractKey = parts[1], Tick = context.Tick });
+        }),
         r.RegisterAction("close", _ => s_open = false),
         r.RegisterAction("pick", a => Pick(int.Parse(a.Argument))),
         r.RegisterAction("demand", a => _percent = Math.Clamp(_percent + int.Parse(a.Argument), -20, 25)),
-        r.RegisterAction("propose", _ => Send(new NegotiateOffer(_selected, _percent) { Tick = context.Tick })),
+        r.RegisterAction("propose", _ => Send(new NegotiateOffer(_selected, _percent) { OfferKey = OfferKey(), Player = _player, Bartender = _bartender, Tick = context.Tick })),
         r.RegisterAction("exchange", _ => Send(new ExchangeCats(1) { Tick = context.Tick })),
         r.RegisterAction("negotiate", _ => _negotiating = !_negotiating),
         r.RegisterAction("map", _map.Input));
+
+    string? OfferKey() => GuildSystem.Current?.Board is { } board && (uint)_selected < (uint)board.Count
+        ? GuildSystem.Key(board[_selected]) : null;
 
     void Send(SimCommand command) => context.Enqueue(command);
 
@@ -109,7 +117,7 @@ sealed partial class GuildWindow(ModContext context) : IUiExtension
 
     IEnumerable<UiDialogueReply> Replies(UiDialogueContext c)
     {
-        var view = GuildSystem.Running?.View;
+        var view = GuildSystem.Current;
         if (c.Npc is not { } npc || !IsGiver(npc, view)) yield break;
 
         var (giver, player) = (npc.Id, c.Conversation.Player);
@@ -141,7 +149,7 @@ sealed partial class GuildWindow(ModContext context) : IUiExtension
 
     IEnumerable<UiBuildingAction> BuildingActions(UiBuildingContext b)
     {
-        if (GuildSystem.Running?.View is not { } view) yield break;
+        if (GuildSystem.Current is not { } view) yield break;
 
         string key = b.Building.Instance;
         Action<SimCommand> enqueue = b.Enqueue;

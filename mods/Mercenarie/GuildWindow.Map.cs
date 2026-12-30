@@ -58,7 +58,7 @@ sealed partial class GuildWindow
 
     static void RouteLabels(UiRect image, Action<Vector2, string, Vector4> mark)
     {
-        if (GuildSystem.Running is not { View: { Active.Count: > 0 } guild } system) return;
+        if (GuildSystem.Current is not { Active.Count: > 0 } guild) return;
         var origin = new Vector2(image.X, image.Y);
         var size = new Vector2(image.Width, image.Height);
         var labels = new List<Vector2>();
@@ -75,7 +75,7 @@ sealed partial class GuildWindow
             }
             if (marked.Add(c.From)) Label(a, c.FromName, new Vector4(.45f, 1, .5f, 1));
             if (c.Stage != 3 && (c.WantedPosition.HasValue || marked.Add(c.To)))
-                Label(b, c.WantedPosition.HasValue ? system.Name(ContractKind.Bounty) : c.ToName, Gold);
+                Label(b, c.WantedPosition.HasValue ? (GuildSystem.Running?.Name(ContractKind.Bounty) ?? "Bounty hunt") : c.ToName, Gold);
         }
 
         void Label(Vector2 position, string name, Vector4 colour)
@@ -90,7 +90,7 @@ sealed partial class GuildWindow
 
     UiNode? ActiveRoutes(UiScreenContext screen, Styles styles)
     {
-        if (screen.Map is not { } view || GuildSystem.Running?.View is not { Active.Count: > 0 } guild) return null;
+        if (screen.Map is not { } view || GuildSystem.Current is not { Active.Count: > 0 } guild) return null;
         var root = new UiNode("merc-routes", UiNodeKind.Panel) { Pickable = false };
         var size = new Vector2(view.Image.Width, view.Image.Height);
         float scale = Math.Clamp(view.UiScale, 0.6f, 2f);
@@ -166,7 +166,8 @@ sealed partial class GuildWindow
     }
 
     /// <summary>A site's point on the map (0..1): the game map's projection of its ground position.</summary>
-    static Vector2 Point(int site) => GuildSystem.Running is { } guild ? UiWorldMapView.WorldToMap(guild.SiteXz(site)) : new Vector2(.5f);
+    static Vector2 Point(int site) => (GuildSystem.RemoteSite(site) ?? GuildSystem.Running?.SiteXz(site)) is { } at
+        ? UiWorldMapView.WorldToMap(at) : new Vector2(.5f);
 
     /// <summary>Yellow 7-unit dots about every 14 units from one town to the other, those on the map shown.</summary>
     static void Route(UiNode map, Vector2 a, Vector2 b, Vector2 size, Design d, Styles st)

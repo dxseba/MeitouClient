@@ -14,4 +14,7 @@
   <ItemGroup>
     <None Update="meitou.json;README.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../Multiplayer/PortNetwork.cs" Link="PortNetwork.cs" />
+  </ItemGroup>
 </Project>

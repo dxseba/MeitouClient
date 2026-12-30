@@ -30,9 +30,9 @@ sealed partial class GuildWindow
         card.Children.Add(Text(id + "-n", $"{Kind(c.Kind)}:  {c.FromName} > {c.ToName}", d, 90, 2, 900, 40, 22, Cream, st.Left));
         card.Children.Add(Text(id + "-f", Facts(c, day), d, 90, 39, 1000, 28, 15, Gold, st.Left));
         card.Children.Add(Text(id + "-s", $"{context.Tr("Stage")}: {Stage(c)}", d, 90, 66, 900, 32, 15, Dim, st.Left));
-        card.Children.Add(Text(id + "-p", Cats(Pricing.Paid(c.Reward, GuildSystem.Running?.View?.RewardPercent ?? 100)), d, 1000, 6, 250, 40, 22, Gold, st.Right));
+        card.Children.Add(Text(id + "-p", Cats(Pricing.Paid(c.Reward, GuildSystem.Current?.RewardPercent ?? 100)), d, 1000, 6, 250, 40, 22, Gold, st.Right));
         string cancel = _texts["contracts.ui.cancel", "CANCEL CONTRACT"];
-        card.Children.Add(Press(id + "-x", d, 1276, 30, 204, 46, cancel, 15, Gold, act.Cancel, i.ToString(CultureInfo.InvariantCulture), true, st));
+        card.Children.Add(Press(id + "-x", d, 1276, 30, 204, 46, cancel, 15, Gold, act.Cancel, i.ToString(CultureInfo.InvariantCulture) + "|" + GuildSystem.Key(c), true, st));
         return card;
     }
 
@@ -45,7 +45,7 @@ sealed partial class GuildWindow
 
     string Stage(Contract c) => context.Tr(c switch
     {
-        { Kind: ContractKind.Mail } => "deliver the letter",
+        { Kind: ContractKind.Mail } => "talk to a bartender at the destination and choose Report a contract",
         { Kind: ContractKind.Bounty, Stage: 3 } => "report to the bartender",
         { Kind: ContractKind.Bounty } => "hunt them down",
         { Squad: < 0 } => "the client is on the way",

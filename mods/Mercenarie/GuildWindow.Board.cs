@@ -164,7 +164,7 @@ sealed partial class GuildWindow
     string Route(Contract c)
     {
         string km = c.RoundTrip ? $"{c.Km:0} km {context.Tr("each way")}" : $"{c.Km:0} km";
-        int days = c.Deadline - (GuildSystem.Running?.View?.Day ?? 0);
+        int days = c.Deadline - (GuildSystem.Current?.Day ?? 0);
         return $"{c.FromName} > {c.ToName}\n{km}  Â·  {Math.Max(0, days)} {context.Tr("day(s)")} {context.Tr("left")}";
     }
 

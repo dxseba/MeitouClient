@@ -1,3 +1,6 @@
+DirectControl 1.0.2 - MeitouClient 0.59.2
+- Expose Classic keyboard combat. Turn it off and restart for mouse attacks and guards. Shift+V toggles control. Use Shift+Alt+G if G is taken.
+
 DirectControl 1.0.1 - MeitouClient 0.55.1
 - Added Shift+Alt+G as a fallback for taking control when another mod uses G. For manual combat, enter direct control with Shift+V and press Z.
 

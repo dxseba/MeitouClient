@@ -94,16 +94,16 @@ public sealed class QueenBirthingMod : IMod
     }
 
     /// <summary>
-    /// A queen, as the original tells one (case-sensitive): her race's string id contains "Queen" or <c>57335-Newwworld.mod</c> (Newwworld.mod's
+    /// A queen, including custom race name casing: her race's string id contains "Queen" or <c>57335-Newwworld.mod</c> (Newwworld.mod's
     /// Hive Queen), or her race's name contains "Queen".
     /// </summary>
     internal static bool IsQueen(RaceData? race)
     {
         if (race is null) return false;
 
-        return race.StringId.Contains("Queen", StringComparison.Ordinal)
+        return race.StringId.Contains("Queen", StringComparison.OrdinalIgnoreCase)
             || race.StringId.Contains("57335-Newwworld.mod", StringComparison.Ordinal)
-            || race.Name.Contains("Queen", StringComparison.Ordinal);
+            || race.Name.Contains("Queen", StringComparison.OrdinalIgnoreCase);
     }
 }
 

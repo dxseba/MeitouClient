@@ -1,0 +1,22 @@
+CityBuilder 1.0.1 - MeitouClient 0.59.2
+- Restore resident AI plans for existing homes and apply the full package list to reduce idle sitting.
+
+CityBuilder - Meitou 0.39.1
+When replacing an active shop, the outgoing vendor takes the remaining trade stock. Existing drops and storage containers are untouched. Fix corrupted punctuation in the settlement panel.
+
+CityBuilder - Meitou 0.39.1
+Place newly generated indoor furniture on the floor at each item position. Existing furniture is not moved. Updated source.zip.
+
+CityBuilder - MeitouClient 0.37.0 UI update
+Add a City shortcut and fit the window at 720p.
+
+CityBuilder - MeitouClient 0.37.0
+Rebuilt for MeitouClient 0.37.0 and updated the minimum client version. Use fallback layouts for taverns and shops. Remove generated furnishings without dropping materials on shop changes. Updated source.zip.
+
+CityBuilder - MeitouClient 0.29.0
+Rebuilt for MeitouClient 0.29.0 and updated the minimum client version. Updated source.zip.
+
+City Builder — MeitouClient 0.28.1
+Rebuilt CityBuilder.dll for MeitouClient 0.28.1. Requires 0.28.1 or later. Included the C# project and build instructions in source.zip.
+
+This update was prepared with assistance from OpenAI Codex (GPT-6).

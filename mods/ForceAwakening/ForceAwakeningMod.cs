@@ -56,7 +56,7 @@ public sealed class ForceAwakeningMod : IMod, IModDataPhase
         context.AddUi(ui);
         context.AddFrame(ui.Frame);
         context.AddKeyAction("skill-mode", "Force: skill mode", ui.ToggleMode, Key.G);
-        context.AddKeyAction("grimoire", "Force: grimoire", ui.ToggleGrimoire, Binding.Of(Key.F).With(KeyModifiers.Ctrl | KeyModifiers.Shift));
+        ui.BookKey = context.AddKeyAction("grimoire", "Force: grimoire", ui.ToggleGrimoire, Binding.Of(Key.F).With(KeyModifiers.Ctrl | KeyModifiers.Shift));
         ClickPatch.Install(context, ui);
         DialoguePatch.Install(context);
         BrainwashPatch.Install(context);

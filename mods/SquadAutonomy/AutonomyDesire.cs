@@ -85,7 +85,8 @@ sealed class AutonomyDesire(Func<FrozenDictionary<CharacterId, MemberRule>?> mem
         if (members() is not { } table || !table.TryGetValue(ask.Character, out var rule)) return ask.Desire;
 
         // Stock shopping bypasses the restock list, budget and merchant checks.
-        if (ask.Type == TaskType.Shopping) return 0;
+        if (ask.Type is TaskType.Shopping or TaskType.PutLootInStorage) return 0;
+        if (ask.Type == TaskType.SitAround && !rule.OffWork) return 0;
         if (rule.SuppressPatrol && !rule.OffWork && ask.Type == TaskType.PatrolTown) return 0;
         float score = ask.Kind == GoalDesireKind.HeldScore ? Held(ask) : ask.Type switch
         {

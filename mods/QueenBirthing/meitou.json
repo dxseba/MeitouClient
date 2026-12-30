@@ -1,5 +1,6 @@
 {
   "id": "dxseba.queenbirthing",
+  "version": "1.0.1",
   "apiVersion": 2,
   "assemblies": ["QueenBirthing.dll"],
   "entry": "Meitou.QueenBirthing.QueenBirthingMod",

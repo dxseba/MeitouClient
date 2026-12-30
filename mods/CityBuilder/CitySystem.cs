@@ -84,6 +84,7 @@ internal sealed partial class CitySystem : ITickSystem, IStateHashed, IWorldRead
         FindNewBuildings(world);
         DropGoneBuildings(world);
         Arrivals(world);
+        RestoreResidents(world);
         RestorePeople(world);
         PayMorning(world);
         TavernNights(world);

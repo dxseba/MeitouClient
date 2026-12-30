@@ -103,7 +103,7 @@ sealed class BirthSystem(BirthSettings settings, IReadOnlyList<BirthKind> kinds,
         medical.Hunger -= kind.Cost;
         medical.KnockOut(QueenKnockout);
         SettleNewborn(world, newborn);
-        log($"QueenBirth: spawned from {template} with hunger {NewbornHunger} and knocked out for {NewbornKnockout} seconds");
+        log($"QueenBirth: spawned from {template} and knocked out for {NewbornKnockout} seconds");
         world.Post($"{queen.Name} gave birth to a {kind.Label}.");
     }
 
@@ -115,7 +115,7 @@ sealed class BirthSystem(BirthSettings settings, IReadOnlyList<BirthKind> kinds,
         var table = world.Characters;
         if (table.TryResolveNext(newborn, out int slot) && table.Cold(slot)?.Medical is { } medical)
         {
-            medical.Hunger = NewbornHunger;
+            medical.Hunger = table.Cold(slot)?.Race?.IsRobot == true ? 3f : NewbornHunger;
             medical.KnockOut(NewbornKnockout);
         }
 

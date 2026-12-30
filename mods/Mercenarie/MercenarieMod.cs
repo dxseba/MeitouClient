@@ -17,6 +17,7 @@ public sealed class MercenarieMod : IMod
     {
         var settings = new GuildSettings();
         context.AddSettings(settings);
+        GuildSystem.Network(context);
         context.AddSystem("guild", build => new GuildSystem(context, settings, context.Population, build.Find<PopulationSystem>()), SystemAnchor.End);
         context.AddUi(new GuildWindow(context));
         ModUi.OverviewOverlay.Register(context, MeitouOverviewTab.Map, "guild", "Guild",

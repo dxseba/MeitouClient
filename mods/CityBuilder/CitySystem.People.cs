@@ -244,13 +244,38 @@ internal sealed partial class CitySystem
         return squad;
     }
 
+    void AssignPackages(Squad squad, SquadTemplate plan, long tick)
+    {
+        var packages = plan.AiPackages.Where(p => !string.IsNullOrEmpty(p.Id)).DistinctBy(p => p.Id)
+            .Take(SquadPackage.MaxSlot + 1).Select((p, index) => new SquadPackage(index, p.Id)).ToList();
+        if (packages.Count != 0) _enqueue(new SetSquadPackages(squad.Id, packages) { Tick = tick });
+    }
+
+    bool _restoredResidents;
+
+    void RestoreResidents(World world)
+    {
+        if (_restoredResidents) return;
+        _restoredResidents = true;
+        foreach (var place in _places.Values)
+        {
+            if (place.State != PlaceState.Open || place.Restore || string.IsNullOrEmpty(place.Template)
+                || Tagged(world, place.Site, "home") is not { Autonomous: true } squad
+                || squad.AutonomyOwner != _modId || TemplateOf(place.Template) is not { } plan) continue;
+            AssignPackages(squad, plan, world.Tick + 1);
+            _enqueue(new SetSquadOptions(squad.Id, Simulation.Player.SquadAi.Feed | Simulation.Player.SquadAi.Share, _modId) { Tick = world.Tick + 1 });
+        }
+    }
+
     void SwitchToAi(World world, Squad squad, BuildSite site, SquadTemplate plan, bool shop, bool guard)
     {
         long first = world.Tick + 1, then = world.Tick + 2;
         _enqueue(new SetSquadUncounted(squad.Id, true, _modId) { Tick = first });
         _enqueue(new SetSquadAutonomy(squad.Id, true, Independent: true, Owner: _modId) { Tick = first });
         _enqueue(new SetSquadHome(squad.Id, site.Id) { Tick = then });
-        if (plan.AiPackages.FirstOrDefault() is { Id.Length: > 0 } package) _enqueue(new ChangeAi(squad.Id, package.Id) { Tick = then });
+        AssignPackages(squad, plan, then);
+        if (!guard)
+            _enqueue(new SetSquadOptions(squad.Id, Simulation.Player.SquadAi.Feed | Simulation.Player.SquadAi.Share, _modId) { Tick = then });
         if (shop) _enqueue(new SetSquadShop(squad.Id, true, plan.Id, _modId) { Tick = then });
         if (!guard) return;
 

@@ -34,6 +34,7 @@ internal sealed class StockProgression(GameConstants constants, BodyOptions opti
     volatile IReadOnlyDictionary<CharacterId, float> published = new Dictionary<CharacterId, float>();
     long lastSpawn = -1;
     bool changed;
+    readonly List<CharacterId> staleActors = [];
 
     internal XpService Xp { get; } = new(constants, options);
     internal static StockProgression? For(World world) => worlds.TryGetValue(world, out var progression)
@@ -201,13 +202,20 @@ internal sealed class StockProgression(GameConstants constants, BodyOptions opti
         if (StockHeadRules.Enabled) StockHeadRules.Step(world);
         if (StockTorsoRules.Enabled) StockTorsoRules.Step(world);
         if (StockLimbRules.Enabled) StockLimbRules.Step(world);
-        foreach (var id in live.Keys.Where(id => !world.Characters.TryResolveNext(id, out _)).ToArray())
-            changed |= live.Remove(id);
+        staleActors.Clear();
+        foreach (var id in live.Keys)
+            if (!world.Characters.TryResolveNext(id, out _)) staleActors.Add(id);
+        foreach (var id in staleActors) changed |= live.Remove(id);
         if (!changed) return;
         // The native stats panels read the skill snapshot. The mod's XP remains authoritative.
         foreach (var (id, actor) in live)
-            if (world.Characters.Cold(id.Slot)?.Stats is { } stats)
-                stats.ModSkills.Set("brutality.stock", actor.Progress.Level);
+            if (world.Characters.Cold(id.Slot) is { Stats: { } stats } cold)
+            {
+                if (!published.TryGetValue(id, out float before) || before != actor.Progress.Experience)
+                    stats.ModSkills.Set("brutality.stock", actor.Progress.Level);
+                if (cold.IsPlayer && world.SaveFields.Float(id, CharacterSaveRecord.Stats, ImportXp) != actor.Progress.Experience)
+                    world.SaveFields.SetFloat(id, CharacterSaveRecord.Stats, ImportXp, actor.Progress.Experience);
+            }
         published = live.ToDictionary(pair => pair.Key, pair => pair.Value.Progress.Experience);
         changed = false;
     }
@@ -242,11 +250,21 @@ internal sealed class StockProgression(GameConstants constants, BodyOptions opti
         if (trace) Console.WriteLine(FormattableString.Invariant($"Brutality stock training tick={hit.Tick} attacker={hit.Attacker} xp={gained:F3} total={attacker.Progress.Experience:F3}"));
     }
 
+    const string ImportXp = "dxseba brutality xp";
+
     Actor? Find(World world, CharacterId id)
     {
         if (!world.Characters.TryResolveNext(id, out int slot) || world.Characters.Cold(slot) is not { } cold) return null;
         if (live.TryGetValue(id, out var actor)) return actor;
-        lock (saveGate) actor = ResolveLocked(world, cold);
+        lock (saveGate)
+        {
+            // Imports retain character STATS even when the mod sidecar is discarded.
+            bool fresh = cold.IsPlayer && !retained.TryGetValue(cold, out _)
+                && !(cold.Save is { Source.Handle.IsNull: false } saved && durable.ContainsKey(saved.Source.Handle));
+            actor = ResolveLocked(world, cold);
+            if (fresh && world.SaveFields.Float(id, CharacterSaveRecord.Stats, ImportXp) is { } xp && float.IsFinite(xp))
+                actor.Progress = new(BrutalityProgress.ValidExperience(xp));
+        }
         live.Add(id, actor);
         changed = true;
         return actor;

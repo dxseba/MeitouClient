@@ -11,16 +11,27 @@ namespace Meitou.Mercenarie;
 public sealed record AskBoard(CharacterId Bartender, CharacterId Player) : SimCommand;
 
 /// <summary>The player accepts the board's offer <paramref name="Index"/>.</summary>
-public sealed record AcceptOffer(int Index, CharacterId Bartender, CharacterId Player) : SimCommand;
+public sealed record AcceptOffer(int Index, CharacterId Bartender, CharacterId Player) : SimCommand
+{
+    public string? OfferKey { get; init; }
+}
 
 /// <summary>The player proposes <paramref name="Percent"/> on the board's offer <paramref name="Index"/> (from guild level 2).</summary>
-public sealed record NegotiateOffer(int Index, int Percent) : SimCommand;
+public sealed record NegotiateOffer(int Index, int Percent) : SimCommand
+{
+    public CharacterId Player { get; init; }
+    public CharacterId Bartender { get; init; }
+    public string? OfferKey { get; init; }
+}
 
 /// <summary>The player tells a bartender a letter is delivered or a bounty is done.</summary>
 public sealed record ReportToBartender(CharacterId Bartender, CharacterId Player) : SimCommand;
 
 /// <summary>The player cancels the accepted contract <paramref name="Index"/> (a reputation loss).</summary>
-public sealed record CancelContract(int Index) : SimCommand;
+public sealed record CancelContract(int Index) : SimCommand
+{
+    public string? ContractKey { get; init; }
+}
 
 /// <summary>The player defines (or, with <paramref name="Abandon"/>, abandons) the building <paramref name="Building"/> as a Guild House.</summary>
 public sealed record DefineGuildHouse(string Building, bool Abandon) : SimCommand;
@@ -37,8 +48,8 @@ sealed record NegotiationView(int Index, int Percent, int Offered, string Answer
 /// </summary>
 sealed record GuildView(int RewardPercent, int Day, int Level, int Xp, int Prestige, IReadOnlyList<Contract>? Board, string BoardTown, IReadOnlyList<Contract> Active,
     IReadOnlyList<ClosedContract> History, IReadOnlyList<(string Town, int Rep)> Reputation, IReadOnlyList<GuildHouse> Houses,
-    NegotiationView? Negotiation, IReadOnlySet<CharacterId> Clients, IReadOnlyList<Lease> Leases, double Hours, RentOffer? Rent,
-    IReadOnlySet<int> BarSquads, long Funds, int Salaried, long Weekly, int Payday, long Paid);
+    NegotiationView? Negotiation, HashSet<CharacterId> Clients, IReadOnlyList<Lease> Leases, double Hours, RentOffer? Rent,
+    HashSet<int> BarSquads, long Funds, int Salaried, long Weekly, int Payday, long Paid);
 
 /// <summary>
 /// The guild (the original's contract board and guild progress): boards drawn per town and day, accepted contracts watched in the serial step,
@@ -68,7 +79,11 @@ sealed partial class GuildSystem(ModContext context, GuildSettings settings, Pop
         _day = (int)Math.Floor(world.GameHours / 24);
         if (!_tagsSynced) SyncSpawns(world);
 
-        foreach (var command in commands) Handle(world, command);
+        foreach (var command in commands)
+        {
+            if (command.Seat != 0 && command is AskBoard or AcceptOffer or ReportToBartender or NegotiateOffer or CancelContract && !Allowed(world, command)) continue;
+            Handle(world, command);
+        }
 
         if (commands.Count > 0 || View is null) Publish(world);
     }
@@ -133,7 +148,7 @@ sealed partial class GuildSystem(ModContext context, GuildSettings settings, Pop
 
     void Publish(World world) => View = new GuildView(settings.RewardPercent, _day, _state.Level, _state.Xp, _state.Prestige, _board is null ? null : [.. _board], _boardTown,
         [.. _state.Active.Select(c => MapSnapshot(world, c))], [.. _state.History], [.. _state.Reputation.Select(kv => (kv.Key, kv.Value))], [.. _state.Houses], _negotiation,
-        ClientIds(world), [.. _state.Leases], world.GameHours, Offer(world), BarSquads(world), world.Player.Money,
+        [.. ClientIds(world)], [.. _state.Leases], world.GameHours, Offer(world), [.. BarSquads(world)], world.Player.Money,
         _salaried, _weekly, _state.NextPayDay, _state.Paid);
 
     /// <summary>Site <paramref name="site"/>'s ground position (X, Z); the sites never change after the load, so any thread may ask.</summary>
@@ -158,7 +173,7 @@ sealed partial class GuildSystem(ModContext context, GuildSettings settings, Pop
     static bool IsBartenderName(string name)
     {
         string n = name.ToLowerInvariant();
-        return n.Contains("bartender") || n.Contains("bar tender") || n.Contains("barman") || n.Contains("barkeeper") || n.Contains("bar keeper");
+        return n.Contains("barmaid") || n.Contains("barwoman") || n.Contains("bartender") || n.Contains("bar tender") || n.Contains("barman") || n.Contains("barkeeper") || n.Contains("bar keeper");
     }
 
     /// <summary>

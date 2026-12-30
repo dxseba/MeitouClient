@@ -61,7 +61,7 @@ internal sealed partial class CheatWindow(ModContext context) : IUiExtension
         _styles = RegisterStyles(registration);
         _actions = RegisterActions(registration);
         registration.AddKeyInput(Key);
-        registration.Contribute(UiSlots.Overlay, _ => Build(), order: 57);
+        registration.Contribute(UiSlots.Overlay, frame => Build(frame), order: 57);
     }
 
     internal void Toggle()
@@ -132,6 +132,8 @@ internal sealed partial class CheatWindow(ModContext context) : IUiExtension
 
     void Open(Page page)
     {
+        if (page == Page.Skills) _value = "1";
+        if (_page == Page.Skills && page != Page.Skills) _value = "";
         _page = page;
         _search = "";
         _status = "";

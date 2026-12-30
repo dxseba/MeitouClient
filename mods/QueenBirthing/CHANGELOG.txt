@@ -1,0 +1,13 @@
+QueenBirthing 1.0.1 - MeitouClient 0.59.2
+- Match custom queen names without case sensitivity and increase starting hunger reserves for robotic newborns.
+
+QueenBirthing - MeitouClient 0.37.0
+Rebuilt for MeitouClient 0.37.0 and updated the minimum client version. Move the caste selector outside the inventory and keep it open during cursor travel. Updated source.zip.
+
+QueenBirthing - MeitouClient 0.29.0
+Rebuilt for MeitouClient 0.29.0 and updated the minimum client version. Updated source.zip.
+
+Queen Birthing — MeitouClient 0.28.1
+Rebuilt QueenBirthing.dll for MeitouClient 0.28.1. Requires 0.28.1 or later. Included the C# project and build instructions in source.zip.
+
+This update was prepared with assistance from OpenAI Codex (GPT-6).
