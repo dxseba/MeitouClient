@@ -59,6 +59,9 @@ public sealed class SquadAutonomyMod : IMod
         var built = HarmonyLib.AccessTools.Method(autonomy, "BuiltHome") ?? HarmonyLib.AccessTools.Method(autonomy, "Built");
         if (built is not null)
             context.Harmony.Patch(built, postfix: new HarmonyLib.HarmonyMethod(typeof(SquadAutonomyMod), nameof(MarkGate)));
+        var findGate = HarmonyLib.AccessTools.Method(typeof(AiSystem), "FindGate", [typeof(World), typeof(Blackboard), typeof(Meitou.Simulation.Factions.Squad)]);
+        if (findGate is not null)
+            context.Harmony.Patch(findGate, postfix: new HarmonyLib.HarmonyMethod(typeof(AutonomySystem), nameof(AutonomySystem.ExpandGate)));
         var pick = HarmonyLib.AccessTools.Method(typeof(Meitou.Simulation.Production.ProductionSystem), "ImplicitPick", [typeof(World), typeof(int)]);
         if (pick?.ReturnType == typeof((Meitou.Data.Gameplay.Ai.TaskType, string)?))
             context.Harmony.Patch(pick, postfix: new HarmonyLib.HarmonyMethod(typeof(SquadAutonomyMod), nameof(SkipImplicitSeat)));

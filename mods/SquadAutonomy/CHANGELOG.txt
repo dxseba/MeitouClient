@@ -1,3 +1,6 @@
+SquadAutonomy 1.2.3 - MeitouClient 0.59.2
+- Guard gate now adds flank posts for squads larger than five. Clear conflicting Follow jobs if a member leaves the gate.
+
 SquadAutonomy 1.2.2 - MeitouClient 0.59.2
 - Route automatic trades through the correct multiplayer seat with squad permissions and shared-wallet limits. Support repeated shopping entries and per-member targets. Open AUT on the selected squad.
 

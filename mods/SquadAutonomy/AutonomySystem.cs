@@ -233,9 +233,35 @@ sealed class AutonomySystem(string modId, PopulationData population, GameDatabas
 
     #region Orders
 
-    // Real labour searches the squad's home town. Anchor an unassigned plan only inside its own outpost.
+
+    // Keep the native leader at the door. Give each follower a claimable flank
+    // position before the engine runs its normal guard, rest and combat checks.
+    internal static void ExpandGate(World world, Blackboard board, Squad squad)
+    {
+        if (!squad.Autonomous || squad.Members.Count <= 5 || board.Gate is not { Posts.Count: 4 } gate ||
+            board.Home != gate.Building || squad.AssignedHome is null ||
+            SquadAutonomyMod.Running is not { } system || !system._plans.TryGetValue(squad.Id, out var plan) ||
+            !system.HasGateDuty(plan)) return;
+
+        var posts = new Meitou.Data.World.HomeSpot[squad.Members.Count - 1];
+        var direction = gate.Inside ? -gate.Out : gate.Out;
+        for (int i = 0; i < posts.Length; i++)
+        {
+            var post = gate.Posts[i % 4];
+            if (i >= 4)
+            {
+                var shift = direction * (15f * (i / 4));
+                float x = post.Position.X + shift.X, z = post.Position.Z + shift.Y;
+                post = post with { Position = new(x, world.Walkability.GroundHeight(x, z, post.Position.Y), z) };
+            }
+            posts[i] = post;
+        }
+        board.Gate = gate with { Posts = posts };
+    }
+
     bool HasGateDuty(Plan plan) => plan.Packages.Any(p => population.Ai.Package(p.Id)?.Roles.Any(r => r.Any(g => g.Task.Type == TaskType.ManTheGate)) == true);
 
+    // Real labour searches the squad's home town. Anchor an unassigned plan only inside its own outpost.
     void EnsureWorkTown(World world, Squad squad, Plan plan)
     {
         if (squad.AssignedHome is not null || (!Labours(plan) && !GuardsTown(plan)) || !world.Characters.TryResolveNext(squad.Leader, out int slot)) return;
